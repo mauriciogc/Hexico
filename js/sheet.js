@@ -1,0 +1,29 @@
+// Subventana («hoja»): entra de lado en pantallas anchas y desde abajo en el celular; la isla se sigue viendo.
+// Cabecera con título y tache; cuerpo con su propio scroll. Esc o tocar fuera la cierran.
+// size: 'narrow' (Vista), 'mid' (Ayuda) o 'wide' (Colección: lista + detalle).
+import { CLOSE } from './iconos.js';
+
+const h = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
+
+export function openSheet(host, { title, sub = '', size = 'mid', body = '', onClose } = {}) {
+  host.querySelectorAll('.sheet-wrap').forEach(w => w._close?.());
+  const wrap = h('div', 'sheet-wrap');
+  const el = h('section', 'sheet ' + size, `
+    <header><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="sheet-x hx" aria-label="Cerrar">${CLOSE}</button></header>
+    <div class="sheet-body">${body}</div>`);
+  wrap.appendChild(el); host.appendChild(wrap);
+  requestAnimationFrame(() => wrap.classList.add('on'));
+  const close = () => {
+    if (!wrap.isConnected) return;
+    removeEventListener('keydown', onKey, true);
+    wrap.classList.remove('on');
+    setTimeout(() => wrap.remove(), 280);
+    onClose?.();
+  };
+  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  addEventListener('keydown', onKey, true);
+  wrap.addEventListener('pointerdown', e => { if (e.target === wrap) close(); });
+  el.querySelector('.sheet-x').onclick = close;
+  wrap._close = close;
+  return { el, body: el.querySelector('.sheet-body'), close };
+}

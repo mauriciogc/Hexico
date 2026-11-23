@@ -1,0 +1,858 @@
+// El mundo 3D: escena, cámara, losetas, vista previa, marcas, partículas y vida (pájaros, barcos, nubes).
+// No sabe de reglas: island.js le dice qué poner y él lo anima.
+import * as THREE from '../vendor/three.module.min.js';
+import { DIRS, key, rotateEdges } from './engine.js';
+import { createInk } from './ink.js';
+import { buildTile, buildTileOrganic, buildBuilding, makeLandMaterial, makeWaterMaterial, hexToWorld, worldToHex, corner, setGround } from './models.js';
+
+const ease = {
+  outBack: k => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2,
+  outElastic: k => k === 0 || k === 1 ? k : 2 ** (-8 * k) * Math.sin((k * 9 - .75) * 2.1) + 1,
+  out: k => 1 - (1 - k) ** 3,
+  in: k => k * k,
+};
+
+export function createWorld(container, style) {
+  // ---------- motor de dibujo ----------
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: !style.sea });
+  // Calidad por escalones: resolución y tamaño de sombra. En celular empieza un escalón abajo y,
+  // si el aparato no aguanta ~45 cuadros por segundo, baja solo (nunca sube, para no parpadear).
+  const PR = [Math.min(2, devicePixelRatio), Math.min(1.6, devicePixelRatio), Math.min(1.3, devicePixelRatio), 1];
+  const quality = { level: matchMedia('(pointer: coarse)').matches ? 1 : 0 };
+  renderer.setPixelRatio(PR[quality.level]);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = style.exposure;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.info.autoReset = false; // contamos el cuadro completo (con la tinta son varias pasadas)
+  renderer.domElement.style.touchAction = 'none';
+  container.prepend(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  if (style.sea) scene.background = new THREE.Color(style.bg);
+  else container.classList.add('paper');
+  if (style.fog) scene.fog = new THREE.Fog(...style.fog);
+  else scene.fog = new THREE.Fog(style.sea.deep, 30, 70);
+  const camera = new THREE.PerspectiveCamera(34, 1, .1, 200);
+  const uniforms = { uTime: { value: 0 } };
+  const mats = { land: makeLandMaterial(style, uniforms), water: makeWaterMaterial(style, uniforms) };
+  const ghostMats = { land: makeLandMaterial(style, uniforms, { transparent: true, opacity: .82 }), water: makeWaterMaterial(style, uniforms) };
+  ghostMats.water.opacity = .6;
+
+  // ---------- luz ----------
+  const hemi = new THREE.HemisphereLight(style.hemi[0], style.hemi[1], style.hemi[2]);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(style.sun.color, style.sun.intensity);
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(quality.level >= 2 ? 1024 : 2048);
+  sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
+  sun.shadow.radius = style.flat ? 3 : 6;
+  scene.add(sun, sun.target);
+
+  // ---------- mar o piso ----------
+  let sea = null;
+  if (style.sea) {
+    sea = new THREE.Mesh(new THREE.CircleGeometry(120, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+      uniforms: { uTime: uniforms.uTime, uDeep: { value: new THREE.Color(style.sea.deep) }, uMid: { value: new THREE.Color(style.sea.mid) }, uC: { value: new THREE.Vector2() }, uR: { value: 3 } },
+      vertexShader: 'varying vec3 vWP; void main(){ vec4 wp = modelMatrix * vec4(position,1.); vWP = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }',
+      fragmentShader: `uniform float uTime; uniform vec3 uDeep, uMid; uniform vec2 uC; uniform float uR; varying vec3 vWP;
+        void main(){
+          float d = length(vWP.xz - uC);
+          vec3 col = mix(uMid, uDeep, smoothstep(uR * .5, uR * .5 + 16., d));
+          float w = sin(vWP.x * 1.3 + uTime * .7) * sin(vWP.z * 1.1 - uTime * .6) + .5 * sin((vWP.x - vWP.z) * 2.3 + uTime * 1.1);
+          col += smoothstep(1.15, 1.45, w) * .03;
+          float sp = sin(vWP.x * 7. + uTime * 2.) * sin(vWP.z * 6.3 - uTime * 1.7);
+          col += smoothstep(.975, 1., sp) * .35 * (1. - smoothstep(4., 22., d));
+          gl_FragColor = vec4(col, 1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }));
+    sea.position.y = style.sea.y;
+    scene.add(sea);
+  } else {
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: style.ground.shadow, color: style.ground.shadowColor || '#5a4320' }));
+    ground.position.y = -style.depth; ground.receiveShadow = true;
+    scene.add(ground);
+  }
+  const baseY = style.sea ? style.sea.y : -style.depth;
+
+  // ---------- losetas ----------
+  const tiles = new Map(); // key → { group, land, water, foam, edges0, rot, building }
+  const world = new THREE.Group(); scene.add(world);
+  const foamMat = new THREE.MeshBasicMaterial({ color: style.sea ? style.sea.foam : '#ffffff', transparent: true, opacity: .75, depthWrite: false });
+  const foamGeo = new THREE.RingGeometry(style.gap * .99, style.gap + .07, 6, 1).rotateX(-Math.PI / 2);
+
+  function tileMeshes(t, group, matSet, hasBuilding) {
+    // rincón: la loseta es su propio modelo (calle, tianguis…), hecho con make()
+    if (t.make) { const g = t.make(); g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); group.add(g); return { lm: g, wm: null }; }
+    const { land, water } = buildTile(t, style, { hasBuilding });
+    const lm = new THREE.Mesh(land, matSet.land); lm.castShadow = true; lm.receiveShadow = true; group.add(lm);
+    let wm = null;
+    if (water) { wm = new THREE.Mesh(water, matSet.water); wm.receiveShadow = true; group.add(wm); }
+    return { lm, wm };
+  }
+
+  // Lo que cada vecina tiene de frente, en el marco propio (girado) de la loseta.
+  function neighborEdges(q, r, rot) {
+    const world = DIRS.map(([dq, dr], k) => {
+      const n = tiles.get(key(q + dq, r + dr));
+      return n ? rotateEdges(n.t.edges, n.rot)[(k + 3) % 6] : null;
+    });
+    return world.map((_, kl) => world[(kl + rot) % 6]);
+  }
+  // Tamaño de los especiales sobre la loseta (proporción contra los árboles y la ciudad)
+  const BLD_SCALE = 1.3;
+  // Redibuja una loseta ya puesta (cuando cambian sus vecinas o le ponen edificio).
+  function rebuildTile(rec) {
+    if (rec.t.make) return; // los rincones no cambian con sus vecinas
+    rec.inner.remove(rec.lm); rec.lm.geometry.dispose();
+    if (rec.wm) { rec.inner.remove(rec.wm); rec.wm.geometry.dispose(); }
+    if (style.organic) rec.t.nb = neighborEdges(rec.q, rec.r, rec.rot);
+    const { lm, wm } = tileMeshes(rec.t, rec.inner, mats, !!rec.building);
+    rec.lm = lm; rec.wm = wm;
+  }
+
+  const tweens = [];
+  const tween = (dur, fn, done) => tweens.push({ t: 0, dur, fn, done });
+
+  function addTile({ q, r, id, seed, edges0, rot, make }, animate = true) {
+    const group = new THREE.Group();
+    const { x, z } = hexToWorld(q, r);
+    group.position.set(x, 0, z);
+    const inner = new THREE.Group(); inner.rotation.y = -rot * Math.PI / 3; group.add(inner);
+    const t = { id, seed, edges: edges0, make, nb: style.organic ? neighborEdges(q, r, rot) : null };
+    const { lm, wm } = tileMeshes(t, inner, mats, false);
+    let foam = null;
+    if (style.sea) { foam = new THREE.Mesh(foamGeo, foamMat); foam.position.y = baseY - group.position.y + .01; group.add(foam); }
+    world.add(group);
+    const rec = { q, r, group, inner, lm, wm, foam, t, rot, building: null };
+    tiles.set(key(q, r), rec);
+    // las vecinas se redibujan para que sus orillas embonen con la nueva
+    if (style.organic) DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n) rebuildTile(n); });
+    if (animate) {
+      group.position.y = 1.7;
+      inner.rotation.y += .35;
+      const r0 = inner.rotation.y;
+      tween(.3, k => { group.position.y = 1.7 * (1 - ease.in(k)); inner.rotation.y = r0 - .35 * ease.out(k); if (foam) foam.position.y = baseY - group.position.y + .01; }, () => {
+        group.position.y = 0;
+        dust(x, z, 18, style.flat ? '#fff6de' : '#e9dcc3');
+        tween(.45, k => { const e = ease.outElastic(k); group.scale.set(1 + .08 * (1 - e), 1 - .14 * (1 - e), 1 + .08 * (1 - e)); });
+        DIRS.forEach(([dq, dr], i) => { const n = tiles.get(key(q + dq, r + dr)); if (n) setTimeout(() => bumpTile(n), 40 + i * 25); });
+      });
+    }
+    refreshFrame();
+    return rec;
+  }
+  function bumpTile(n, amp = .07) {
+    tween(.35, k => { n.group.position.y = -amp * Math.sin(k * Math.PI) * (1 - k); });
+  }
+
+  // La loseta evoluciona (pueblo → villa o ciudad, campo → milpa, agua → chinampa…): se redibuja con brinco y polvo.
+  // Las de cultivo cambian la siembra (tile.crop); center = false quita plaza, casco o capilla en las que no son centro.
+  const CROP_UP = { milpa: 'milpa', hortaliza: 'hortaliza', nopal: 'nopal' };
+  function setUpgrade(q, r, kind, center = true, animate = true) {
+    const rec = tiles.get(key(q, r));
+    if (!rec) return;
+    rec.kind = kind || null;
+    rec.t.crop = CROP_UP[kind]; rec.t.upgrade = CROP_UP[kind] ? undefined : kind || undefined;
+    rec.t.center = center;
+    setReady(q, r, false);
+    rebuildTile(rec);
+    if (!animate) return;
+    const { x, z } = hexToWorld(q, r);
+    rec.lm.scale.set(1, .05, 1);
+    tween(.6, k => { rec.lm.scale.y = Math.max(.05, ease.outElastic(k)); });
+    dust(x, z, 26, kind === 'city' ? '#f2ead8' : '#bfe6ef', .15);
+    bumpTile(rec, .12);
+  }
+  // Deshacer: quitar una loseta (se va hacia arriba y se encoge) o un edificio.
+  function removeTile(q, r) {
+    const k = key(q, r), rec = tiles.get(k);
+    if (!rec) return;
+    setReady(q, r, false);
+    tiles.delete(k);
+    if (style.organic) DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n) rebuildTile(n); });
+    const y0 = rec.group.position.y;
+    tween(.25, kk => { rec.group.position.y = y0 + 1.2 * ease.in(kk); rec.group.scale.setScalar(1 - .7 * kk); }, () => {
+      world.remove(rec.group);
+      rec.group.traverse(o => { if (o.isMesh && o.geometry !== foamGeo) o.geometry.dispose(); });
+    });
+    refreshFrame();
+  }
+  function removeBuilding(q, r) {
+    const rec = tiles.get(key(q, r));
+    if (!rec?.building) return;
+    rec.inner.remove(rec.building);
+    rec.building.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+    rec.building = null; rec.btype = null;
+    rebuildTile(rec);
+  }
+  // Lo que el dibujo tiene en cada loseta (para emparejarlo con las reglas después de deshacer).
+  const tileState = () => [...tiles.values()].map(t => ({ q: t.q, r: t.r, building: t.btype || null, kind: t.kind || null, center: t.t.center }));
+
+  function setBuilding(q, r, type, animate = true) {
+    const rec = tiles.get(key(q, r));
+    if (!rec) return;
+    rec.building = true;
+    rebuildTile(rec);
+    const b = buildBuilding(type, style, mats, rec.t.seed + 17);
+    rec.btype = type;
+    b.userData.size = BLD_SCALE;
+    b.rotation.y = -rec.inner.rotation.y + (type === 'mill' ? -.25 : 0);
+    rec.inner.add(b); rec.building = b;
+    b.scale.setScalar(BLD_SCALE);
+    if (animate) {
+      b.scale.setScalar(.01);
+      tween(.7, k => b.scale.setScalar(BLD_SCALE * Math.max(.01, ease.outElastic(k))));
+      const { x, z } = hexToWorld(q, r);
+      dust(x, z, 22, '#ffffff', .2);
+      bumpTile(rec, .1);
+    }
+  }
+
+  // ---------- vista previa (fantasma) ----------
+  const ghost = { group: new THREE.Group(), inner: new THREE.Group(), meshes: null, edgesId: null, rot: 0, rotShown: 0, cell: null, building: null, buildingType: null };
+  ghost.group.add(ghost.inner); scene.add(ghost.group); ghost.group.visible = false;
+  // Orillas que coinciden: una barrita blanca redondeada con borde de tinta en cada una, plana sobre la orilla
+  // de la loseta que flota. Se dibuja al final y sin prueba de profundidad (siempre encima: ni la loseta
+  // fantasma ni los árboles la tapan) y crece al alejar la cámara. Más corta que la orilla, así las de orillas
+  // vecinas no se juntan en la esquina. Las que no coinciden no llevan nada.
+  const pill = (w, h) => {
+    const r = h / 2, sh = new THREE.Shape();
+    sh.moveTo(-w / 2 + r, -r); sh.lineTo(w / 2 - r, -r); sh.absarc(w / 2 - r, 0, r, -Math.PI / 2, Math.PI / 2);
+    sh.lineTo(-w / 2 + r, r); sh.absarc(-w / 2 + r, 0, r, Math.PI / 2, Math.PI * 1.5);
+    return new THREE.ShapeGeometry(sh, 6).rotateX(-Math.PI / 2);
+  };
+  const onTop = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide });
+  const sqMat = onTop('#ffffff'), sqInk = onTop('#4a3a2a');
+  const barGeo = pill(.5, .075), barInkGeo = pill(.56, .135);
+  const edgeGroup = new THREE.Group(); ghost.group.add(edgeGroup); edgeGroup.visible = false;
+  const edgeGlows = [];
+  for (let k = 0; k < 6; k++) {
+    const a = (30 + 60 * k) * Math.PI / 180, rr = style.gap * Math.cos(Math.PI / 6) * .9;
+    const m = new THREE.Group();
+    m.position.set(Math.cos(a) * rr, style.slab + .04, Math.sin(a) * rr);
+    m.rotation.y = -(a + Math.PI / 2);
+    const bar = new THREE.Group(), fill = new THREE.Mesh(barGeo, sqMat), ink = new THREE.Mesh(barInkGeo, sqInk);
+    fill.renderOrder = 51; ink.renderOrder = 50;
+    fill.userData.noOutline = ink.userData.noOutline = true;
+    bar.add(ink, fill); m.add(bar);
+    m.userData.noOutline = true; m.visible = false; m.userData.k = 0;
+    edgeGroup.add(m); edgeGlows.push(m);
+  }
+
+  function setGhostTile(tile, rot, cell, prev) {
+    clearGhostBuilding();
+    if (!tile) { ghost.group.visible = false; edgeGroup.visible = false; ghost.cell = null; glowKey = ''; return; }
+    if (ghost.edgesId !== tile.id) {
+      ghost.inner.clear();
+      tileMeshes({ id: tile.id, seed: tile.seed, edges: tile.edges, make: tile.make }, ghost.inner, ghostMats, false);
+      ghost.edgesId = tile.id;
+      ghost.rotShown = rot;
+    }
+    ghost.rot = rot;
+    if (!cell) { ghost.group.visible = false; edgeGroup.visible = false; ghost.cell = null; glowKey = ''; return; }
+    const { x, z } = hexToWorld(cell[0], cell[1]);
+    if (!ghost.group.visible) { ghost.group.position.set(x, .5, z); }
+    ghost.group.visible = true;
+    ghost.cell = { x, z };
+    edgeGroup.visible = true;
+    // si cambió el lugar o lo que coincide, las rayitas vuelven a salir con un brinquito
+    const gk = cell.join() + '|' + (prev?.matches || []).join();
+    if (gk !== glowKey) { glowKey = gk; edgeGlows.forEach((g, k) => { g.visible = !!prev?.matches.includes(k); g.userData.k = 0; g.children.forEach(sq => sq.scale.setScalar(.01)); }); }
+    perfectGlow = !!prev?.perfect;
+  }
+  let glowKey = '', perfectGlow = false;
+  function clearGhostBuilding() {
+    if (ghost.building) { scene.remove(ghost.building); ghost.building = null; ghost.buildingType = null; }
+  }
+  function setGhostBuilding(type, cell) {
+    ghost.group.visible = false; edgeGroup.visible = false;
+    if (!type || !cell) { clearGhostBuilding(); return; }
+    if (ghost.buildingType !== type) {
+      clearGhostBuilding();
+      ghost.building = buildBuilding(type, style, ghostMats, 5);
+      ghost.building.scale.setScalar(BLD_SCALE);
+      ghost.buildingType = type;
+      scene.add(ghost.building);
+    }
+    const { x, z } = hexToWorld(cell[0], cell[1]);
+    ghost.building.userData.target = { x, z };
+    if (!ghost.building.userData.placed) { ghost.building.position.set(x, .4, z); ghost.building.userData.placed = true; }
+  }
+
+  // ---------- marcas de dónde se puede poner ----------
+  const markers = [];
+  const markFill = new THREE.MeshBasicMaterial({ color: style.sea ? style.sea.shallow : '#d9cbb0', transparent: true, opacity: style.sea ? .32 : .28, depthWrite: false });
+  const markLine = new THREE.MeshBasicMaterial({ color: style.ring, transparent: true, opacity: .5, depthWrite: false });
+  const markBuild = new THREE.MeshBasicMaterial({ color: '#ffd43b', transparent: true, opacity: .9, depthWrite: false });
+  const fillGeo = new THREE.CircleGeometry(style.gap, 6).rotateX(-Math.PI / 2);
+  const lineGeo = new THREE.RingGeometry(style.gap * .9, style.gap * .96, 6, 1).rotateX(-Math.PI / 2);
+  const buildGeo = new THREE.RingGeometry(.4, .5, 6, 1).rotateX(-Math.PI / 2);
+  let markMode = 'tile';
+  function setMarkers(cells, mode = 'tile') {
+    markMode = mode;
+    for (const m of markers) world.remove(m.g);
+    markers.length = 0;
+    for (const [q, r] of cells) {
+      const g = new THREE.Group();
+      const { x, z } = hexToWorld(q, r);
+      if (mode === 'tile') {
+        g.position.set(x, baseY + .012, z);
+        g.add(new THREE.Mesh(fillGeo, markFill));
+        const l = new THREE.Mesh(lineGeo, markLine); l.position.y = .004; g.add(l);
+      } else {
+        g.position.set(x, style.slab + .03, z);
+        g.add(new THREE.Mesh(buildGeo, markBuild));
+      }
+      g.userData.noOutline = true;
+      world.add(g);
+      markers.push({ g, q, r });
+    }
+  }
+
+  // ---------- joya escondida (engine joyaInfo) ----------
+  // Lejos: solo el contorno blanco de su lugar, flotando sobre el mar de papel. Cerca: la pieza entera en
+  // blanco (maqueta de papel, sin color), cerrada; al conectarla, island.js la pone como loseta de verdad.
+  const joyaRingMat = new THREE.MeshBasicMaterial({ color: '#fffdf7', transparent: true, opacity: .95, depthWrite: false, toneMapped: false });
+  const joyaRingGeo = new THREE.RingGeometry(style.gap * .74, style.gap * .95, 6, 1).rotateX(-Math.PI / 2);
+  // sombrita bajo el contorno: sobre el papel claro, el blanco solo no se lee
+  const joyaShadeMat = new THREE.MeshBasicMaterial({ color: '#b39b74', transparent: true, opacity: .35, depthWrite: false, toneMapped: false });
+  const joyaShadeGeo = new THREE.RingGeometry(style.gap * .7, style.gap * .99, 6, 1).rotateX(-Math.PI / 2);
+  const joyaClay = new THREE.MeshLambertMaterial({ color: '#f4eee3', transparent: true, opacity: .93 });
+  // varias a la vez: una por lugar (clave «q,r»), cada una lejos (contorno) o cerca (pieza en blanco)
+  const joyaGs = new Map();
+  function dropJoya(k) { const g = joyaGs.get(k); if (!g) return; world.remove(g); g.traverse(o => { if (o.isMesh && o.geometry !== joyaRingGeo && o.geometry !== joyaShadeGeo) o.geometry.dispose(); }); joyaGs.delete(k); }
+  function setJoyaSpots(list = [], makeFor) {
+    const want = new Map(list.map(j => [`${j.q},${j.r}`, j]));
+    let changed = false;
+    for (const [k, g] of [...joyaGs]) { const j = want.get(k); if (!j || g.userData.sig !== `${j.id}|${j.near}`) { dropJoya(k); changed = true; } }
+    for (const [k, info] of want) {
+      if (joyaGs.has(k)) continue;
+      const g = new THREE.Group(), { x, z } = hexToWorld(info.q, info.r);
+      g.position.set(x, 0, z);
+      const make = info.near && makeFor?.(info.id);
+      if (make) {
+        let m = null;
+        try { m = make(modelCtx); } catch (e) { console.warn('joya', e); }
+        setGround(null);
+        if (m) { m.traverse(o => { if (o.isMesh) { o.material = joyaClay; o.castShadow = true; o.receiveShadow = true; } }); g.add(m); }
+      } else {
+        const shade = new THREE.Mesh(joyaShadeGeo, joyaShadeMat); shade.position.set(.04, baseY + .03, .06); g.add(shade);
+        const ring = new THREE.Mesh(joyaRingGeo, joyaRingMat); ring.position.y = baseY + .06; g.add(ring);
+        g.userData.noOutline = true;
+      }
+      g.userData.sig = `${info.id}|${info.near}`;
+      world.add(g); joyaGs.set(k, g); changed = true;
+    }
+    if (changed) refreshFrame();
+  }
+
+  // ---------- losetas listas para evolucionar: brillan (aro dorado que respira y chispas) ----------
+  const readyMat = new THREE.MeshBasicMaterial({ color: '#f2b53a', transparent: true, opacity: .8, depthWrite: false, toneMapped: false });
+  const readyGeo = new THREE.RingGeometry(style.gap * .78, style.gap * .9, 6, 1).rotateX(-Math.PI / 2);
+  const readySet = new Map();
+  function setReady(q, r, on) {
+    const k = key(q, r), rec = tiles.get(k), had = readySet.get(k);
+    if (!on || !rec) { if (had) { had.parent?.remove(had); readySet.delete(k); } return; }
+    if (had) return;
+    const m = new THREE.Mesh(readyGeo, readyMat);
+    m.position.y = style.slab + .035; m.userData.noOutline = true; m.renderOrder = 2;
+    rec.group.add(m); readySet.set(k, m);
+  }
+  function clearReady() { for (const k of [...readySet.keys()]) setReady(...k.split(',').map(Number), false); }
+
+  // ---------- partículas ----------
+  const MAXP = 600;
+  const pMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), MAXP);
+  pMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  pMesh.frustumCulled = false; pMesh.count = 0; scene.add(pMesh);
+  const parts = [];
+  function emit(pos, vel, { life = 1, size = .05, color = '#ffffff', g = -2, grow = 0, drag = 1.5 } = {}) {
+    if (parts.length >= MAXP) parts.shift();
+    parts.push({ p: pos.clone(), v: vel.clone(), life, max: life, size, c: new THREE.Color(color), g, grow, drag });
+  }
+  function dust(x, z, n, color, y = .02) {
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2 + Math.random() * .3;
+      emit(new THREE.Vector3(x + Math.cos(a) * .85, y, z + Math.sin(a) * .85), new THREE.Vector3(Math.cos(a) * 1.4, .6 + Math.random() * .6, Math.sin(a) * 1.4), { life: .6 + Math.random() * .3, size: .05 + Math.random() * .04, color, g: -1.5 });
+    }
+  }
+  function confetti(q, r, n = 40) {
+    const { x, z } = hexToWorld(q, r);
+    const cols = ['#ffd43b', '#ff8787', '#74c0fc', '#8ce99a', '#ffffff', '#f783ac'];
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 2;
+      emit(new THREE.Vector3(x, .4, z), new THREE.Vector3(Math.cos(a) * s, 3 + Math.random() * 2.5, Math.sin(a) * s), { life: 1.4 + Math.random() * .6, size: .045 + Math.random() * .03, color: cols[i % cols.length], g: -6, drag: .6 });
+    }
+  }
+  const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpE = new THREE.Euler();
+  function updateParts(dt) {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.life -= dt;
+      if (p.life <= 0) { parts.splice(i, 1); continue; }
+      p.v.y += p.g * dt;
+      p.v.multiplyScalar(Math.max(0, 1 - p.drag * dt));
+      p.p.addScaledVector(p.v, dt);
+    }
+    pMesh.count = parts.length;
+    parts.forEach((p, i) => {
+      const k = p.life / p.max;
+      const s = p.size * (p.grow ? 1 + (1 - k) * p.grow : Math.min(1, k * 2.5));
+      tmpE.set(p.life * 5, p.life * 3, 0); tmpQ.setFromEuler(tmpE);
+      tmpM.compose(p.p, tmpQ, tmpS.set(s, s, s));
+      pMesh.setMatrixAt(i, tmpM); pMesh.setColorAt(i, p.c);
+    });
+    pMesh.instanceMatrix.needsUpdate = true;
+    if (pMesh.instanceColor) pMesh.instanceColor.needsUpdate = true;
+  }
+
+  // ---------- vida: pájaros, barcos, nubes ----------
+  const birds = [];
+  const birdMat = new THREE.MeshStandardMaterial({ color: style.flat ? '#2b2d42' : '#6b5a45', flatShading: true });
+  for (let i = 0; i < 4; i++) {
+    const b = new THREE.Group();
+    const wingGeo = new THREE.BoxGeometry(.16, .01, .06).translate(.08, 0, 0);
+    const l = new THREE.Mesh(wingGeo, birdMat), r = new THREE.Mesh(wingGeo, birdMat);
+    r.rotation.y = Math.PI;
+    b.add(l, r, new THREE.Mesh(new THREE.BoxGeometry(.05, .04, .12), birdMat));
+    b.userData = { l, r, a: Math.random() * 6.28, h: 2.4 + Math.random() * 1.2, sp: .25 + Math.random() * .15, rad: 1 + Math.random() * 2, ph: Math.random() * 6 };
+    scene.add(b); birds.push(b);
+  }
+  const boats = [];
+  if (style.sea) {
+    for (let i = 0; i < 2; i++) {
+      const bm = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(.34, .09, .14).translate(0, .045, 0), new THREE.MeshStandardMaterial({ color: '#a0522d', flatShading: true }));
+      const sail = new THREE.Mesh(new THREE.ConeGeometry(.12, .3, 3).translate(0, .25, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true }));
+      sail.scale.z = .2;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(.35, .02, .145).translate(0, .07, 0), new THREE.MeshStandardMaterial({ color: '#e03131' }));
+      bm.add(hull, sail, stripe);
+      bm.traverse(o => { o.castShadow = true; });
+      bm.userData = { a: i * Math.PI + .7, sp: .05 + i * .02 };
+      scene.add(bm); boats.push(bm);
+    }
+  }
+  const clouds = [];
+  if (false) {
+    // nubes invisibles: solo se ve su sombra pasando sobre la isla
+    const cm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    for (let i = 0; i < 4; i++) {
+      const c = new THREE.Group();
+      for (let j = 0; j < 4; j++) { const s = new THREE.Mesh(new THREE.IcosahedronGeometry(.5 + Math.random() * .4, 2), cm); s.position.set(j * .55 - .8, Math.random() * .2, (Math.random() - .5) * .5); s.scale.y = .6; s.castShadow = true; c.add(s); }
+      c.position.set(-14 + i * 8, 4 + Math.random(), -4 + Math.random() * 8);
+      c.scale.setScalar(1.6);
+      c.userData.sp = .25 + Math.random() * .2;
+      scene.add(c); clouds.push(c);
+    }
+  }
+
+
+  // ---------- miniaturas 3D para las cartas ----------
+  // Un dibujante chiquito aparte; la loseta se ve desde arriba (así la carta puede girar con CSS).
+  const thumbR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  thumbR.setPixelRatio(1); thumbR.setSize(192, 192);
+  thumbR.toneMapping = THREE.ACESFilmicToneMapping; thumbR.toneMappingExposure = style.exposure; thumbR.outputColorSpace = THREE.SRGBColorSpace;
+  thumbR.shadowMap.enabled = true;
+  const thumbScene = new THREE.Scene();
+  thumbScene.add(new THREE.HemisphereLight(style.hemi[0], style.hemi[1], style.hemi[2] * 1.1));
+  const tSun = new THREE.DirectionalLight(style.sun.color, style.sun.intensity * .9);
+  tSun.position.set(2, 6, 3); tSun.castShadow = true; tSun.shadow.mapSize.set(512, 512);
+  Object.assign(tSun.shadow.camera, { left: -1.5, right: 1.5, top: 1.5, bottom: -1.5 });
+  thumbScene.add(tSun);
+  const tTop = new THREE.OrthographicCamera(-1.05, 1.05, 1.05, -1.05, .1, 20);
+  tTop.position.set(0, 8, 0); tTop.up.set(0, 0, -1); tTop.lookAt(0, 0, 0);
+  // pieza de la mano: inclinada como la cámara del juego, para que se vea su grosor
+  const tTilt = new THREE.OrthographicCamera(-1.08, 1.08, 1.08, -1.08, .1, 30);
+  { const ph = .92, d = 10; tTilt.position.set(0, Math.sin(ph) * d - .12, Math.cos(ph) * d); tTilt.lookAt(0, -.12, 0); }
+  // edificio de la mano: misma inclinación que las losetas, más cerca (su base casi del ancho de una pieza)
+  const tBld = new THREE.OrthographicCamera(-.47, .47, .47, -.47, .1, 30);
+  { const ph = .72, d = 10, cy = .16; tBld.position.set(.3, Math.sin(ph) * d + cy, Math.cos(ph) * d); tBld.lookAt(0, cy, 0); }
+  const tPersp = new THREE.PerspectiveCamera(30, 1, .1, 20);
+  tPersp.position.set(1.15, 1.25, 1.6); tPersp.lookAt(0, .26, 0);
+  const thumbCache = new Map();
+  function snap(obj, cam, size = 192) {
+    if (size !== 192) thumbR.setSize(size, size);
+    thumbScene.add(obj);
+    thumbR.render(thumbScene, cam);
+    const url = thumbR.domElement.toDataURL();
+    thumbScene.remove(obj);
+    if (size !== 192) thumbR.setSize(192, 192);
+    obj.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+    return url;
+  }
+  // cada giro es su propia imagen (se hace la primera vez que se pide)
+  function thumbTile(tile, rot = 0) {
+    const k = 't' + tile.id + 'r' + rot;
+    if (thumbCache.has(k)) return thumbCache.get(k);
+    const g = new THREE.Group(), inner = new THREE.Group();
+    inner.rotation.y = -rot * Math.PI / 3; g.add(inner);
+    tileMeshes({ id: tile.id, seed: tile.seed, edges: tile.edges }, inner, mats, false);
+    const url = snap(g, tTilt);
+    thumbCache.set(k, url);
+    return url;
+  }
+  // Piezas hechas con los modelos de los estados (medianos y pro, js/cdmx.js…): reciben este «ctx»,
+  // el mismo que usa el catálogo de dev. make(ctx) devuelve el grupo de la pieza.
+  const modelCtx = {
+    T: style.slab,
+    mesh: b => { const m = new THREE.Mesh(b.build(), mats.land); m.castShadow = m.receiveShadow = true; return m; },
+    tile: (edges, seed, terrain = {}, opts = {}) => {
+      const st = { ...style, terrain: { ...style.terrain, ...terrain } };
+      const { land, water } = (st.organic ? buildTileOrganic : buildTile)({ id: seed, seed, edges }, st, opts);
+      const g = new THREE.Group(), l = new THREE.Mesh(land, mats.land); l.castShadow = l.receiveShadow = true; g.add(l);
+      if (water) g.add(new THREE.Mesh(water, mats.water));
+      setGround(edges, seed, style.slab);
+      return g;
+    },
+  };
+  // size: 192 (miniatura) o más grande (vista de la colección)
+  function thumbModel(key, make, size = 192) {
+    const k = 'm' + key + '@' + size;
+    if (thumbCache.has(k)) return thumbCache.get(k);
+    let url = '';
+    try { const g = make(modelCtx); url = g ? snap(g, tTilt, size) : ''; } catch (e) { console.warn('pieza', key, e); }
+    setGround(null);
+    thumbCache.set(k, url);
+    return url;
+  }
+  // oficio sobre una loseta de su terreno, grande (para la colección)
+  function viewBuilding(type, edges, size = 384) {
+    const k = 'v' + type + '@' + size;
+    if (thumbCache.has(k)) return thumbCache.get(k);
+    const g = new THREE.Group();
+    tileMeshes({ id: 991, seed: 991, edges }, g, mats, true);
+    const b = buildBuilding(type, style, mats, 3); b.scale.setScalar(BLD_SCALE); g.add(b);
+    const url = snap(g, tTilt, size);
+    thumbCache.set(k, url);
+    return url;
+  }
+  // loseta de un terreno antes y después de evolucionar (para presentar la evolución la primera vez)
+  function viewEvolution(from, kind, size = 320) {
+    const mk = up => {
+      const t = { id: 993, seed: 993, edges: Array(6).fill(from), center: true };
+      if (up) { if (CROP_UP[up]) t.crop = CROP_UP[up]; else t.upgrade = up; }
+      const g = new THREE.Group(); tileMeshes(t, g, mats, false);
+      return snap(g, tTilt, size);
+    };
+    return { before: mk(null), after: mk(kind) };
+  }
+  // Postal de la isla: un cuadro del juego tal cual, chiquito (para la tarjeta del mapa)
+  function postal(w = 520) {
+    if (post && inkOn) post.render(); else renderer.render(scene, camera);
+    const src = renderer.domElement, c = document.createElement('canvas');
+    c.width = w; c.height = Math.round(w * src.height / src.width);
+    const x = c.getContext('2d'); x.fillStyle = '#efe6d3'; x.fillRect(0, 0, c.width, c.height);
+    x.drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', .78);
+  }
+  function thumbBuilding(type) {
+    const k = 'b' + type;
+    if (thumbCache.has(k)) return thumbCache.get(k);
+    const g = buildBuilding(type, style, mats, 3);
+    g.position.y = -style.slab;
+    const url = snap(g, tBld);
+    thumbCache.set(k, url);
+    return url;
+  }
+
+  // ---------- encuadre ----------
+  const frame = { cx: 0, cz: 0, ext: 1 };
+  const cam = { theta: .0, phi: style.camPhi ?? .78, zoom: 1, tx: 0, tz: 0, dist: 10, px: 0, pz: 0 };
+  function refreshFrame() {
+    let sx = 0, sz = 0, n = 0;
+    for (const t of tiles.values()) { const { x, z } = hexToWorld(t.q, t.r); sx += x; sz += z; n++; }
+    frame.cx = n ? sx / n : 0; frame.cz = n ? sz / n : 0;
+    // con joyas escondidas, el centro es el de la caja que junta la isla y sus joyas (así caben todas)
+    if (joyaGs.size && n) {
+      const xs = [], zs = [];
+      for (const t of tiles.values()) { const p = hexToWorld(t.q, t.r); xs.push(p.x); zs.push(p.z); }
+      for (const g of joyaGs.values()) { xs.push(g.position.x); zs.push(g.position.z); }
+      frame.cx = (Math.min(...xs) + Math.max(...xs)) / 2; frame.cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+    }
+    let ext = 1;
+    for (const t of tiles.values()) { const { x, z } = hexToWorld(t.q, t.r); ext = Math.max(ext, Math.hypot(x - frame.cx, z - frame.cz)); }
+    // las joyas escondidas también entran en el encuadre (si no, de lejos ni se ven)
+    for (const g of joyaGs.values()) ext = Math.max(ext, Math.hypot(g.position.x - frame.cx, g.position.z - frame.cz) + 1.5);
+    frame.ext = ext;
+    const sr = ext + 3;
+    Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, near: .5, far: 60 });
+    sun.shadow.camera.updateProjectionMatrix();
+    if (sea) { sea.material.uniforms.uC.value.set(frame.cx, frame.cz); sea.material.uniforms.uR.value = ext + 2; }
+  }
+
+  // ---------- entrada: arrastrar gira; con dos dedos, clic derecho, botón de en medio o Mayús se mueve;
+  // pellizcar o rueda acerca ----------
+  // mover la vista sobre el piso, en lo que se ve de la pantalla (no se aleja más allá de la isla)
+  function pan(dx, dy) {
+    const k = cam.dist * .0016, c = Math.cos(cam.theta), s2 = Math.sin(cam.theta), f = 1 / Math.max(.4, Math.sin(cam.phi));
+    cam.px += (-dx * c - dy * s2 * f) * k;
+    cam.pz += (dx * s2 - dy * c * f) * k;
+    const m = Math.hypot(cam.px, cam.pz), lim = frame.ext + 1;
+    if (m > lim) { cam.px *= lim / m; cam.pz *= lim / m; }
+  }
+  const zoomBy = f => { cam.zoom = Math.min(1.9, Math.max(.45, cam.zoom * f)); };
+  const handlers = { tap: null, hover: null };
+  const ptrs = new Map();
+  let drag = null;
+  const el = renderer.domElement;
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -style.slab * .5);
+  function cellAt(cx, cy) {
+    const r = el.getBoundingClientRect();
+    ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = new THREE.Vector3();
+    if (!ray.ray.intersectPlane(plane, hit)) return null;
+    return worldToHex(hit.x, hit.z);
+  }
+  el.addEventListener('pointerdown', e => {
+    el.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+    if (ptrs.size === 1) drag = { moved: 0, button: e.button, pan: e.button === 1 || e.button === 2 || e.shiftKey };
+    else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; drag = { pinch: Math.hypot(a.x - b.x, a.y - b.y), zoom: cam.zoom, moved: 99, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
+  });
+  el.addEventListener('pointermove', e => {
+    const p = ptrs.get(e.pointerId);
+    if (!p) { if (e.pointerType === 'mouse' && handlers.hover) handlers.hover(cellAt(e.clientX, e.clientY)); return; }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size === 2 && drag?.pinch) {
+      const [a, b] = [...ptrs.values()];
+      cam.zoom = Math.min(1.9, Math.max(.45, drag.zoom * drag.pinch / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y))));
+      // dos dedos que se mueven juntos: mueven la vista
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      pan(mx - drag.mx, my - drag.my); drag.mx = mx; drag.my = my;
+      return;
+    }
+    if (!drag) return;
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+    if (drag.moved > 8) {
+      if (drag.pan) pan(dx, dy);
+      else {
+        cam.theta -= dx * .006;
+        cam.phi = Math.min(1.35, Math.max(.5, cam.phi + dy * .004));
+      }
+    }
+    if (e.pointerType === 'mouse' && handlers.hover && drag.moved <= 8) handlers.hover(cellAt(e.clientX, e.clientY));
+  });
+  const up = e => {
+    const p = ptrs.get(e.pointerId);
+    ptrs.delete(e.pointerId);
+    if (p && drag && drag.moved <= 8 && ptrs.size === 0 && handlers.tap) handlers.tap(cellAt(e.clientX, e.clientY), e);
+    if (ptrs.size === 0) drag = null;
+  };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); if (!ptrs.size) drag = null; });
+  // rueda o trackpad: acerca parejo (el trackpad manda muchos saltos chicos; el pellizco llega con ctrlKey)
+  // Rueda: con trackpad, deslizar dos dedos mueve la vista y pellizcar acerca (llega con ctrlKey);
+  // con ratón, la rueda acerca. El trackpad se reconoce porque manda saltos chicos, con decimales o de lado.
+  let trackpad = false;
+  el.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (e.deltaX || (e.deltaMode === 0 && !Number.isInteger(e.deltaY))) trackpad = true;
+    if (e.ctrlKey) { zoomBy(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .01)); return; }
+    const mouseLike = e.deltaMode !== 0 || (!trackpad && Math.abs(e.deltaY) >= 40 && !e.deltaX);
+    if (mouseLike) { const d = Math.max(-60, Math.min(60, e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY)); zoomBy(Math.exp(d * .0025)); }
+    else pan(-e.deltaX, -e.deltaY);
+  }, { passive: false });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+
+
+  // línea de tinta (estilos ilustrado y acuarela)
+  const post = style.outline ? createInk(renderer, scene, camera, style, uniforms) : null;
+  // línea de tinta: se puede apagar (botón «Vista»); se recuerda en el navegador
+  let inkOn = localStorage.getItem('islas-tinta') !== '0';
+
+  // ---------- tamaño ----------
+  function resize() {
+    const w = container.clientWidth, h = container.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    if (post) { const v = renderer.getDrawingBufferSize(new THREE.Vector2()); post.resize(v.x, v.y); }
+    camera.aspect = w / h;
+    camera.fov = w / h < .8 ? 44 : 34;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(container); resize();
+
+  // ---------- bucle ----------
+  let visible = true;
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(container);
+  let last = performance.now(), time = 0;
+  // medición para bajar calidad y para el modo reposo
+  const meter = { acc: 0, n: 0, lastActive: 0, skip: false };
+  const wake = () => { meter.lastActive = time; };
+  el.addEventListener('pointermove', wake); el.addEventListener('pointerdown', wake); el.addEventListener('wheel', wake);
+  function lowerQuality() {
+    if (quality.level >= PR.length - 1) return;
+    quality.level++;
+    renderer.setPixelRatio(PR[quality.level]);
+    if (quality.level >= 2 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.setScalar(1024); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    resize();
+  }
+  const onFrame = [];
+  // el contorno de la joya escondida respira despacio
+  onFrame.push(() => { if (joyaGs.size) joyaRingMat.opacity = .6 + .3 * Math.sin(performance.now() / 600); });
+  const perf = { ms: 0, calls: 0, tris: 0 };
+  const tmpV = new THREE.Vector3();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const real = (now - last) / 1000;
+    const dt = Math.min(.05, real); last = now;
+    if (!visible || document.hidden) return;
+    // ¿va lento? cada ~2 s se revisa el promedio
+    meter.acc += real; meter.n++;
+    if (meter.acc > 2) { if (meter.acc / meter.n > 1 / 45 && !meter.skip) lowerQuality(); meter.acc = 0; meter.n = 0; }
+    // reposo: sin tocar y sin animaciones, se dibuja un cuadro sí y otro no (30 por segundo)
+    if (tweens.length || parts.length > 8 || ghost.group.visible || ghost.building) meter.lastActive = time;
+    const idle = time - meter.lastActive > 4;
+    meter.skip = idle && !meter.skip;
+    if (meter.skip) { time += dt; uniforms.uTime.value = time; return; }
+    const tStart = performance.now();
+    renderer.info.reset();
+    time += dt; uniforms.uTime.value = time;
+    for (let i = tweens.length - 1; i >= 0; i--) {
+      const tw = tweens[i]; tw.t += dt;
+      const k = Math.min(1, tw.t / tw.dur); tw.fn(k);
+      if (k >= 1) { tweens.splice(i, 1); tw.done?.(); }
+    }
+    // cámara
+    const aspectBoost = camera.aspect < .8 ? 1.25 : 1;
+    const hf = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
+    // que quepa de alto y también de ancho (en el celular parado manda el ancho)
+    const want = Math.max((7 + frame.ext * 2.15) * aspectBoost * (style.camDist ?? 1), (frame.ext + 1.05) / Math.tan(hf)) * cam.zoom;
+    cam.dist += (want - cam.dist) * Math.min(1, dt * 3);
+    cam.tx += (frame.cx + cam.px - cam.tx) * Math.min(1, dt * 2.5);
+    cam.tz += (frame.cz + cam.pz - cam.tz) * Math.min(1, dt * 2.5);
+    // la mano tapa la franja de abajo: la vista mira un poco más hacia el frente, así la isla (y lo que tenga
+    // enfrente, como una joya escondida) sube en la pantalla
+    const lift = cam.dist * (joyaGs.size ? .13 : .07), ox = Math.sin(cam.theta) * lift, oz = Math.cos(cam.theta) * lift;
+    camera.position.set(cam.tx + ox + cam.dist * Math.cos(cam.phi) * Math.sin(cam.theta), cam.dist * Math.sin(cam.phi), cam.tz + oz + cam.dist * Math.cos(cam.phi) * Math.cos(cam.theta));
+    camera.lookAt(cam.tx + ox, 0, cam.tz + oz);
+    sun.position.set(cam.tx + style.sun.pos[0], style.sun.pos[1], cam.tz + style.sun.pos[2]);
+    sun.target.position.set(cam.tx, 0, cam.tz);
+    // fantasma
+    if (ghost.group.visible && ghost.cell) {
+      const g = ghost.group;
+      g.position.x += (ghost.cell.x - g.position.x) * Math.min(1, dt * 16);
+      g.position.z += (ghost.cell.z - g.position.z) * Math.min(1, dt * 16);
+      g.position.y = .32 + Math.sin(time * 3) * .04;
+      ghost.rotShown += (ghost.rot - ghost.rotShown) * Math.min(1, dt * 14);
+      ghost.inner.rotation.y = -ghost.rotShown * Math.PI / 3;
+      // tamaño en pantalla parejo: más grandes cuando la cámara está lejos
+      const far = Math.min(2.4, Math.max(1, cam.dist / 9));
+      // perfecta: las barritas laten
+      const beat = perfectGlow ? 1 + .15 * Math.sin(time * 9) : 1 + .05 * Math.sin(time * 4);
+      for (const [i, g] of edgeGlows.entries()) if (g.visible) {
+        if (g.userData.k < 1) g.userData.k = Math.min(1, g.userData.k + dt * 3.2);
+        // salen una orilla tras otra, con brinquito
+        const kk = Math.max(.01, ease.outBack(Math.max(0, Math.min(1, g.userData.k * 1.6 - i * .08))));
+        // a lo largo no crece de más (si no, se juntan en las esquinas); de grueso sí
+        for (const sq of g.children) sq.scale.set(kk * Math.min(1.25, far) * beat, 1, kk * far * beat);
+      }
+    }
+    if (ghost.building?.userData.target) {
+      const g = ghost.building, t = g.userData.target;
+      g.position.x += (t.x - g.position.x) * Math.min(1, dt * 16);
+      g.position.z += (t.z - g.position.z) * Math.min(1, dt * 16);
+      g.position.y = .18 + Math.sin(time * 3) * .04;
+    }
+    // marcas que respiran
+    const pulse = .5 + .5 * Math.sin(time * 2.4);
+    markLine.opacity = .3 + .35 * pulse;
+    markBuild.opacity = .55 + .4 * pulse;
+    if (markMode === 'building') for (const m of markers) m.g.rotation.y = time * .6;
+    if (readySet.size) {
+      readyMat.opacity = .45 + .45 * pulse;
+      for (const [k, m] of readySet) {
+        m.scale.setScalar(1 + .04 * pulse);
+        if (Math.random() < dt * 2.2) {
+          const [q, r] = k.split(',').map(Number), { x, z } = hexToWorld(q, r), a = Math.random() * 6.28, d = Math.random() * .7;
+          emit(new THREE.Vector3(x + Math.cos(a) * d, style.slab + .05, z + Math.sin(a) * d), new THREE.Vector3(0, .5 + Math.random() * .3, 0), { life: 1.1, size: .022, color: '#ffd76a', g: -.1, grow: -.5, drag: 1 });
+        }
+      }
+    }
+    foamMat.opacity = .55 + .25 * Math.sin(time * 1.8);
+    // edificios vivos
+    for (const t of tiles.values()) {
+      const b = t.building; if (!b) continue;
+      for (const a of b.userData.anims) {
+        if (a.kind === 'spinZ') a.obj.rotation.z -= dt * a.speed;
+        else if (a.kind === 'spinY') a.obj.rotation.y += dt * a.speed;
+        else if (a.kind === 'glow') a.obj.scale.setScalar(1 + .12 * Math.sin(time * 4));
+        else if (a.kind === 'bob') a.obj.position.y = a.y0 + a.amp * Math.sin(time * a.speed + a.ph);
+        else if (a.kind === 'smoke') {
+          a.t -= dt;
+          if (a.t <= 0) {
+            a.t = .45 + Math.random() * .3;
+            tmpV.copy(a.pos); b.localToWorld(tmpV);
+            emit(tmpV, new THREE.Vector3((Math.random() - .5) * .05, .35, (Math.random() - .5) * .05), { life: 1.8, size: .035, color: style.flat ? '#f1f3f5' : '#ffffff', g: .05, grow: 2.2, drag: .3 });
+          }
+        }
+      }
+    }
+    // pájaros
+    for (const b of birds) {
+      const u = b.userData; u.a += dt * u.sp;
+      const R = frame.ext + u.rad;
+      b.position.set(frame.cx + Math.cos(u.a) * R, u.h + Math.sin(time + u.ph) * .2, frame.cz + Math.sin(u.a) * R);
+      b.rotation.y = -u.a;
+      const f = Math.sin(time * 9 + u.ph) * .6;
+      u.l.rotation.z = f; u.r.rotation.z = -f;
+    }
+    for (const b of boats) {
+      const u = b.userData; u.a += dt * u.sp;
+      const R = frame.ext + 2.3;
+      b.position.set(frame.cx + Math.cos(u.a) * R, baseY + Math.sin(time * 2 + u.a) * .02, frame.cz + Math.sin(u.a) * R);
+      b.rotation.y = -u.a; b.rotation.z = Math.sin(time * 1.7 + u.a) * .06;
+    }
+    for (const c of clouds) { c.position.x += dt * c.userData.sp; if (c.position.x > cam.tx + 18) c.position.x = cam.tx - 18; }
+    updateParts(dt);
+    for (const f of onFrame) f(dt);
+    if (post && inkOn) post.render(); else renderer.render(scene, camera);
+    perf.ms = perf.ms * .95 + (performance.now() - tStart) * .05;
+    perf.calls = renderer.info.render.calls; perf.tris = renderer.info.render.triangles;
+  }
+  requestAnimationFrame(loop);
+
+  function project(q, r, h = .4) {
+    const { x, z } = hexToWorld(q, r);
+    const v = new THREE.Vector3(x, h, z).project(camera);
+    return { x: (v.x + 1) / 2 * container.clientWidth, y: (1 - v.y) / 2 * container.clientHeight, front: v.z < 1 };
+  }
+  function clear() {
+    clearReady();
+    setJoyaSpots([]);
+    for (const t of tiles.values()) { world.remove(t.group); t.group.traverse(o => { if (o.isMesh && o.geometry !== foamGeo) o.geometry.dispose(); }); }
+    tiles.clear();
+    for (const m of markers) world.remove(m.g);
+    markers.length = 0;
+    parts.length = 0;
+    ghost.edgesId = null;
+    cam.zoom = 1; cam.px = cam.pz = 0;
+    refreshFrame();
+  }
+
+  return {
+    addTile, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, modelCtx, viewBuilding, viewEvolution, postal, thumbBuilding,
+    get theta() { return cam.theta; }, setGhostTile, setGhostBuilding, setMarkers, confetti, project, clear, onFrame,
+    hexCorner: corner,
+    on(name, fn) { handlers[name] = fn; },
+    spin(d) { cam.theta += d; },
+    // teclado: girar la vista, acercar, mover y volver al centro
+    orbit(d) { cam.theta += d; meter.lastActive = time; },
+    zoomBy(f) { zoomBy(f); meter.lastActive = time; },
+    pan(dx, dy) { pan(dx, dy); meter.lastActive = time; },
+    recenter() { cam.px = cam.pz = 0; cam.zoom = 1; meter.lastActive = time; },
+    get ink() { return inkOn; },
+    setInk(on) { inkOn = !!on; localStorage.setItem('islas-tinta', on ? '1' : '0'); meter.lastActive = time; },
+    hasInk: !!post,
+    // números para revisar rendimiento (dev)
+    stats() { const q = quality.level; let land = 0; for (const t of tiles.values()) if (t.lm.geometry) land += t.lm.geometry.attributes.position.count / 3; return { ms: +perf.ms.toFixed(2), calls: perf.calls, tris: perf.tris, tiles: tiles.size, landTris: land, pixelRatio: renderer.getPixelRatio(), quality: q, size: renderer.getDrawingBufferSize(new THREE.Vector2()).toArray() }; },
+    // termina de golpe las animaciones pendientes (pruebas)
+    finish() { for (const tw of tweens.splice(0)) { tw.fn(1); tw.done?.(); } for (const tw of tweens.splice(0)) { tw.fn(1); tw.done?.(); } },
+  };
+}

@@ -1,0 +1,446 @@
+// Une reglas (engine), mundo 3D (world) e interfaz (hud) en una isla jugable dentro de un contenedor.
+import { createGame, rotateEdges, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS } from './engine.js';
+import { cdmxModels } from './cdmx.js';
+import { otrosModels } from './bld-otros.js';
+import { ESPECIALES } from './especiales.js';
+import { STYLES } from './styles.js';
+import { createWorld } from './world.js';
+import { createHud } from './hud.js';
+import { sfx } from './sfx.js';
+import * as box from './store.js';
+import { checkUnlocks, unlocked, markOficio } from './especiales.js';
+
+let activeIsland = null;
+addEventListener('keydown', e => activeIsland?.key(e));
+
+// Progreso por estado (estrellas y récord), guardado en el navegador. Lo lee también el mapa de entrada.
+
+export const progress = () => box.getJSON('progreso', {});
+function saveProgress(state, score, stars) {
+  const p = progress(), o = { stars: 0, best: 0, played: 0, starsTotal: 0, ...p[state] };
+  // starsTotal: todas las estrellas ganadas en el estado (abren los especiales pro)
+  p[state] = { ...o, stars: Math.max(o.stars, stars), best: Math.max(o.best, score), played: o.played + 1, starsTotal: o.starsTotal + stars };
+  box.setJSON('progreso', p);
+  return { ...o, newBest: score > o.best, newStars: stars > o.stars };
+}
+
+// opts: state (clave del estado), onExit (botón «Mapa» y al terminar)
+export function createIsland(container, styleName, seed = 2026, opts = {}) {
+  const state = opts.state || 'CDMX';
+  // en el juego el cultivo base es el campo; milpa, hortalizas y nopalera son evoluciones de cada loseta
+  const style = { ...STYLES[styleName], crop: 'campo' };
+  container.classList.add('isla', 'ui-' + style.ui);
+  const world = createWorld(container, style);
+  let game, sel, rot, ghostCell, firstPlaced;
+  const hud = createHud(container, style, world, {
+    select(kind, index) {
+      sfx.unlock();
+      // tocar otra vez la loseta escogida la gira
+      if ((kind === 'tile' || kind === 'rincon') && sel?.kind === kind && sel.index === index) { rotate(1); return; }
+      sfx.select(); setSel({ kind, index });
+    },
+    undo() { sfx.unlock(); undo(); },
+    redo() { sfx.unlock(); redo(); },
+    ignore(id) { game.ignore(id); sfx.select(); store(); refresh(); },
+    rotate(d) { sfx.unlock(); rotate(d); },
+    confirm() { if (ghostCell) place(); },
+    evolve(id) { sfx.unlock(); evolve(id); },
+    exit: opts.onExit && (() => { savePostal(); opts.onExit(); }),
+    especiales() { import('./especiales-panel.js').then(m => m.openEspeciales(container.querySelector('.hud'), world, state)); },
+  });
+  let shownEvo = false;
+  // postal: cómo quedó la isla (la usa la tarjeta del estado en el mapa)
+  const savePostal = () => { if (game?.placed) box.set('postal-' + state, world.postal()); };
+
+  // La partida se guarda sola después de cada jugada (y al deshacer); al volver, sigue donde iba.
+  const SAVE = 'partida-' + state;
+  const readSave = () => box.getJSON(SAVE);
+  function store() {
+    if (game.over) box.del(SAVE); else box.setJSON(SAVE, game.save());
+  }
+
+  function newGame(s = seed, saved = null) {
+    game = createGame(saved?.seed ?? s, state, { rincones: [...unlocked(state)] });
+    const resumed = !!saved && game.load(saved);
+    hud.setRules(game.rules.buildings, game.rules.evolutions);
+    world.clear();
+    // cada loseta con su giro original (así sus árboles y casas quedan igual que cuando se puso)
+    for (const t of game.tiles.values()) world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, make: t.rincon ? makeRincon(t.rincon, t.seed) : undefined }, false);
+    if (resumed) for (const t of game.tiles.values()) {
+      if (t.upgrade) world.setUpgrade(t.q, t.r, t.upgrade, t.center, false);
+      if (t.building) world.setBuilding(t.q, t.r, t.building, false);
+    }
+    sel = null; rot = 0; ghostCell = null;
+    sel = nextSel();
+    firstPlaced = shownEvo = resumed && game.placed > 0;
+    hud.reset();
+    if (firstPlaced) hud.hideHint();
+    if (!resumed) store();
+    // oficios que ya tenía esta partida guardada: cuentan como vistos en la colección
+    for (const b of [...game.buildingHand, ...[...game.tiles.values()].map(t => t.building).filter(Boolean)]) markOficio(state, b);
+    refresh();
+  }
+
+  // modelos de los rincones (calle, tianguis…), hechos la primera vez que se piden
+  let models = null;
+  const pieceInfo = id => [...(ESPECIALES[state]?.medianos || []), ...(ESPECIALES[state]?.pro || [])].find(m => m.id === id);
+  const rinconModel = id => pieceInfo(id)?.model;
+  const makeRincon = (id, seed) => () => { models ||= { ...otrosModels(world.modelCtx), ...cdmxModels(world.modelCtx) }; const fn = models[rinconModel(id)]; return fn ? fn(seed) : world.modelCtx.tile(PIECES[id].edges, seed); };
+  // un rincón de la mano visto como loseta (para la vista previa y la miniatura)
+  const rinconTile = (id, i) => ({ id: 'r-' + id + '-' + i, seed: 7, edges: PIECES[id].edges, joya: !RINCONES[id], rincon: id, make: makeRincon(id, 7) });
+  const tileLike = () => sel?.kind === 'tile' || sel?.kind === 'rincon';
+  const curTile = () => sel?.kind === 'tile' ? game.hand[sel.index] : sel?.kind === 'rincon' && game.rinconHand[sel.index] ? rinconTile(game.rinconHand[sel.index], sel.index) : null;
+  const curBuilding = () => sel?.kind === 'building' ? game.buildingHand[sel.index] : null;
+
+  function validCell(cell) {
+    if (!cell) return false;
+    const k = key(cell[0], cell[1]);
+    if (tileLike()) return game.candidates().has(k);
+    if (sel?.kind === 'building') { const t = game.tiles.get(k); return !!t && !t.building; }
+    return false;
+  }
+
+  function refresh() {
+    if (tileLike()) world.setMarkers([...game.candidates()].map(unkey), 'tile');
+    else if (sel?.kind === 'building') world.setMarkers([...game.tiles.values()].filter(t => !t.building && !t.rincon).map(t => [t.q, t.r]), 'building');
+    else world.setMarkers([]);
+    hud.setHand(game.hand, game.buildingHand, sel, rot, game.rinconHand.map((id, i) => ({ ...rinconTile(id, i), name: pieceInfo(id)?.name || id, text: PIECES[id].text })));
+    hud.setScore(game.score(), game.lastBuildingAt, game.nextBuildingAt, game.deck, game.goals);
+    hud.setUndo(game.canUndo(), game.canRedo());
+    hud.setQuests(game.quests());
+    // la joya escondida: contorno de lejos, pieza en blanco de cerca
+    world.setJoyaSpots(game.joyaInfo(), id => makeRincon(id, 7));
+    refreshReady();
+    updateGhost();
+  }
+
+  // evoluciones listas: brillan sus losetas y sale la etiqueta para escoger
+  function refreshReady() {
+    const opts = game.ready();
+    const on = new Set(opts.flatMap(o => o.tiles.map(t => key(t.q, t.r))));
+    world.clearReady();
+    for (const k of on) world.setReady(...unkey(k), true);
+    hud.setEvolutions(opts.map(o => ({ ...o, name: EVOLUTIONS[o.kind].name })));
+  }
+  function evolve(id) {
+    const res = game.evolve(id);
+    if (!res) return;
+    // la primera vez que haces esta evolución (en esta partida guardada), se presenta: antes → después
+    const seen = box.getJSON('visto', []);
+    if (!seen.includes(res.kind)) {
+      box.setJSON('visto', [...seen, res.kind]);
+      const E = EVOLUTIONS[res.kind], v = world.viewEvolution(E.from, res.kind);
+      setTimeout(() => import('./especiales-panel.js').then(P => P.showReveal(container.querySelector('.hud'), { tag: '¡Nueva evolución!', tier: 'e', name: E.name, before: v.before, img: v.after, text: E.text })), 900);
+    }
+    animateEvolution(res, 0);
+    hud.popup(res.center.q, res.center.r, `${EVOLUTIONS[res.kind].name} +${res.points}`, 'up', 200, 1);
+    res.bumps.forEach((b, i) => { hud.popup(b.q, b.r, '+' + b.delta, 'bld small', 700 + i * 150, 1); setTimeout(() => sfx.bump(), 700 + i * 150); });
+    afterPlace(res, false);
+  }
+  // cada loseta del grupo se transforma una tras otra
+  function animateEvolution(ev, t0) {
+    ev.tiles.forEach((c, i) => setTimeout(() => { world.setUpgrade(c.q, c.r, ev.kind, c.center); if (i === 0) sfx.upgrade(ev.kind === 'chinampa' ? 'chinampa' : 'city'); }, t0 + i * 160));
+  }
+
+  function updateGhost() {
+    const tile = curTile(), b = curBuilding();
+    if (tile) {
+      if (ghostCell && validCell(ghostCell)) {
+        const p = game.preview(ghostCell[0], ghostCell[1], rotateEdges(tile.edges, rot), tile.quest, tile.rincon);
+        if (tile.rincon) p.name = pieceInfo(tile.rincon)?.name;
+        if (p.joya) p.joyaName = pieceInfo(p.joya)?.name || p.joya;
+        world.setGhostTile(tile, rot, ghostCell, p);
+        hud.preview(p, ghostCell);
+      } else { world.setGhostTile(tile, rot, null); hud.preview(null); }
+    } else if (b) {
+      world.setGhostTile(null);
+      if (ghostCell && validCell(ghostCell)) {
+        const pts = game.previewBuilding(b, ghostCell[0], ghostCell[1]) ?? 0;
+        world.setGhostBuilding(b, ghostCell);
+        hud.preview({ total: pts, name: BUILDINGS[b].name, text: BUILDINGS[b].text }, ghostCell, true);
+      } else { world.setGhostBuilding(null); hud.preview(null); }
+    } else { world.setGhostTile(null); world.setGhostBuilding(null); hud.preview(null); }
+  }
+
+  function setSel(s) {
+    sel = s;
+    if (s?.kind === 'tile' || s?.kind === 'rincon') rot = 0;
+    if (ghostCell && !validCell(ghostCell)) ghostCell = null;
+    refresh();
+  }
+  function rotate(d) {
+    if (!curTile()) return;
+    rot = (rot + d + 6) % 6;
+    sfx.rotate();
+    hud.setHand(game.hand, game.buildingHand, sel, rot);
+    updateGhost();
+  }
+
+  // después de poner algo: siguiente loseta de la mano, o edificios si ya no hay
+  function nextSel() {
+    if (sel?.kind === 'tile' && game.hand[sel.index]) return sel;
+    const ti = game.hand.findIndex(Boolean);
+    if (ti >= 0) return { kind: 'tile', index: ti };
+    if (game.buildingHand.length) return { kind: 'building', index: 0 };
+    if (game.rinconHand.length) return { kind: 'rincon', index: 0 };
+    return null;
+  }
+  const selValid = () => !!sel && (sel.kind === 'tile' ? game.hand[sel.index] : sel.kind === 'rincon' ? game.rinconHand[sel.index] : game.buildingHand[sel.index]);
+
+  function place() {
+    const [q, r] = ghostCell;
+    if (sel.kind === 'rincon') {
+      const id = game.rinconHand[sel.index];
+      const res = game.placeRincon(sel.index, q, r, rot);
+      if (!res) return;
+      world.addTile({ q, r, id: res.tile.id, seed: res.tile.seed, edges0: PIECES[id].edges, rot, make: makeRincon(id, res.tile.seed) });
+      sfx.place(res.matches.length); sfx.build();
+      hud.popup(q, r, '+' + (res.points + res.own), 'bld big', 300, 1);
+      res.bumps.forEach((b, i) => { hud.popup(b.q, b.r, '+' + b.delta, 'bld small', 800 + i * 150, 1); setTimeout(() => sfx.bump(), 800 + i * 150); });
+      res.questsDone.forEach((q2, i) => hud.questDone({ ...q2, rinconName: q2.rincon && (ESPECIALES[state]?.medianos.find(m => m.id === q2.rincon)?.name || q2.rincon), rinconImg: q2.rincon && world.thumbModel('r-' + q2.rincon, makeRincon(q2.rincon, 7)) }, 700 + i * 1200));
+      res.questsFailed.forEach((q2, i) => hud.questFailed(q2, 600 + i * 900));
+      afterPlace(res);
+      return;
+    }
+    if (sel.kind === 'tile') {
+      const tile = curTile();
+      const res = game.placeTile(sel.index, q, r, rot);
+      if (!res) return;
+      world.addTile({ q, r, id: tile.id, seed: tile.seed, edges0: tile.edges, rot });
+      sfx.place(res.matches.length);
+      if (!firstPlaced) { firstPlaced = true; hud.hideHint(); }
+      if (res.points > 0) hud.popup(q, r, '+' + res.points, res.perfect ? 'big' : '', 260);
+      if (res.perfect) {
+        sfx.perfect();
+        setTimeout(() => world.confetti(q, r), 300);
+        hud.banner('¡Perfecta!');
+        setTimeout(() => hud.flyToDeck(q, r, '+' + res.bonusTiles + ' losetas'), 700);
+      }
+      res.bumps.forEach((b, i) => { hud.popup(b.q, b.r, '+' + b.delta, 'bld small', 600 + i * 150, 1); setTimeout(() => sfx.bump(), 600 + i * 150); });
+      res.questsFailed.forEach((q, i) => { hud.questFailed(q, 600 + i * 900); });
+      // a un encargo le quedó una sola salida: aviso
+      if (res.quests?.some(q => q.state === 'warn')) setTimeout(() => hud.flash('Cuidado: a un encargo le queda una sola salida'), 900);
+      res.questsDone.forEach((q, i) => { hud.questDone({ ...q, rinconName: q.rincon && (ESPECIALES[state]?.medianos.find(m => m.id === q.rincon)?.name || q.rincon), rinconImg: q.rincon && world.thumbModel('r-' + q.rincon, makeRincon(q.rincon, 7)) }, 700 + i * 1200); setTimeout(() => sfx.perfect(), 700 + i * 1200); });
+      // lo que crece solo con una ciudad, nopalera o rancho que ya estaba
+      res.grown.forEach((g, i) => { animateEvolution(g, 520 + i * 260); hud.popup(g.tiles[0].q, g.tiles[0].r, `${EVOLUTIONS[g.kind].name} +${g.points}`, 'up', 640 + i * 260, 1); });
+      // la primera vez que algo puede evolucionar, se avisa
+      if (res.fresh.length && !shownEvo) { shownEvo = true; setTimeout(() => { hud.banner('¡Puede evolucionar!'); sfx.earn(); }, 700); hud.tipEvolve(); }
+      afterPlace(res);
+    } else {
+      const res = game.placeBuilding(sel.index, q, r);
+      if (!res) return;
+      world.setBuilding(q, r, res.type);
+      sfx.build();
+      hud.popup(q, r, '+' + res.points, 'bld big', 350, 1);
+      res.bumps.forEach((b, i) => { hud.popup(b.q, b.r, '+' + b.delta, 'bld small', 800 + i * 150, 1); setTimeout(() => sfx.bump(), 800 + i * 150); });
+      afterPlace(res);
+    }
+  }
+  function afterPlace(res, resetGhost = true) {
+    store();
+    // se conectó una joya escondida: entra a la isla con su modelo y se presenta
+    for (const j of res.joyas || []) {
+      world.setJoyaSpots(game.joyaInfo(), id => makeRincon(id, 7));
+      world.addTile({ q: j.q, r: j.r, id: 'joya-' + j.id, seed: 7, edges0: PIECES[j.id].edges, rot: 0, make: makeRincon(j.id, 7) });
+      setTimeout(() => { world.confetti(j.q, j.r); sfx.perfect(); }, 350);
+      hud.popup(j.q, j.r, '+' + j.points, 'bld big', 500, 1);
+      // la primera vez que conectas esta joya (en esta partida guardada) se presenta como logro; después, solo el letrero
+      const seenJ = box.getJSON('joyas-conectadas', []);
+      if (!seenJ.includes(j.id)) {
+        box.setJSON('joyas-conectadas', [...seenJ, j.id]);
+        setTimeout(() => import('./especiales-panel.js').then(P => P.revealPiece(container.querySelector('.hud'), world, state, 'jg', j.id)), 1100);
+      } else hud.banner('¡Joya conectada!');
+    }
+    // especiales medianos que se desbloquean con lo que va la isla
+    // y desde ya pueden salir en esta misma isla (al cumplir un encargo)
+    const fresh = checkUnlocks(state, game);
+    game.addRincones(fresh.map(m => m.id));
+    fresh.forEach(m => setTimeout(() => { sfx.perfect(); import('./especiales-panel.js').then(P => P.revealPiece(container.querySelector('.hud'), world, state, 'r', m.id)); }, 1600));
+    if (resetGhost) { ghostCell = null; rot = 0; }
+    res.earned.forEach((t, i) => {
+      // la joya de la isla se presenta en grande; los oficios vuelan a la mano
+      if (t.startsWith('joya:')) { setTimeout(() => { sfx.perfect(); import('./especiales-panel.js').then(P => P.revealPiece(container.querySelector('.hud'), world, state, 'jg', t.slice(5))); }, 900); return; }
+      // de uno en uno (cola de presentaciones); el primero de su tipo, en grande y vuela también a «Colección»
+      setTimeout(() => sfx.earn(), 900 + i * 100); hud.earn(t, 900 + i * 100, markOficio(state, t));
+    });
+    sel = selValid() && !resetGhost ? sel : nextSel();
+    refresh();
+    if (game.over) {
+      sfx.over();
+      savePostal();
+      const s = game.score(), stars = game.stars(), before = unlocked(state), was = saveProgress(state, s, stars);
+      const newPro = [...unlocked(state)].filter(id => !before.has(id));
+      // joyas abiertas con las estrellas de esta isla: primero se presentan (una por una, en grande) y luego el final
+      setTimeout(async () => {
+        if (newPro.length) {
+          const P = await import('./especiales-panel.js');
+          for (const id of newPro) { sfx.perfect(); await P.revealPiece(container.querySelector('.hud'), world, state, 'jn', id); }
+        }
+        hud.gameOver({
+          score: s, stars, goals: game.goals, best: was.newBest, record: Math.max(was.best, s), placed: game.placed, perfects: game.perfects,
+          evolved: game.evolved, quests: game.questCount, newPro, buildings: [...game.tiles.values()].filter(t => t.building).length,
+        }, () => newGame(seed + (++round) * 7919), opts.onExit);
+      }, 1400 + res.earned.length * 100);
+    }
+  }
+  let round = 0;
+
+  // Deshacer / rehacer: las reglas cambian y el dibujo se empareja con ellas (quita, pone y redibuja lo distinto).
+  function syncWorld() {
+    const want = new Map([...game.tiles.values()].map(t => [key(t.q, t.r), t]));
+    const have = new Set();
+    for (const w of world.tileState()) {
+      const t = want.get(key(w.q, w.r));
+      if (!t) { world.removeTile(w.q, w.r); continue; }
+      have.add(key(w.q, w.r));
+      if (w.building && w.building !== t.building) world.removeBuilding(w.q, w.r);
+      if (!t.rincon && ((w.kind || null) !== (t.upgrade || null) || (t.upgrade && w.center !== t.center))) world.setUpgrade(w.q, w.r, t.upgrade || null, t.center, false);
+      if (t.building && w.building !== t.building) world.setBuilding(w.q, w.r, t.building, false);
+    }
+    for (const t of game.tiles.values()) if (!have.has(key(t.q, t.r))) {
+      world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, make: t.rincon ? makeRincon(t.rincon, t.seed) : undefined }, false);
+      if (t.upgrade) world.setUpgrade(t.q, t.r, t.upgrade, t.center, false);
+      if (t.building) world.setBuilding(t.q, t.r, t.building, false);
+    }
+  }
+  function redo() {
+    if (game.over || !game.redo()) return;
+    syncWorld();
+    sfx.rotate();
+    hud.flash('Rehecho');
+    store();
+    ghostCell = null;
+    if (!selValid()) sel = nextSel();
+    refresh();
+  }
+  function undo() {
+    if (game.over || !game.undo()) return;
+    syncWorld();
+    sfx.rotate();
+    hud.flash('Deshecho');
+    store();
+    ghostCell = null;
+    if (!selValid()) sel = nextSel();
+    refresh();
+  }
+
+  world.on('hover', cell => {
+    activeIsland = api;
+    const v = validCell(cell) ? cell : null;
+    if ((v && ghostCell && v[0] === ghostCell[0] && v[1] === ghostCell[1]) || (!v && !ghostCell)) return;
+    ghostCell = v;
+    if (v) sfx.hover();
+    updateGhost();
+  });
+  world.on('tap', (cell, e) => {
+    sfx.unlock();
+    activeIsland = api;
+    if (e?.button === 2) { rotate(1); return; }
+    if (!validCell(cell)) return;
+    if (ghostCell && cell[0] === ghostCell[0] && cell[1] === ghostCell[1]) place();
+    else { ghostCell = cell; sfx.hover(); updateGhost(); }
+  });
+  container.addEventListener('pointerenter', () => { activeIsland = api; });
+
+  // ---------- teclado ----------
+  // Q/E (o R) giran la loseta · flechas mueven el lugar · Enter o espacio ponen · Esc cancela
+  // Z, Retroceso o Ctrl/Cmd+Z deshacen · 1-9 escogen de la mano y Tab pasa a la siguiente
+  // A/D giran la vista · W/S o +/- acercan · C la centra · ? ayuda
+  function moveCursor(dx, dy) {
+    const cells = tileLike() ? [...game.candidates()].map(unkey) : sel?.kind === 'building' ? [...game.tiles.values()].filter(t => !t.building).map(t => [t.q, t.r]) : [];
+    if (!cells.length) return;
+    const rect = container.getBoundingClientRect();
+    const from = ghostCell ? world.project(ghostCell[0], ghostCell[1]) : { x: rect.width / 2, y: rect.height / 2 };
+    let best = null;
+    for (const c of cells) {
+      if (ghostCell && c[0] === ghostCell[0] && c[1] === ghostCell[1]) continue;
+      const p = world.project(c[0], c[1]), vx = p.x - from.x, vy = p.y - from.y, d = Math.hypot(vx, vy) || 1;
+      // sin lugar puesto, el más cercano al centro; con lugar, el más cercano hacia la flecha
+      const along = (vx * dx + vy * dy) / d;
+      const sc = ghostCell ? (along < .35 ? Infinity : d * (2 - along)) : d;
+      if (!best || sc < best.sc) best = { sc, c };
+    }
+    if (!best || best.sc === Infinity) return;
+    ghostCell = best.c; sfx.hover(); updateGhost();
+  }
+  function cycleHand() {
+    const all = [...game.hand.map((t, i) => t && { kind: 'tile', index: i }), ...game.rinconHand.map((_, i) => ({ kind: 'rincon', index: i })), ...game.buildingHand.map((b, i) => game.buildingHand.indexOf(b) === i && { kind: 'building', index: i })].filter(Boolean);
+    if (!all.length) return;
+    const at = all.findIndex(o => o.kind === sel?.kind && o.index === sel?.index);
+    sfx.select(); setSel(all[(at + 1) % all.length]);
+  }
+  const api = {
+    key(e) {
+      if (container.closest('[hidden]') || !container.getClientRects().length || container.querySelector('.modal-bg')) return;
+      if (e.target.closest?.('input,textarea,select')) return;
+      const k = e.key, mod = e.metaKey || e.ctrlKey;
+      sfx.unlock();
+      if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+      if (mod && (k === 'y' || k === 'Y')) { e.preventDefault(); redo(); return; }
+      if (mod || e.altKey) return;
+      const kl = k.length === 1 ? k.toLowerCase() : k;
+      const done = () => e.preventDefault();
+      if (kl === 'e' || kl === 'r') { rotate(1); done(); }
+      else if (kl === 'q') { rotate(-1); done(); }
+      else if (k === 'ArrowLeft') { moveCursor(-1, 0); done(); }
+      else if (k === 'ArrowRight') { moveCursor(1, 0); done(); }
+      else if (k === 'ArrowUp') { moveCursor(0, -1); done(); }
+      else if (k === 'ArrowDown') { moveCursor(0, 1); done(); }
+      else if (k === 'Enter' || k === ' ') { if (ghostCell) place(); else moveCursor(0, 0); done(); }
+      else if (k === 'Escape') { ghostCell = null; updateGhost(); }
+      else if (k === 'Z') { redo(); done(); }
+      else if (kl === 'z' || k === 'Backspace') { undo(); done(); }
+      else if (kl === 'x') { redo(); done(); }
+      else if (k === 'Tab') { cycleHand(); done(); }
+      else if (kl === 'a') world.orbit(.25);
+      else if (kl === 'd') world.orbit(-.25);
+      else if (kl === 'w' || k === '+' || k === '=') world.zoomBy(.88);
+      else if (kl === 's' || k === '-') world.zoomBy(1.14);
+      else if (kl === 'c') world.recenter();
+      else if (k === '?') hud.showHelp();
+      else if (/^[1-9]$/.test(k)) {
+        const i = +k - 1;
+        if (i < game.hand.length) { if (game.hand[i]) setSel({ kind: 'tile', index: i }); }
+        else {
+          // los edificios iguales van en una sola carta: el número cuenta cartas, no edificios
+          const kinds = [...new Set(game.buildingHand)], b = kinds[i - game.hand.length];
+          if (b) setSel({ kind: 'building', index: game.buildingHand.indexOf(b) });
+        }
+      }
+    },
+    newGame,
+    another: () => newGame(seed + (++round) * 7919),
+    get game() { return game; },
+    stats: () => world.stats(),
+    _world: world,
+    _hud: hud, // para pruebas
+    worldState: () => world.tileState(), // para pruebas: lo que hay dibujado
+    // para pruebas: muestra la vista previa de la loseta escogida en (q, r) con cierto giro
+    peek(q, r, ro = 0, i = 0) { sel = { kind: 'tile', index: i }; rot = ro; ghostCell = [q, r]; refresh(); },
+    // Para pruebas: juega n turnos escogiendo la mejor jugada (losetas y edificios), por el camino normal.
+    autoplay(n = 1, animate = true, evolveToo = true) {
+      for (let s = 0; s < n && !game.over; s++) {
+        const ev = game.ready();
+        if (ev.length && evolveToo) { evolve(ev.sort((a, b) => b.points - a.points)[0].id); continue; }
+        let best = null;
+        game.hand.forEach((t, i) => {
+          if (!t) return;
+          for (const k of game.candidates()) {
+            const [q, r] = unkey(k);
+            for (let ro = 0; ro < 6; ro++) { const p = game.preview(q, r, rotateEdges(t.edges, ro)); if (!best || p.total > best.v) best = { v: p.total, sel: { kind: 'tile', index: i }, q, r, ro }; }
+          }
+        });
+        if (game.buildingHand.length && (!best || s % 4 === 3)) {
+          for (const t of game.tiles.values()) if (!t.building) { const v = game.previewBuilding(game.buildingHand[0], t.q, t.r); if (!best || best.sel.kind === 'tile' || v > best.v) best = { v, sel: { kind: 'building', index: 0 }, q: t.q, r: t.r }; }
+        }
+        if (!best) break;
+        sel = best.sel; rot = best.ro || 0; ghostCell = [best.q, best.r];
+        place();
+      }
+      if (!animate) world.finish();
+    },
+  };
+  newGame(seed, readSave());
+  activeIsland = api; // el teclado sirve desde el principio, sin tener que pasar el mouse
+  return api;
+}

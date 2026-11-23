@@ -1,0 +1,22 @@
+// Íconos propios (SVG, un solo trazo de tinta y relleno plano). Nada de emojis ni íconos del sistema.
+// Terrenos: para encargos (etiqueta con ícono y número) y listas.
+const W = (body, vb = '0 0 24 24') => `<svg viewBox="${vb}" aria-hidden="true">${body}</svg>`;
+const INK = 'stroke="#4a3a2a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
+
+// Terreno: una losetita del color del terreno con su dibujo en blanco (se lee igual de chico que de grande).
+const HEX = (fill, glyph) => W(`<polygon points="6.5,2.5 17.5,2.5 23,12 17.5,21.5 6.5,21.5 1,12" fill="${fill}" stroke="#4a3a2a" stroke-width="1.5" stroke-linejoin="round"/>${glyph}`);
+const G = 'fill="none" stroke="#fffaf0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+export const TERRAIN_COLOR = { grass: '#8cbf5a', forest: '#3f7a4e', field: '#d9a93a', water: '#4b9cc4', town: '#c8553d' };
+export const TERRAIN_ICON = {
+  grass: HEX(TERRAIN_COLOR.grass, `<path d="M8 16c0-3 1-5 3-6M12 16c0-3.5.3-6 1-8M16 16c0-2.5-.8-4.5-2.4-5.8" ${G}/>`),
+  forest: HEX(TERRAIN_COLOR.forest, `<path d="M12 6l4 5.5h-2l3 4.5H7l3-4.5H8z" fill="#fffaf0"/><path d="M12 16v2.5" ${G}/>`),
+  field: HEX(TERRAIN_COLOR.field, `<path d="M12 18.5V8M12 9.5l-2.6-2M12 9.5l2.6-2M12 12.5l-2.6-2M12 12.5l2.6-2M12 15.5l-2.6-2M12 15.5l2.6-2" ${G}/>`),
+  water: HEX(TERRAIN_COLOR.water, `<path d="M6.5 10.5c1.8-1.6 3.7-1.6 5.5 0s3.7 1.6 5.5 0M6.5 14.5c1.8-1.6 3.7-1.6 5.5 0s3.7 1.6 5.5 0" ${G}/>`),
+  town: HEX(TERRAIN_COLOR.town, `<path d="M7.5 12.3L12 8l4.5 4.3M8.8 11.3v5.7h6.4v-5.7" ${G}/>`),
+};
+export const CHECK = W('<path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>');
+export const LOCK = W('<rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="#4a3a2a"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="#4a3a2a" stroke-width="2.4"/><circle cx="12" cy="15.5" r="1.6" fill="#fffaf0"/>');
+export const REDO = W('<path d="M15 14l5-5-5-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H10a6 6 0 0 0 0 12h3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>');
+export const CLOSE = W('<path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>');
+// engrane: rueda con 8 dientes redondeados y su hoyo
+export const GEAR = W(`<path d="${(() => { const P = []; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; for (const [da, rr] of [[-.24, 7.2], [-.15, 9.6], [.15, 9.6], [.24, 7.2]]) P.push([12 + rr * Math.cos(a + da), 12 + rr * Math.sin(a + da)]); } return 'M' + P.map(p => p.map(v => v.toFixed(2)).join(' ')).join('L') + 'Z'; })()}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>`);

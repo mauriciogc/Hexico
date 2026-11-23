@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#efe3cf">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Islas</title>
+<link rel="stylesheet" href="css/islas.css">
+<link rel="stylesheet" href="css/mapa.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#efe3cf;overscroll-behavior:none}
+#game,#mapa{position:fixed;inset:0}
+#game[hidden],#mapa[hidden]{display:none}
+</style></head><body>
+<div id="game" hidden></div>
+<div id="mapa"></div>
+<script type="module">
+// Entrada: el mapa de estados (js/mapa.js); desde ahí se abre la isla del estado.
+import { createMap } from './js/mapa.js';
+await document.fonts.ready;
+window.M = createMap(document.getElementById('mapa'), document.getElementById('game'));
+</script>
+</body></html>
