@@ -1,0 +1,9 @@
+node_modules/
+.DS_Store
+
+# Pruebas de diseño locales (no se suben)
+dev/
+
+# Archivos de Claude (no se suben)
+CLAUDE.md
+.claude/
