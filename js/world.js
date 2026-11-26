@@ -263,10 +263,14 @@ export function createWorld(container, style) {
   // marco blanco, como el dorado de «puede evolucionar» (el usuario prefirió marco a luz)
   const litGeo = new THREE.RingGeometry(style.gap * .823, style.gap * .9, 6, 1).rotateX(-Math.PI / 2);
   const litMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .64, depthWrite: false, toneMapped: false });
+  // prueba: marcos del color del terreno por el que se unen (Vista → «Marcos por terreno»)
+  const LIT_COLOR = { water: '#7fc4e8', forest: '#2f7a4a', grass: '#a6dd6a', field: '#f2cf5a', town: '#e8a07a' };
+  const litMats = Object.fromEntries(Object.entries(LIT_COLOR).map(([k, c]) => [k, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .85, depthWrite: false, toneMapped: false })]));
+  let litByTerrain = localStorage.getItem('islas-marcos-color') === '1';
   const litPool = [], litGroup = new THREE.Group(); litGroup.userData.noOutline = true; world.add(litGroup);
   let litKey = '';
   function setLinked(cells = []) {
-    const k = cells.map(c => c.q + ',' + c.r).join('|');
+    const k = litByTerrain + cells.map(c => c.q + ',' + c.r + c.t).join('|');
     if (k === litKey) return;
     litKey = k;
     cells.forEach((c, i) => {
@@ -274,6 +278,7 @@ export function createWorld(container, style) {
       if (!m) { m = new THREE.Mesh(litGeo, litMat); m.renderOrder = 3; m.userData.noOutline = true; litGroup.add(m); litPool.push(m); }
       const { x, z } = hexToWorld(c.q, c.r);
       m.position.set(x, style.slab + .04, z); m.visible = true;
+      m.material = litByTerrain && litMats[c.t] || litMat;
     });
     for (let i = cells.length; i < litPool.length; i++) litPool[i].visible = false;
     meter.lastActive = time;
@@ -885,6 +890,7 @@ export function createWorld(container, style) {
   return {
     // cerrar del todo (la isla del tutorial): para el bucle y suelta el contexto de WebGL
     destroy() { dead = true; ro.disconnect(); io.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
+    get litByTerrain() { return litByTerrain; }, setLitByTerrain(on) { litByTerrain = on; localStorage.setItem('islas-marcos-color', on ? '1' : '0'); litKey = ''; },
     addTile, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, modelCtx, viewBuilding, viewEvolution, postal, thumbBuilding,
     get theta() { return cam.theta; }, get zoom() { return cam.zoom; }, setGhostTile, setGhostBuilding, setMarkers, confetti, project, clear, onFrame,
     hexCorner: corner,

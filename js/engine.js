@@ -612,7 +612,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
       }
       // las losetas que quedan unidas a esta por orillas iguales (se «prenden» en la vista previa)
       const lk = new Map();
-      for (const k of matches) for (const t of area(sim, edges[k]).tiles) if (t !== sim) lk.set(key(t.q, t.r), { q: t.q, r: t.r });
+      for (const k of matches) for (const t of area(sim, edges[k]).tiles) if (t !== sim && !lk.has(key(t.q, t.r))) lk.set(key(t.q, t.r), { q: t.q, r: t.r, t: edges[k] });
       linked = [...lk.values()];
       const tk = c => key(c.q, c.r);
       // nuevas: de una clase que antes no estaba lista en ninguna de esas losetas

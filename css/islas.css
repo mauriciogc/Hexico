@@ -1065,7 +1065,7 @@
 .ui-pastel .evo .pill .or{font-style:normal;font-family:var(--body);font-weight:600;font-size:12px;color:var(--ink-3)}
 .evo{transition:opacity .15s}
 .evo.hush{opacity:.18}
-.ui-pastel .quest.edge{scale:.72;opacity:.9}
+.ui-pastel .quest.edge{scale:.72;opacity:.45}
 
 /* bandeja de mensajes */
 .ui-pastel .hud-btn.msgs.hx{position:absolute;left:16px;bottom:16px;--hx:25%;width:calc(var(--h-act) * 1.15);height:var(--h-act)}
@@ -1098,8 +1098,6 @@
 /* lista de evoluciones más compacta; encargos más chicos y ligeramente transparentes (pueden quedar encima) */
 .ui-pastel .evo .evo-list{min-width:0;padding:3px}
 .ui-pastel .evo .evo-list button{height:32px;padding:0 9px 0 7px;gap:10px;font-size:14px}
-.ui-pastel .quest{scale:.82;opacity:.88;transform-origin:center}
-.ui-pastel .quest.hot,.ui-pastel .quest.pre{opacity:1}
 /* etiqueta de la vista previa: perfecta, nombre, joya, «↑ +10» */
 .ui-pastel .evo.pre .it.perf,.ui-pastel .evo.pre .it.joy{padding:0 12px}
 .ui-pastel .evo.pre .it.perf{color:var(--ok);font-family:var(--display)}
@@ -1107,4 +1105,8 @@
 .ui-pastel .evo.pre .it.nm small{font-family:var(--body);font-size:12px;font-weight:600;color:var(--ink-2);white-space:normal;max-width:220px}
 .ui-pastel .evo.pre .it.joy{font-family:var(--display);color:var(--ink)}
 .ui-pastel .evo.pre .it.grow{padding:0 10px 0 5px}
-.ui-pastel .quest.edge::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;border:6px solid transparent;border-left:9px solid var(--ink-2);transform:translate(-50%,-50%) rotate(var(--ang,0rad)) translateX(calc(50% + 26px))}
+/* etiquetas sobre la isla al 50 %; completas al pasar el ratón, al abrirlas o cuando la jugada las mueve */
+.ui-pastel .hud-evos:not(.hud-pre) .evo,.ui-pastel .quest{opacity:.5;transition:opacity .15s,scale .2s}
+.ui-pastel .hud-evos:not(.hud-pre) .evo:hover,.ui-pastel .hud-evos .evo.open,.ui-pastel .quest:hover,.ui-pastel .quest.hot,.ui-pastel .quest.pre,.ui-pastel .quest.ghost{opacity:1}
+.ui-pastel .quest.edge,.ui-pastel .quest.edge:hover{opacity:.45}
+.ui-pastel .hud-evos .evo.hush{opacity:.15}

@@ -347,23 +347,14 @@ export function createHud(root, style, world, cb) {
   let ghostAt = null;
   function layoutTags() {
     const items = [], W = root.clientWidth, H = root.clientHeight;
-    // la loseta fantasma (y sus rayitas) no se tapa: lo que cae encima se desvanece mientras la colocas
+    // la loseta fantasma (y sus rayitas) no se tapa: la etiqueta de evolución que cae encima se desvanece
     let ghostBox = null;
     if (ghostAt) {
       const c = world.project(ghostAt[0], ghostAt[1], .3), n = world.project(ghostAt[0] + 1, ghostAt[1], .3), s = Math.hypot(c.x - n.x, c.y - n.y);
       ghostBox = { x: c.x - s * .85, y: c.y - s * .75, w: s * 1.7, h: s * 1.4 };
     }
     for (const e of [...preLayer.children, ...evoLayer.children]) { const p = world.project(+e.dataset.q, +e.dataset.r, .55); const w = e.offsetWidth + 6, h = e.offsetHeight + 4; items.push({ e, x: p.x - w / 2, y: p.y - h, w, h }); }
-    // encargos: sobre su loseta; si su loseta está fuera de la pantalla, en chiquito pegado a la orilla
-    for (const e of questLayer.children) {
-      const p = world.project(+e.dataset.q, +e.dataset.r, .15), w = e.offsetWidth + 6, h = e.offsetHeight + 4;
-      const out = p.x < 10 || p.x > W - 10 || p.y < 90 || p.y > H - 150;
-      e.classList.toggle('edge', out);
-      const x = Math.max(6, Math.min(W - w - 6, p.x - w / 2)), y = out ? Math.max(90, Math.min(H - 150 - h, p.y)) : p.y;
-      e.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-      // fuera de pantalla: la flechita apunta hacia donde está su loseta
-      if (out) e.style.setProperty('--ang', Math.atan2(p.y - (y + h / 2), p.x - (x + w / 2)) + 'rad');
-    }
+    for (const e of questLayer.children) { const p = world.project(+e.dataset.q, +e.dataset.r, .15); const w = e.offsetWidth + 6, h = e.offsetHeight + 4; items.push({ e, x: p.x - w / 2, y: p.y, w, h, quest: true }); }
     items.sort((a, b) => b.y - a.y);
     const placed = [], gap = 4;
     // el cuadrito de puntos (fijo arriba de la mano) también estorba
@@ -374,12 +365,16 @@ export function createHud(root, style, world, cb) {
         if (!hit) break;
         it.y = hit.y - it.h - gap;
       }
-      // dentro de la pantalla
+      // encargo cuya loseta salió de la pantalla: en vez de perderse, se queda en la orilla, chico y transparente
+      if (it.quest) {
+        const out = it.x < 6 || it.x > W - it.w - 6 || it.y < 70 || it.y > H - it.h - 130;
+        it.e.classList.toggle('edge', out);
+        if (out) it.y = Math.max(70, Math.min(H - it.h - 130, it.y));
+      }
       it.x = Math.max(6, Math.min(W - it.w - 6, it.x));
       placed.push(it);
-      const hush = !!ghostBox && it.e.parentNode === evoLayer && !it.e.classList.contains('open') && it.x < ghostBox.x + ghostBox.w && it.x + it.w > ghostBox.x && it.y < ghostBox.y + ghostBox.h && it.y + it.h > ghostBox.y;
-      it.e.classList.toggle('hush', hush);
       it.e.style.transform = `translate(${Math.round(it.x)}px, ${Math.round(it.y)}px)`;
+      if (!it.quest) it.e.classList.toggle('hush', !!ghostBox && it.e.parentNode === evoLayer && !it.e.classList.contains('open') && it.x < ghostBox.x + ghostBox.w && it.x + it.w > ghostBox.x && it.y < ghostBox.y + ghostBox.h && it.y + it.h > ghostBox.y);
     }
   }
 
@@ -672,11 +667,13 @@ export function createHud(root, style, world, cb) {
   function showView() {
     const draw = () => `
       ${world.hasInk ? `<button class="opt" data-ink><div><b>Línea de contorno</b><span>La tinta alrededor de todo, estilo ilustración.</span></div><i class="sw ${world.ink ? 'on' : ''}"></i></button>` : ''}
+      <button class="opt" data-litc><div><b>Marcos por terreno (prueba)</b><span>Las losetas que se unen se marcan del color de su terreno en vez de blanco.</span></div><i class="sw ${world.litByTerrain ? 'on' : ''}"></i></button>
       <button class="opt" data-center><div><b>Centrar la isla</b><span>Regresa la cámara al centro y al acercamiento normal (tecla C).</span></div></button>`;
     const sh = openSheet(ui, { title: 'Vista', size: 'narrow', body: draw() });
     sh.body.addEventListener('click', e => {
       if (e.target.closest('[data-ink]')) { world.setInk(!world.ink); sh.body.innerHTML = draw(); }
       if (e.target.closest('[data-center]')) { world.recenter(); sh.close(); }
+      if (e.target.closest('[data-litc]')) { world.setLitByTerrain(!world.litByTerrain); sh.body.innerHTML = draw(); }
     });
   }
   function gameOver(stats, onNew, onExit) { enqueue(() => gameOverShow(stats, onNew, onExit)); }
