@@ -1,3 +1,5 @@
+// Presupuesto: como las losetas normales, 3,500 triángulos POR LOSETA de la huella (joya de 7 ≤ 24,500,
+// rincón de 3 ≤ 10,500). Medido: Zócalo de 7 = ~16,300.
 // Joyas grandes de la Ciudad de México: piezas hechas a la medida de VARIAS losetas (no una loseta agrandada).
 // Cada una trae su huella (cells, en coordenadas de hexágono q, r) y make() → grupo en coordenadas del mundo con
 // (0, 0) en el centro de la primera celda. El piso va loseta por loseta, así que la orilla de afuera es de
@@ -6,6 +8,9 @@ import * as THREE from '../vendor/three.module.min.js';
 import { Builder, hexToWorld } from './models.js';
 import { rng as rnd } from './engine.js';
 import { parkTrees } from './bld-otros.js';
+import { house, WALLS } from './decor-mx.js';
+
+const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]]; // la orilla i de una loseta mira a DIRS[i]
 
 const C = h => new THREE.Color(h);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -17,13 +22,44 @@ export function grandesModels(ctx) {
   const { jacaranda } = parkTrees(T);
   // piso de plaza en cada celda de la huella
   const floor = (g, cells, seed) => cells.forEach(([q, r], i) => { const t = tile(Array(6).fill('grass'), seed + i, PAVE, { hasBuilding: true, bare: true }); const p = hexToWorld(q, r); t.position.set(p.x, 0, p.z); g.add(t); });
+  // Piso que se funde con la isla: TODO es tierra de pueblo (la plancha y los edificios van encima), y cada
+  // orilla que da afuera trae el terreno que diga outer(q, r, i): pueblo casi siempre y algunos jardines de
+  // pradera, para que la silueta de la huella no se lea como una estrella y se una con las vecinas.
+  const inFoot = cells => { const s = new Set(cells.map(c => c.join(','))); return (q, r) => s.has(q + ',' + r); };
+  function floorBlend(g, cells, outer, seed) {
+    const has = inFoot(cells);
+    cells.forEach(([q, r], i) => {
+      const edges = DIRS.map(([dq, dr], k) => has(q + dq, r + dr) ? 'town' : outer(q, r, k));
+      const t = tile(edges, seed + i, {}, { hasBuilding: true, bare: true }); const p = hexToWorld(q, r); t.position.set(p.x, 0, p.z); g.add(t);
+    });
+  }
+  // Barrio en la orilla: casitas a lo largo de cada orilla de afuera, con la puerta hacia adentro, salteando lo
+  // que ya está ocupado (círculos {x, z, r}). Bajitas, para que el edificio principal siga mandando.
+  function barrio(b, cells, busy, r, outer, { n = 3, inset = .58, h = [.12, .2] } = {}) {
+    const has = inFoot(cells);
+    for (const [q, rr] of cells) for (const [k, [dq, dr]] of DIRS.entries()) {
+      if (has(q + dq, rr + dr)) continue;
+      const terr = outer(q, rr, k);
+      const c = hexToWorld(q, rr), o = hexToWorld(dq, dr), a = Math.atan2(o.z, o.x), ux = Math.cos(a), uz = Math.sin(a), tx = -uz, tz = ux;
+      for (let i = 0; i < n; i++) {
+        const t = (i - (n - 1) / 2) * .3 + (r() - .5) * .05, d = inset + (r() - .5) * .08;
+        const x = c.x + ux * d + tx * t, z = c.z + uz * d + tz * t;
+        if (busy.some(B => Math.hypot(x - B.x, z - B.z) < B.r + .11)) continue;
+        if (terr === 'grass') { jacaranda(b, x, z, .9 + r() * .3, r); busy.push({ x, z, r: .12 }); continue; }
+        if (terr !== 'town') continue;
+        const w = .15 + r() * .05, hh = h[0] + r() * (h[1] - h[0]);
+        house(b, x, T, z, w, w * .85, hh, WALLS[Math.floor(r() * WALLS.length)], Math.atan2(-ux, -uz), r, r() < .6 ? 'gable' : false);
+        busy.push({ x, z, r: .11 });
+      }
+    }
+  }
 
   // El Zócalo, armado sobre una huella: L = { cells, cx, cz (centro de la plancha), P (media plancha), k (tamaño
   // de los edificios), templo: [x, z], trees: [[x, z]…] }. Alrededor de la plancha: Catedral y Sagrario al norte
   // (−z), Palacio Nacional al oriente (+x), portales al poniente, Gobierno al sur y el Templo Mayor al noreste.
   function zocaloOn(L, seed = 860) {
     const g = new THREE.Group(), b = new Builder(), r = rnd(86);
-    floor(g, L.cells, seed);
+    if (L.outer) floorBlend(g, L.cells, L.outer, seed); else floor(g, L.cells, seed);
     const { cx, cz, P, k } = L;
     const cath = '#cbbfa8', cath2 = '#b8ab92', TZ = '#a65a48', CANT = '#e8dcc4', DARK = '#3a3028';
     const box = (x, y, z, w, h, d, col, o) => b.shape('box', V(x, T + y * k, z), V(w * k, h * k, d * k), C(col), o);
@@ -76,6 +112,11 @@ export function grandesModels(ctx) {
     const nP = Math.round(P * P * 110);
     for (let i = 0; i < nP; i++) { const x = cx - P * .88 + r() * P * 1.76, z = cz - P * .88 + r() * P * 1.76; if (Math.hypot(x - cx, z - cz) < .1 * k) continue; b.shape('cyl6', V(x, T, z), V(.012, .04, .012), C(['#3b6e8f', '#c8352e', '#fbf6ec', '#f6d36b', '#7fb8e0', '#e98a5b'][i % 6])); b.shape('oct1', V(x, T + .05, z), V(.011, .011, .011), C('#c9926a')); }
     for (const [x, z] of L.trees) jacaranda(b, x, z, 1.1, r);
+    if (L.outer) {
+      // lo que ocupa el conjunto principal (para que las casitas no se le encimen)
+      const busy = [{ x: cx, z: cz, r: P * 1.42 + .25 * k }, { x: kx, z: kz - .05 * k, r: .5 * k }, { x: sx, z: kz, r: .2 * k }, { x: L.templo[0], z: L.templo[1], r: .33 * k }, ...L.trees.map(([x, z]) => ({ x, z, r: .14 }))];
+      barrio(b, L.cells, busy, r, L.outer, L.barrio);
+    }
     g.add(mesh(b));
     const fb = new Builder(); const W = .15 * k, Hf = .24 * k;
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) fb.shape('box', V(.02 + W / 2 + i * W, -Hf / 4 - j * Hf / 2, 0), V(W + .002, Hf / 2 + .002, .006), C(['#2f8a4e', '#ffffff', '#c8303a'][i]), { sway: .6 + i * .5 });
@@ -87,7 +128,7 @@ export function grandesModels(ctx) {
   // las tres huellas: triángulo de 3, rombo de 4 y flor de 7
   const Z3 = { cells: [[0, 0], [1, 0], [0, 1]], cx: .5, cz: .866, P: .52, k: 1, templo: [1.55, .3], trees: [[-.55, .25], [1.95, .95], [.95, 1.75], [-.5, 1.75], [1.55, 1.45]] };
   const Z4 = { cells: [[0, 0], [1, 0], [0, 1], [1, 1]], cx: .75, cz: 1.299, P: .6, k: 1.15, templo: [1.92, .4], trees: [[-.5, -.15], [-.55, 2.0], [2.05, 2.55], [1.5, 3.05], [-.15, 2.5], [2.25, 1.25]] };
-  const Z7 = { cells: [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]], cx: 0, cz: .05, P: .95, k: 1.5, templo: [1.75, -1.05], trees: [[-1.85, -.9], [-1.95, .95], [1.95, 1.05], [-.2, 2.3], [.6, 2.2], [-.55, -2.2], [1.9, .1]] };
+  const Z7 = { outer: (q, r, k) => (q === -1 && r === 0) || (q === 1 && r === 0 && k === 1) || (q === 0 && r === 1 && k === 2) ? 'grass' : 'town', barrio: { n: 3, inset: .6 }, cells: [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]], cx: 0, cz: .05, P: .95, k: 1.5, templo: [1.75, -1.05], trees: [[-1.85, -.9], [-1.95, .95], [1.95, 1.05], [-.2, 2.3], [.6, 2.2], [-.55, -2.2], [1.9, .1]] };
   return {
     zocalo3: { name: 'Zócalo · triángulo de 3', cells: Z3.cells, make: () => zocaloOn(Z3) },
     zocalo4: { name: 'Zócalo · rombo de 4', cells: Z4.cells, make: () => zocaloOn(Z4) },
