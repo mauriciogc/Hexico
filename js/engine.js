@@ -122,14 +122,14 @@ export const MAX_OFICIOS = 10, MAX_RINCONES = 5;
 export const OFICIO_FIRST = 150, OFICIO_STEP = 100;
 export const oficioAt = n => n < 0 ? 0 : (n + 1) * OFICIO_FIRST + OFICIO_STEP * n * (n + 1) / 2;
 
-// Retos de la isla, en TANDAS: cada isla saca una tanda de RETOS_N retos del banco (2 de evolución, 2 de grupo y
-// 1 de juego), con su propia semilla (no cambian el mazo). Cada reto cumplido da RETO_POINTS; al cumplir los
+// Retos de la isla, en TANDAS: cada isla saca una tanda de RETOS_N retos del banco (uno de evolución, uno de grupo y
+// uno de juego), con su propia semilla (no cambian el mazo). Cada reto cumplido da RETO_POINTS; al cumplir los
 // RETOS_N de la tanda se gana una ESTRELLA DE RETO (cuenta para abrir joyas) y sale otra tanda más difícil en la
 // misma isla. Lo que no se cumple se pierde al terminar la isla.
 // need: [mín, máx] (sale al azar) y step = cuánto sube por cada tanda ya hecha.
 // kind 'count' = se cuenta desde que empieza la tanda («Haz 2 milpas» en la tanda 2 pide 2 nuevas);
 // kind 'abs' = tamaño de lo que ya hay (si ya se tiene, pide más que lo que hay).
-export const RETO_POINTS = 40, RETOS_N = 5;
+export const RETO_POINTS = 40, RETOS_N = 3;
 const upCount = (g, kind) => [...g.tiles.values()].filter(t => t.upgrade === kind).length;
 // grupos que evolucionan juntos (villa, ciudad…): uno por grupo
 const upGroups = (g, kind) => { const seen = new Set(); let n = 0; for (const t of g.tiles.values()) if (t.upgrade === kind && !seen.has(key(t.q, t.r))) { n++; for (const c of g.area(t, EVOLUTIONS[kind].from).tiles) if (c.upgrade === kind) seen.add(key(c.q, c.r)); } return n; };
@@ -180,7 +180,7 @@ export const RETOS = {
   ],
 };
 // cuántos de cada clase lleva una tanda
-const TANDA = [['evo', 2], ['grupo', 2], ['juego', 1]];
+const TANDA = [['evo', 1], ['grupo', 1], ['juego', 1]];
 const RETO_BY_ID = Object.fromEntries(Object.values(RETOS).flat().map(r => [r.id, r]));
 export const retoText = r => RETO_BY_ID[r.id]?.text(r.need) || r.id;
 // cuánto lleva un reto (desde que empezó su tanda, en los que se cuentan)
@@ -436,7 +436,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     // guardados con una sola joya escondida
     g.forma = d.forma || 'llano'; // guardadas antes de las formas: empezaron en un llano
     if (d.joyaSpot && !d.joyaSpots) { g.joyaSpots = [d.joyaSpot]; g.joyaCount = 1; }
-    // guardadas con los 3 retos de antes: sale la tanda nueva
+    // guardadas con otro tamaño de tanda: sale la tanda nueva
     if (g.retos.length !== RETOS_N) { g.retos = []; g.tanda = 0; g.retosHechos = 0; newTanda(); checkRetos(); g.retosJust = []; g.tandaJust = 0; }
     if (d.joyaGot && !d.joyaSpots) g.joyaCount = 1;
     // encargos guardados cuando se medían en orillas: se pasan a losetas

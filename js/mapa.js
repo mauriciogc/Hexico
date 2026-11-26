@@ -96,7 +96,7 @@ export function createMap(root, gameEl) {
       <span class="mp-k">${k}</span>
       <h2>${s[1]}</h2>
       <p>${s[5]}.</p>
-      ${open ? `<div class="mp-goal">${stars(p?.stars || 0, 'big')}<span>${p?.best ? `Récord: <b>${p.best}</b>` : 'Gana hasta tres estrellas'}</span></div>
+      ${open ? `<div class="mp-goal">${stars(p?.stars || 0, 'big')}<span>${p?.best ? `Récord: <b>${p.best}</b>` : 'Gana hasta tres estrellas'}${p?.starsTotal ? `<br>Juntadas en ${k}: <b>${p.starsTotal}</b> ${p.starsTotal === 1 ? 'estrella' : 'estrellas'}` : ''}</span></div>
         <button class="mp-btn" data-play>${loading ? 'Cargando…' : midGame ? 'Seguir jugando' : 'Jugar'}</button>
         <div class="mp-links">${midGame ? '<button class="mp-link" data-new>Isla nueva</button>' : ''}${midGame && ESPECIALES[k] ? '<i>·</i>' : ''}${ESPECIALES[k] ? '<button class="mp-link" data-col>Colección</button>' : ''}</div>
 `

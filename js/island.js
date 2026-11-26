@@ -85,8 +85,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     hud.setRules(game.rules.buildings, game.rules.evolutions, () => {
       // las piezas de ejemplo de «Premios» en la Ayuda: el primer oficio, rincón y joya del estado
       const b = game.rules.buildings[0], E = ESPECIALES[state] || {}, r = E.medianos?.[0], j = E.pro?.[0];
-      const pic = x => { try { return x && world.thumbModel('r-' + x.id, makeRincon(x.id, 7)); } catch { return null; } };
-      return { goals: game.goals, oficio: b && world.viewBuilding(b, Array(6).fill(BUILDINGS[b].rules.find(u => u.t)?.t || 'grass'), 160), rincon: pic(r), joya: pic(j) };
+      const pic = x => { try { return x && world.thumbModel('r-' + x.id, makeRincon(x.id, 7), 240); } catch { return null; } };
+      return { goals: game.goals, oficio: b && world.viewBuilding(b, Array(6).fill(BUILDINGS[b].rules.find(u => u.t)?.t || 'grass'), 240), rincon: pic(r), joya: pic(j) };
     });
     hud.setForma(FORMAS[game.forma]);
     world.clear();
@@ -391,7 +391,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
         }
         hud.gameOver({
           score: s, stars, goals: game.goals, best: was.newBest, record: Math.max(was.best, s), placed: game.placed, perfects: game.perfects,
-          evolved: game.evolved, quests: game.questCount, newPro, retos: game.retos, retosN, tanda, nextJoya, gained: stars + tanda, buildings: [...game.tiles.values()].filter(t => t.building).length,
+          evolved: game.evolved, quests: game.questCount, newPro, retos: game.retos, retosN, tanda, nextJoya, gained: stars + tanda, total, state, buildings: [...game.tiles.values()].filter(t => t.building).length,
         }, () => newGame(nextSeed()), opts.onExit);
       }, 1400 + res.earned.length * 100);
     }

@@ -1161,3 +1161,5 @@
 .go-retos .tbar i{width:26px;height:8px;border-radius:4px;background:var(--paper-3)}
 .go-retos .tbar i.on{background:var(--ok)}
 .go-retos .tbar span{margin-left:8px;font-size:13px;font-weight:600;color:var(--ink-3)}
+.go-gain small{display:block;margin-top:2px;font-family:Baloo,sans-serif;font-size:13px;font-weight:600;color:var(--ink-3);text-align:center}
+.go-gain small b{font-family:var(--display);font-weight:400;color:var(--gold-ink)}

@@ -724,7 +724,7 @@ export function createHud(root, style, world, cb) {
       ${(stats.retos || []).length ? `<div class="go-retos"><h5>Cumpliste <b>${stats.retosN}</b> ${stats.retosN === 1 ? 'reto' : 'retos'}${stats.tanda ? ` · ${stats.tanda} ${stats.tanda === 1 ? 'tanda completa' : 'tandas completas'}` : ''}</h5>
         <div class="tbar">${stats.retos.map(r => `<i class="${r.done ? 'on' : ''}"></i>`).join('')}<span>tanda ${(stats.tanda || 0) + 1}: ${stats.retos.filter(r => r.done).length} de ${stats.retos.length}</span></div></div>` : ''}
       <div class="go-stats">${cells.map(([n, t]) => `<div><b>${n ?? 0}</b><span>${t}</span></div>`).join('')}</div>
-      ${stats.gained ? `<div class="go-gain">${STAR}<span>+${stats.gained} ${stats.gained === 1 ? 'estrella' : 'estrellas'} para tu colección${stats.tanda ? ` <em>(${stats.stars} por puntos, ${stats.tanda} de reto)</em>` : ''}</span></div>` : ''}
+      ${stats.gained ? `<div class="go-gain">${STAR}<span>+${stats.gained} ${stats.gained === 1 ? 'estrella' : 'estrellas'} para tu colección${stats.tanda ? ` <em>(${stats.stars} por puntos, ${stats.tanda} de reto)</em>` : ''}${stats.total ? `<small>Llevas <b>${stats.total}</b> en ${stats.state} · abren joyas</small>` : ''}</span></div>` : ''}
       ${joyas.length ? `<div class="go-new">Nueva joya: <b>${joyas.join(', ')}</b></div>` : ''}
       ${stats.nextJoya ? `<div class="go-next"><span class="ph"><img src="${stats.nextJoya.img}" alt="">${LOCK}</span><div><span>Siguiente joya</span><b>${stats.nextJoya.name}</b>
         <div class="bar"><i style="--k:${Math.round(100 * (stats.nextJoya.have - stats.nextJoya.prev) / (stats.nextJoya.need - stats.nextJoya.prev))}%"></i></div>

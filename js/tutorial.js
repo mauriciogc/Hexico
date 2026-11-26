@@ -145,7 +145,7 @@ const STEPS = [
   {
     allow: [],
     id: 'retos', title: 'Retos de la isla', button: 'Siguiente',
-    text: () => `Cada isla trae una tanda de <b>5 retos</b>. Cada uno da <b>+${RETO_POINTS}</b>; si cumples los 5 ganas una <b>estrella de reto</b> para tu colección y sale otra tanda, más difícil. Con estrellas se abren más joyas.`,
+    text: () => `Cada isla trae una tanda de <b>3 retos</b>. Cada uno da <b>+${RETO_POINTS}</b>; si cumples los 3 ganas una <b>estrella de reto</b> para tu colección y sale otra tanda, más difícil. Con estrellas se abren más joyas.`,
     anchor: c => ({ el: c.ui.querySelector('.sc-pop.on') || c.ui.querySelector('.rg.rt'), side: 'right' }),
     enter: c => c.hud.openPop('rt'), leave: c => c.hud.closePop(),
   },
