@@ -46,7 +46,8 @@ export function deleteSlot(id) {
 export function slotSummary(id) {
   let prog = {};
   try { prog = JSON.parse(raw.getItem(`islas@${id}:progreso`)) || {}; } catch { /* nada */ }
-  const stars = Object.values(prog).reduce((a, p) => a + (p.stars || 0), 0);
+  const stars = Object.values(prog).reduce((a, p) => a + (p.starsTotal || 0), 0);
   const pieces = Object.values(prog).reduce((a, p) => a + (p.unlocked?.length || 0), 0);
-  return { stars, pieces, states: Object.keys(prog).length };
+  const played = Object.values(prog).reduce((a, p) => a + (p.played || 0), 0);
+  return { stars, pieces, played, states: Object.keys(prog).length };
 }
