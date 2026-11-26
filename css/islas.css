@@ -1108,3 +1108,7 @@
 .ui-pastel .hud-evos .evo{opacity:.5;transition:opacity .15s}
 .ui-pastel .hud-evos:not(.hud-pre) .evo:hover,.ui-pastel .hud-evos .evo.open{opacity:1}
 .ui-pastel .hud-evos .evo.hush{opacity:.15}
+/* evoluciones de la vista previa dentro del cuadrito de abajo */
+.hud-chip .ev{display:flex;align-items:center;gap:5px;font-family:var(--display);font-size:15px;color:var(--ink)}
+.hud-chip .ev svg{width:18px;height:18px;padding:3px;border-radius:50%;background:var(--gold);color:var(--paper)}
+.hud-chip .ev b{font-size:15px;font-weight:400;color:var(--gold-ink)}

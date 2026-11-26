@@ -443,24 +443,10 @@ export function createHud(root, style, world, cb) {
       if (q) drawQuest(e, e._base, q); else if (was && e._base) drawQuest(e, e._base);
     }
     // la jugada abre una evolución: etiqueta dorada sobre el lugar (la mezcla se ve en dorado en la orilla)
-    // Las evoluciones que abriría la jugada: etiqueta sobre el lugar (lo que crece solo va corto: «↑ +10»).
-    // El nombre del oficio o rincón y la joya que se conecta van en el cuadrito de abajo.
-    const evs = (p && cell && p.evos) || [], parts = [];
-    if (p && cell) {
-      for (const o of evs) parts.push(o.grow ? `<span class="it grow">${UP}<b>+${o.points}</b></span>` : `<span class="it">${UP}<span>${o.name}</span><b>+${o.points}</b></span>`);
-    }
-    const psig = cell ? cell.join() + '|' + parts.join('') : '';
-    if (preLayer.dataset.sig !== psig) {
-      preLayer.dataset.sig = psig; preLayer.innerHTML = '';
-      if (parts.length) {
-        const e = h('div', 'evo pre', parts.join(''));
-        // sobre el lugar; si solo es una evolución de otra loseta (la milpa del campo vecino), sobre esa
-        const only = evs.length && !evs[0].grow;
-        const at = only && evs[0].center || { q: cell[0], r: cell[1] };
-        Object.assign(e.dataset, { q: at.q, r: at.r });
-        preLayer.appendChild(e);
-      }
-    }
+    // Las evoluciones que abriría la jugada van en el cuadrito de abajo (con el oficio o rincón y la joya), donde no
+    // estorban; ya puesta la loseta, salen sus etiquetas sobre la isla. Lo que crece solo va corto: «↑ +10».
+    const evs = (p && cell && p.evos) || [];
+    preLayer.innerHTML = ''; preLayer.dataset.sig = '';
     if (!p || !cell) { chip.classList.remove('on'); chipCell = null; okBtn.classList.remove('on'); hint.classList.remove('hush'); pendEl.classList.remove('on'); return; }
     // lo que sumaría: junto al marcador, y adelantado en la barra de estrellas
     // nunca «+null» ni «+NaN»: sin número, cuenta como cero
@@ -474,12 +460,13 @@ export function createHud(root, style, world, cb) {
     if (!isBuilding) {
       if (p.name) html += `<span class="nm">${p.name}</span>`;
       if (p.joya) html += `<span class="nm joy">Conectas: ${p.joyaName}</span>`;
+      for (const o of evs) html += o.grow ? `<span class="ev">${UP}<b>+${o.points}</b></span>` : `<span class="ev">${UP}<span>${o.name}</span><b>+${o.points}</b></span>`;
 
       // encargos: cuánto avanza cada uno, o si se cumple, se cierra o le queda una salida
     }
     chip.innerHTML = html;
     // el cuadrito de abajo: nombre del oficio o rincón y la joya que se conecta (la perfecta no se anuncia)
-    chip.classList.toggle('on', !!(p.name || p.joya));
+    chip.classList.toggle('on', !!(p.name || p.joya || evs.length));
   }
 
   // ---------- efectos ----------
@@ -661,12 +648,14 @@ export function createHud(root, style, world, cb) {
   function showView() {
     const draw = () => `
       ${world.hasInk ? `<button class="opt" data-ink><div><b>Línea de contorno</b><span>La tinta alrededor de todo, estilo ilustración.</span></div><i class="sw ${world.ink ? 'on' : ''}"></i></button>` : ''}
-      <button class="opt" data-litc><div><b>Marcos de unión por color</b><span>Al colocar, las losetas que se unen se marcan con un tono oscuro de su terreno en vez de blanco.</span></div><i class="sw ${world.litByTerrain ? 'on' : ''}"></i></button>
+      <button class="opt" data-lit><div><b>Marcos de unión</b><span>Al colocar, se marcan las losetas que quedarían unidas a la nueva.</span></div><i class="sw ${world.litOn ? 'on' : ''}"></i></button>
+      ${world.litOn ? `<button class="opt" data-litc><div><b>Por color</b><span>Cada marco con un tono oscuro de su terreno; apagado, todos blancos.</span></div><i class="sw ${world.litByTerrain ? 'on' : ''}"></i></button>` : ''}
       <button class="opt" data-center><div><b>Centrar la isla</b><span>Regresa la cámara al centro y al acercamiento normal (tecla C).</span></div></button>`;
     const sh = openSheet(ui, { title: 'Vista', size: 'narrow', body: draw() });
     sh.body.addEventListener('click', e => {
       if (e.target.closest('[data-ink]')) { world.setInk(!world.ink); sh.body.innerHTML = draw(); }
       if (e.target.closest('[data-center]')) { world.recenter(); sh.close(); }
+      if (e.target.closest('[data-lit]')) { world.setLitOn(!world.litOn); sh.body.innerHTML = draw(); }
       if (e.target.closest('[data-litc]')) { world.setLitByTerrain(!world.litByTerrain); sh.body.innerHTML = draw(); }
     });
   }

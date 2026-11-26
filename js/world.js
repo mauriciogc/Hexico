@@ -268,16 +268,17 @@ export function createWorld(container, style) {
   const LIT_COLOR = { water: '#2c6c94', forest: '#15443a', grass: '#6e8c1c', field: '#9a6a16', town: '#9a4a2a' };
   const litCol = Object.fromEntries(Object.entries(LIT_COLOR).map(([k, c]) => [k, new THREE.Color(c)])), litWhite = new THREE.Color('#ffffff');
   let litByTerrain = localStorage.getItem('islas-marcos-color') === '1';
+  let litOn = localStorage.getItem('islas-marcos') !== '0'; // Vista → «Marcos de unión» (encendidos de inicio)
   const LIT_MAX = 160, litMesh = new THREE.InstancedMesh(litGeo, litMat, LIT_MAX), litM4 = new THREE.Matrix4();
   litMesh.count = 0; litMesh.frustumCulled = false; litMesh.renderOrder = 3; litMesh.userData.noOutline = true;
   litMesh.setColorAt(0, litWhite);
   world.add(litMesh);
   let litKey = '';
   function setLinked(cells = []) {
-    const k = litByTerrain + cells.map(c => c.q + ',' + c.r + c.t).join('|');
+    const k = litOn + '' + litByTerrain + cells.map(c => c.q + ',' + c.r + c.t).join('|');
     if (k === litKey) return;
     litKey = k;
-    const n = Math.min(cells.length, LIT_MAX);
+    const n = litOn ? Math.min(cells.length, LIT_MAX) : 0;
     for (let i = 0; i < n; i++) {
       const c = cells[i], { x, z } = hexToWorld(c.q, c.r);
       litM4.makeTranslation(x, style.slab + .04, z);
@@ -896,6 +897,7 @@ export function createWorld(container, style) {
   return {
     // cerrar del todo (la isla del tutorial): para el bucle y suelta el contexto de WebGL
     destroy() { dead = true; ro.disconnect(); io.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
+    get litOn() { return litOn; }, setLitOn(on) { litOn = on; localStorage.setItem('islas-marcos', on ? '1' : '0'); litKey = ''; },
     get litByTerrain() { return litByTerrain; }, setLitByTerrain(on) { litByTerrain = on; localStorage.setItem('islas-marcos-color', on ? '1' : '0'); litKey = ''; },
     addTile, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, modelCtx, viewBuilding, viewEvolution, postal, thumbBuilding,
     get theta() { return cam.theta; }, get zoom() { return cam.zoom; }, setGhostTile, setGhostBuilding, setMarkers, confetti, project, clear, onFrame,
