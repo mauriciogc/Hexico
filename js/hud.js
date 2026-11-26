@@ -365,12 +365,6 @@ export function createHud(root, style, world, cb) {
         if (!hit) break;
         it.y = hit.y - it.h - gap;
       }
-      // encargo cuya loseta salió de la pantalla: en vez de perderse, se queda en la orilla, chico y transparente
-      if (it.quest) {
-        const out = it.x < 6 || it.x > W - it.w - 6 || it.y < 70 || it.y > H - it.h - 130;
-        it.e.classList.toggle('edge', out);
-        if (out) it.y = Math.max(70, Math.min(H - it.h - 130, it.y));
-      }
       it.x = Math.max(6, Math.min(W - it.w - 6, it.x));
       placed.push(it);
       it.e.style.transform = `translate(${Math.round(it.x)}px, ${Math.round(it.y)}px)`;
