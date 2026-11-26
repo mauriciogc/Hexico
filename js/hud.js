@@ -663,10 +663,16 @@ export function createHud(root, style, world, cb) {
         </div>
         <p class="note">Trackpad: dos dedos mueven, pellizco acerca, clic y arrastrar gira. Ratón: arrastra para girar; clic derecho o Mayús para mover; rueda para acercar.</p>`],
     };
-    const sh = openSheet(ui, { title: 'Ayuda', size: 'mid', body: `<nav class="tabs">${Object.entries(tabs).map(([k, [t]], i) => `<button class="tab${i ? '' : ' on'}" data-t="${k}">${t}</button>`).join('')}</nav><div class="tab-body"></div>` });
-    const tb = sh.body.querySelector('.tab-body');
-    const show = k => { tb.innerHTML = tabs[k][1]; sh.body.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === k)); };
-    sh.body.querySelectorAll('.tab').forEach(b => b.onclick = () => show(b.dataset.t));
+    // Ventana completa como la Colección: menú a la izquierda y la página con sus cuadros a la derecha
+    const sh = openSheet(ui, { title: 'Ayuda', size: 'full', body: `<div class="cat2 help">
+      <nav class="cat-nav"><h6 class="cat-kind">Ayuda</h6><ul>${Object.entries(tabs).map(([k, [t]]) => `<li><button class="cat-it" data-t="${k}"><span>${t}</span></button></li>`).join('')}</ul></nav>
+      <section class="help-page tab-body"></section></div>` });
+    const page = sh.body.querySelector('.help-page');
+    const show = k => {
+      page.innerHTML = `<h3>${tabs[k][0]}</h3>${tabs[k][1]}`; page.scrollTop = 0;
+      sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', b.dataset.t === k));
+    };
+    sh.body.querySelectorAll('.cat-it').forEach(b => b.onclick = () => show(b.dataset.t));
     show('reglas');
   }
   // Vista: opciones de cómo se ve

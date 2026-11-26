@@ -1120,3 +1120,12 @@
 /* aviso de abajo: mismo cuadrito que el del oficio; se esconde si está el de la vista previa */
 .hud-chip.note{z-index:4}
 .hud-chip.on~.hud-chip.note.on{opacity:0}
+/* Ayuda: ventana completa con menú y cuadros (como la Colección) */
+.cat2.help{grid-template-columns:260px 1fr}
+.help-page{min-width:0;overflow:auto;overscroll-behavior:contain;padding:22px 34px 40px}
+.help-page>h3{margin:0 0 16px;font-family:var(--display);font-weight:400;font-size:32px;color:var(--ink)}
+.help-page ol.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin:0;padding:0;list-style:none}
+.help-page ol.steps>li{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px 18px 16px;border-radius:var(--r-panel,18px);background:var(--paper-2);box-shadow:inset 0 0 0 1.5px var(--line)}
+.help-page ol.steps>li>svg{width:44px;height:44px}
+.help-page ol.steps>li b{display:block;margin-bottom:4px;font-family:var(--display);font-weight:400;font-size:20px;color:var(--ink)}
+.help-page ol.steps>li span{font-size:15px;line-height:1.45;color:var(--ink-2)}
