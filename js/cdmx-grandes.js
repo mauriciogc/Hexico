@@ -19,6 +19,9 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const E = (x, y, z) => new THREE.Euler(x, y, z);
 const PAVE = { grass: { top: '#d6cdb9', side: '#bcb096' } };
 
+// pieza del juego → su modelo a la medida (lo usan la isla, la Colección y el catálogo de dev)
+export const GRANDE_OF = { zocalo: 'zocalo7', tianguis: 'tianguis3', angel: 'angel7', bellas: 'bellas7', templo: 'templo7' };
+
 export function grandesModels(ctx) {
   const { tile, mesh, T } = ctx;
   const { jacaranda, parkTree } = parkTrees(T);

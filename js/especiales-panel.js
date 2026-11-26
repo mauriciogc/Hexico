@@ -6,6 +6,7 @@
 import { ESPECIALES, basicos, unlocked, oficiosVistos, resumen } from './especiales.js';
 import { STAR } from './hud.js';
 import { selloHTML, fillSellos } from './sellos.js';
+import { GRANDE_OF } from './cdmx-grandes.js';
 import { enqueue } from './cola.js';
 import { BUILDINGS, PIECES, EVOLUTIONS, DIRS, STATE_RULES } from './engine.js';
 import { openSheet } from './sheet.js';
@@ -109,8 +110,8 @@ export function openEspeciales(host, state) {
   const terrOf = id => BUILDINGS[id]?.rules.find(r => r.t)?.t || BUILDINGS[id]?.rules.find(r => r.touch)?.touch || 'town';
   const items = [
     ...basicos(state).map(x => ({ ...x, tier: 'o', open: seen.has(x.id), desc: ODESC[x.id], rule: x.text, view: { building: x.id, edges: Array(6).fill(terrOf(x.id)) } })),
-    ...E.medianos.map(x => ({ ...x, tier: 'r', open: u.has(x.id), rule: PIECES[x.id]?.text, how: x.text, view: { model: x.model, links: LINKED.has(x.id), near: NEAR[x.id] } })),
-    ...E.pro.map(x => ({ ...x, tier: 'j', open: u.has(x.id), rule: PIECES[x.id]?.text, how: x.text, view: { model: x.model, near: NEAR[x.id] } })),
+    ...E.medianos.map(x => ({ ...x, tier: 'r', open: u.has(x.id), rule: PIECES[x.id]?.text, how: x.text, view: GRANDE_OF[x.id] ? { big: GRANDE_OF[x.id], near: NEAR[x.id] } : { model: x.model, links: LINKED.has(x.id), near: NEAR[x.id] } })),
+    ...E.pro.map(x => ({ ...x, tier: 'j', open: u.has(x.id), rule: PIECES[x.id]?.text, how: x.text, view: GRANDE_OF[x.id] ? { big: GRANDE_OF[x.id], near: NEAR[x.id] } : { model: x.model, near: NEAR[x.id] } })),
     // evoluciones: no se ganan ni se guardan, se forman en cada isla; van aparte, como referencia
     ...(STATE_RULES[state]?.evolutions || Object.keys(EVOLUTIONS)).map(k => EVOLUTIONS[k] && ({ id: k, name: EVOLUTIONS[k].name, tier: 'e', open: true, E: EVOLUTIONS[k], view: evoRecipe(k) })).filter(Boolean),
   ];

@@ -1,6 +1,6 @@
 // Une reglas (engine), mundo 3D (world) e interfaz (hud) en una isla jugable dentro de un contenedor.
 import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, QUEST_TERRAINS, isMulti, DIRS } from './engine.js';
-import { grandesModels } from './cdmx-grandes.js';
+import { grandesModels, GRANDE_OF } from './cdmx-grandes.js';
 import { cdmxModels } from './cdmx.js';
 import { otrosModels } from './bld-otros.js';
 import { ESPECIALES } from './especiales.js';
@@ -155,7 +155,6 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   }
   // piezas grandes: su modelo a la medida (cdmx-grandes.js). nb lee de la isla qué terreno tiene de frente cada
   // orilla de afuera (la pieza lo toma); sig() es la firma de eso, para redibujarla cuando cambie.
-  const GRANDE_OF = { zocalo: 'zocalo7', tianguis: 'tianguis3', angel: 'angel7', bellas: 'bellas7', templo: 'templo7' };
   let grandes = null;
   const TERRS = new Set(['grass', 'forest', 'field', 'water', 'town']);
   // celda (q, r) del modelo girada n sextos (igual que el motor)

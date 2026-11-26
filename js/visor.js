@@ -5,6 +5,7 @@ import { STYLES } from './styles.js';
 import { buildTileOrganic, buildBuilding, setGround, makeLandMaterial, makeWaterMaterial, hexToWorld } from './models.js';
 import { createInk } from './ink.js';
 import { DIRS, makeTile, rng } from './engine.js';
+import { grandesModels } from './cdmx-grandes.js';
 
 export const BUDGET = 3500;   // triángulos por loseta (con eso una isla de 60 losetas sigue ligera)
 export const BUDGET_SPECIAL = 6000; // los especiales son pocos por isla: pueden gastar más
@@ -100,10 +101,34 @@ export function createViewer(stage, makeModels) {
     } else { const { g, tris: tn } = tileMesh(center, st); holder.add(g); n = tn; radius = 1.2; }
     return n;
   }
+  // pieza grande (joya de 7, rincón de 3): su modelo a la medida, centrado; en isla, con una vuelta de losetas
+  // alrededor de toda su huella y su orilla tomando el terreno de cada una (como en el juego)
+  let grandes = null;
+  function showBig(item, mode) {
+    grandes ||= grandesModels(ctx);
+    const G = grandes[item.big], key = (q, r) => q + ',' + r, foot = new Set(G.cells.map(([q, r]) => key(q, r)));
+    let cx = 0, cz = 0; for (const [q, r] of G.cells) { const p = hexToWorld(q, r); cx += p.x / G.cells.length; cz += p.z / G.cells.length; }
+    const ring = new Map(), near = item.near || ['grass', 'forest', 'town', 'field', 'town', 'grass', 'water', 'town'];
+    if (mode === 'isla') {
+      let i = 0;
+      for (const [q, r] of G.cells) for (const [dq, dr] of DIRS) { const k = key(q + dq, r + dr); if (!foot.has(k) && !ring.has(k)) ring.set(k, { q: q + dq, r: r + dr, t: { id: 10 + i, seed: 900 + i * 37, edges: Array(6).fill(near[i++ % near.length]) } }); }
+      const at = (q, r) => ring.get(key(q, r));
+      for (const a of ring.values()) {
+        a.t.nb = DIRS.map(([dq, dr], k) => at(a.q + dq, a.r + dr)?.t.edges[(k + 3) % 6] ?? null);
+        const { g } = tileMesh(a.t, style); const p = hexToWorld(a.q, a.r); g.position.set(p.x - cx, 0, p.z - cz); holder.add(g);
+      }
+    }
+    const m = G.make(mode === 'isla' ? (q, r, e) => ring.get(key(q, r))?.t.edges[e] ?? null : null);
+    setGround(null); m.position.set(-cx, 0, -cz); holder.add(m); animObj = m;
+    const far = Math.max(...G.cells.map(([q, r]) => { const p = hexToWorld(q, r); return Math.hypot(p.x - cx, p.z - cz); }));
+    radius = (mode === "isla" ? 2.6 : 1.45) + far * 1.05;
+    return tris(m);
+  }
   function show(item, mode, stageCb) {
     clear(); stages = null; onStage = stageCb;
     let n;
-    if (item.stages) { stages = item.stages; stageIdx = 0; stageT = 0; n = showTile(stages[0], 'sola'); onStage?.(0); }
+    if (item.big) n = showBig(item, mode);
+    else if (item.stages) { stages = item.stages; stageIdx = 0; stageT = 0; n = showTile(stages[0], 'sola'); onStage?.(0); }
     else if (item.model && item.links && mode === 'isla') { animObj = models.linked(item.model); setGround(null); holder.add(animObj); n = tris(animObj.children[models.LINKS[item.model].findIndex(t => t[2] === item.model)]); radius = 2.4; }
     else if (item.model && mode === 'isla') {
       // en isla: la pieza en medio y 6 losetas vecinas (item.near = terrenos alrededor; si no, un paisaje mixto)
