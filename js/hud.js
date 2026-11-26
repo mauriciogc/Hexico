@@ -42,7 +42,7 @@ export function createHud(root, style, world, cb) {
     } else {
       // la forma de la isla (lago, río, cerro…) va arriba: se lee al empezar, cuando la tarjeta se abre sola
       html = `${formaNow ? `<div class="rt-forma"><b>${formaNow.name}</b><small>${formaNow.text}</small></div>` : ''}<b>Retos de la isla</b>${popFirst ? `<small>Cada isla trae 3. Cada uno que cumplas da <em>+${RETO_POINTS}</em> y una estrella más para tu colección, que abre joyas.</small>` : ''}
-        <div class="rts">${retosNow.map(r => `<div class="${r.done ? 'done' : ''}${r.failed ? ' lost' : ''}"><i>${r.done ? CHECK : STAR}</i><span>${retoText(r)}</span>${r.done || r.failed || r.need <= 1 ? '' : `<em>${Math.min(r.have, r.need)}/${r.need}</em>`}</div>`).join('')}</div>
+        <div class="rts">${retosNow.map(r => `<div class="${r.done ? 'done' : ''}${r.failed ? ' lost' : ''}"><i>${r.done ? CHECK : STAR}</i><span>${retoText(r)}</span>${r.done || r.failed ? '' : r.left != null ? `<em>quedan ${r.left}</em>` : r.need <= 1 ? '' : `<em>${Math.min(r.have, r.need)}/${r.need}</em>`}</div>`).join('')}</div>
         ${popFirst ? '<button class="hud-btn wide">Entendido</button>' : ''}`;
     }
     pop.innerHTML = html;
@@ -603,7 +603,7 @@ export function createHud(root, style, world, cb) {
           <span><kbd>1</kbd>–<kbd>9</kbd><kbd>Tab</kbd></span><span>escoger de la mano</span>
           <span><kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd></span><span>girar y acercar la vista · <kbd>C</kbd> la centra</span>
         </div>
-        <p class="note">Trackpad: dos dedos mueven, pellizco acerca, clic y arrastrar gira. Ratón: arrastra para girar; clic derecho o Mayús para mover; rueda para acercar. Celular: un dedo gira, dos dedos mueven y acercan.</p>`],
+        <p class="note">Trackpad: dos dedos mueven, pellizco acerca, clic y arrastrar gira. Ratón: arrastra para girar; clic derecho o Mayús para mover; rueda para acercar.</p>`],
     };
     const sh = openSheet(ui, { title: 'Ayuda', size: 'mid', body: `<nav class="tabs">${Object.entries(tabs).map(([k, [t]], i) => `<button class="tab${i ? '' : ' on'}" data-t="${k}">${t}</button>`).join('')}</nav><div class="tab-body"></div>` });
     const tb = sh.body.querySelector('.tab-body');

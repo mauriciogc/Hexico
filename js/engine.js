@@ -140,7 +140,7 @@ export const RETOS = {
         { id: 'ciudad', need: 1, text: () => 'Haz una ciudad', have: g => upGroups(g, 'city') },
     { id: 'nopalera', need: 1, text: () => 'Haz una nopalera', have: g => upGroups(g, 'nopal') },
     { id: 'rancho', need: 1, text: () => 'Haz un rancho', have: g => upGroups(g, 'rancho') },
-    { id: 'villaPronto', need: 1, before: 22, text: () => 'Una villa antes de la loseta 22', have: g => upGroups(g, 'villa') },
+    { id: 'villaPronto', need: 1, before: 22, text: () => 'Haz una villa con tus primeras 22 losetas', have: g => upGroups(g, 'villa') },
   ],
   grupo: [
     { id: 'bosque', need: [9, 12], text: n => `Un bosque de ${n} losetas`, have: g => biggest(g, 'forest') },
@@ -153,12 +153,14 @@ export const RETOS = {
     { id: 'perfectas', need: [4, 6], text: n => `${n} losetas perfectas`, have: g => g.perfects },
     { id: 'encargos', need: [2, 3], text: n => `Cumple ${n} encargos`, have: g => g.questCount },
     { id: 'oficios', need: [4, 5], text: n => `Gana ${n} oficios`, have: g => g.oficios },
-    { id: 'perfectaPronto', need: 1, before: 12, text: () => 'Una perfecta antes de la loseta 12', have: g => g.perfects },
+    { id: 'perfectaPronto', need: 1, before: 12, text: () => 'Una perfecta con tus primeras 12 losetas', have: g => g.perfects },
     { id: 'joya', need: 1, text: () => 'Conecta una joya', have: g => [...g.tiles.values()].filter(t => t.rincon && JOYAS[t.rincon]).length, when: o => o.joyas },
   ],
 };
 const RETO_BY_ID = Object.fromEntries(Object.values(RETOS).flat().map(r => [r.id, r]));
 export const retoText = r => RETO_BY_ID[r.id]?.text(r.need) || r.id;
+// los de «con tus primeras N losetas»: cuántas te quedan para lograrlo (null si no tiene límite)
+export const retoLeft = (r, placed) => RETO_BY_ID[r.id]?.before ? Math.max(0, RETO_BY_ID[r.id].before - placed) : null;
 
 // Cada estado: sus edificios sencillos, sus evoluciones y la meta de estrellas.
 export const STATE_RULES = {
@@ -346,6 +348,8 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     return t;
   }
   for (let i = 0; i < HAND_SIZE; i++) g.hand.push(draw());
+  // huecos de la mano: si el mazo volvió a crecer (perfecta, encargo, joya), se rellenan todos
+  function refill() { for (let i = 0; i < g.hand.length && g.deck > 0; i++) if (!g.hand[i]) g.hand[i] = draw(); }
 
   // ---------- deshacer: foto de la partida antes de cada jugada (loseta, edificio o evolución) ----------
   const history = [];
@@ -400,6 +404,8 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     const toLinks = n => d.qv === 2 ? Math.round(n * 1.5) : Math.max(4, Math.round(n * .375));
     if (d.qv !== 4) for (const t of [...g.tiles.values(), ...g.hand.filter(Boolean)]) if (t.quest) t.quest = { ...t.quest, n: toLinks(t.quest.n) };
     history.length = 0; history.push(...(d.history || []));
+    refill(); // guardadas con el bug de los huecos
+    if (g.over && g.hand.some(Boolean)) g.over = false;
     return true;
   }
 
@@ -592,10 +598,17 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     const sim = g.tiles.get(key(q, r)); sim.ghost = false; if (quest) sim.quest = quest;
     const quests_ = questEffects(qBefore);
     let evos = [], combos = [];
+    const grows = [];
     if (withEvo && !rincon) {
       g.tiles.delete(key(q, r));
       const before = choices();
       g.tiles.set(key(q, r), sim);
+      // primero lo que crece solo (como en placeTile): si la loseta se vuelve nopalera, ya no abre milpa
+      const saved = [];
+      for (let e, n = 0; n < 8 && (e = ready().find(x => x.grow)); n++) {
+        for (const c of e.tiles) { const t = tileAt(c.q, c.r); saved.push([t, t.upgrade, t.center]); t.upgrade = e.kind; t.center = c.center; }
+        grows.push({ kind: e.kind, name: EVOLUTIONS[e.kind].name + ' crece', points: e.points, center: { q, r }, grow: true });
+      }
       const tk = c => key(c.q, c.r);
       // nuevas: de una clase que antes no estaba lista en ninguna de esas losetas
       evos = choices().filter(e => !before.some(b => b.kind === e.kind && b.tiles.some(c => e.tiles.some(d => tk(c) === tk(d)))));
@@ -609,11 +622,13 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
           if ((onNew && most(n, need)) || (onN && most(sim, need))) { combos.push(k); break; }
         }
       });
+      for (const [t, u, c] of saved.reverse()) { if (u === undefined) delete t.upgrade; else t.upgrade = u; if (c === undefined) delete t.center; else t.center = c; }
     }
     g.tiles.delete(key(q, r));
     // junto a la joya escondida: al ponerla, se conecta
     const joya = g.joyaSpots.find(j => hexDist({ q, r }, j) === 1)?.id || null;
-    return { matches, mismatches, perfect, points, bDelta, quests: quests_, joya, evos: evos.map(e => ({ kind: e.kind, name: EVOLUTIONS[e.kind].name, points: e.points, center: e.center })), combos, total: points + bDelta };
+    const gPoints = grows.reduce((a, e) => a + e.points, 0);
+    return { matches, mismatches, perfect, points, bDelta, quests: quests_, joya, evos: [...grows, ...evos.map(e => ({ kind: e.kind, name: EVOLUTIONS[e.kind].name, points: e.points, center: e.center }))], combos, total: points + bDelta + gPoints };
   }
 
   // ---------- joya escondida ----------
@@ -686,7 +701,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     return earned;
   }
   // se acaba cuando no quedan losetas, ni edificios, ni evoluciones por decidir
-  // Retos: cuánto lleva cada uno; paga los cumplidos (una vez) y pierde los de «antes de la loseta N» que ya no
+  // Retos: cuánto lleva cada uno; paga los cumplidos (una vez) y pierde los de «con tus primeras N losetas» que ya no
   // llegaron, y al final los que faltaron. Lo recién cumplido o perdido queda en g.retosJust (lo enseña la interfaz).
   // Se cambia el arreglo entero (no los objetos): deshacer guarda la referencia.
   function checkRetos() {
@@ -728,6 +743,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     const joyas = connectJoya();
     const { done: questsDone, failed: questsFailed } = payQuests();
     g.hand[handIndex] = draw();
+    refill();
     // lo que toca una ciudad, nopalera o rancho crece solo con ella (sin preguntar)
     const grown = [];
     for (let e; (e = ready().find(x => x.grow));) grown.push(evolve(e.id, true));
@@ -755,6 +771,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     for (const [k, v] of before) { const t = g.tiles.get(k), now = buildingScore(t); if (now !== v) bumps.push({ q: t.q, r: t.r, delta: now - v }); }
     const joyas = connectJoya();
     const { done: questsDone, failed: questsFailed } = payQuests();
+    refill();
     const earned = earnBuildings();
     spawnJoya();
     checkOver();

@@ -1,6 +1,6 @@
 /* Pantalla de entrada: mapa de estados (js/mapa.js). Mismo papel y tinta que la piel pastel de la isla. */
 .mapa{
-  display:grid;grid-template-columns:1fr minmax(280px,340px);grid-template-rows:auto 1fr;gap:0 24px;padding:20px 28px calc(20px + env(safe-area-inset-bottom));
+  display:grid;grid-template-columns:1fr minmax(280px,340px);grid-template-rows:auto 1fr;gap:0 24px;padding:20px 28px 20px;
   font-family:Baloo,system-ui,sans-serif;font-weight:600;color:var(--ink);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
   background:radial-gradient(120% 90% at 40% 45%,#f8f2e4 0%,#efe6d3 55%,#e2d5ba 100%);transition:opacity .35s,transform .35s;overflow:hidden}
 .mapa::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;background-image:radial-gradient(#c9b38f55 1px,transparent 1.2px);background-size:7px 7px}
@@ -79,16 +79,7 @@
 .mp-ibox .dots i.on{background:var(--ink);width:20px;border-radius:4px}
 .mp-skip{margin-top:6px;border:none;background:none;font:inherit;font-size:14px;color:var(--ink-3);cursor:pointer;padding:6px 12px}
 
-/* celular: el mapa arriba y la tarjeta abajo */
-@media (max-width:760px),(orientation:portrait){
-  .mapa{grid-template-columns:1fr;grid-template-rows:auto 1fr auto;padding:16px 14px calc(14px + env(safe-area-inset-bottom))}
-  .mp-head h1{font-size:34px}
-  .mp-head p{font-size:14px}
-  .mp-card{padding:16px 18px;border-radius:20px}
-  .mp-card h2{font-size:24px}
-  .mp-card p{font-size:14px;margin-bottom:6px}
-  .mp-btn{margin-top:10px;padding:11px;font-size:20px}
-}
+
 
 /* ---------- mapa a pantalla completa; la ficha del estado sale pegada a la derecha ---------- */
 .mapa{display:block;padding:0}

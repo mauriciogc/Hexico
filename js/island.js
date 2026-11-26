@@ -1,5 +1,5 @@
 // Une reglas (engine), mundo 3D (world) e interfaz (hud) en una isla jugable dentro de un contenedor.
-import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS } from './engine.js';
+import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, retoLeft } from './engine.js';
 import { cdmxModels } from './cdmx.js';
 import { otrosModels } from './bld-otros.js';
 import { ESPECIALES } from './especiales.js';
@@ -158,7 +158,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     hud.setScore(game.score(), game.oficioNext(), game.deck, game.goals);
     hud.setUndo(game.canUndo(), game.canRedo());
     hud.setQuests(game.quests());
-    hud.setRetos(game.retos);
+    hud.setRetos(game.retos.map(r => ({ ...r, left: retoLeft(r, game.placed) })));
     // la joya escondida: contorno de lejos, pieza en blanco de cerca
     world.setJoyaSpots(game.joyaInfo(), id => makeRincon(id, 7));
     refreshReady();
@@ -294,7 +294,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   const revealingJ = new Set(); // joyas cuya presentación de logro ya está en camino
   function afterPlace(res, resetGhost = true) {
     store();
-    // retos de la isla: cumplidos (letrero y +puntos) o perdidos (los de «antes de la loseta N»)
+    // retos de la isla: cumplidos (letrero y +puntos) o perdidos (los de «con tus primeras N losetas»)
     const just = game.retosJust || []; game.retosJust = [];
     just.filter(r => r.done).forEach((r, i) => setTimeout(() => { sfx.earn(); hud.retoDone(r); }, 1000 + i * 300));
     if (!game.over && just.some(r => r.failed)) setTimeout(() => hud.flash('Se te pasó un reto'), 900);

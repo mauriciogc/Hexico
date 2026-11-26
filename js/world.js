@@ -15,10 +15,10 @@ const ease = {
 export function createWorld(container, style) {
   // ---------- motor de dibujo ----------
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: !style.sea });
-  // Calidad por escalones: resolución y tamaño de sombra. En celular empieza un escalón abajo y,
-  // si el aparato no aguanta ~45 cuadros por segundo, baja solo (nunca sube, para no parpadear).
+  // Calidad por escalones: resolución y tamaño de sombra. Si la compu no aguanta ~45 cuadros por segundo,
+  // baja sola (nunca sube, para no parpadear).
   const PR = [Math.min(2, devicePixelRatio), Math.min(1.6, devicePixelRatio), Math.min(1.3, devicePixelRatio), 1];
-  const quality = { level: matchMedia('(pointer: coarse)').matches ? 1 : 0 };
+  const quality = { level: 0 };
   renderer.setPixelRatio(PR[quality.level]);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -26,7 +26,6 @@ export function createWorld(container, style) {
   renderer.toneMappingExposure = style.exposure;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.info.autoReset = false; // contamos el cuadro completo (con la tinta son varias pasadas)
-  renderer.domElement.style.touchAction = 'none';
   container.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -618,8 +617,8 @@ export function createWorld(container, style) {
     if (sea) { sea.material.uniforms.uC.value.set(frame.cx, frame.cz); sea.material.uniforms.uR.value = ext + 2; }
   }
 
-  // ---------- entrada: arrastrar gira; con dos dedos, clic derecho, botón de en medio o Mayús se mueve;
-  // pellizcar o rueda acerca ----------
+  // ---------- entrada (solo PC): arrastrar gira; clic derecho, botón de en medio o Mayús mueve;
+  // la rueda acerca; en el trackpad, deslizar dos dedos mueve y pellizcar acerca ----------
   // mover la vista sobre el piso, en lo que se ve de la pantalla (no se aleja más allá de la isla)
   function pan(dx, dy) {
     const k = cam.dist * .0016, c = Math.cos(cam.theta), s2 = Math.sin(cam.theta), f = 1 / Math.max(.4, Math.sin(cam.phi));
@@ -630,7 +629,7 @@ export function createWorld(container, style) {
   }
   const zoomBy = f => { cam.zoom = Math.min(1.9, Math.max(.45, cam.zoom * f)); };
   const handlers = { tap: null, hover: null };
-  const ptrs = new Map();
+  const ptrs = new Map(); // un solo puntero a la vez (ratón o trackpad)
   let drag = null;
   const el = renderer.domElement;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -style.slab * .5);
@@ -643,24 +642,16 @@ export function createWorld(container, style) {
     return worldToHex(hit.x, hit.z);
   }
   el.addEventListener('pointerdown', e => {
+    if (ptrs.size) return;
     el.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
-    if (ptrs.size === 1) drag = { moved: 0, button: e.button, pan: e.button === 1 || e.button === 2 || e.shiftKey };
-    else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; drag = { pinch: Math.hypot(a.x - b.x, a.y - b.y), zoom: cam.zoom, moved: 99, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
+    drag = { moved: 0, button: e.button, pan: e.button === 1 || e.button === 2 || e.shiftKey };
   });
   el.addEventListener('pointermove', e => {
     const p = ptrs.get(e.pointerId);
     if (!p) { if (e.pointerType === 'mouse' && handlers.hover) handlers.hover(cellAt(e.clientX, e.clientY)); return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
-    if (ptrs.size === 2 && drag?.pinch) {
-      const [a, b] = [...ptrs.values()];
-      cam.zoom = Math.min(1.9, Math.max(.45, drag.zoom * drag.pinch / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y))));
-      // dos dedos que se mueven juntos: mueven la vista
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      pan(mx - drag.mx, my - drag.my); drag.mx = mx; drag.my = my;
-      return;
-    }
     if (!drag) return;
     drag.moved += Math.abs(dx) + Math.abs(dy);
     if (drag.moved > 8) {
@@ -680,7 +671,6 @@ export function createWorld(container, style) {
   };
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); if (!ptrs.size) drag = null; });
-  // rueda o trackpad: acerca parejo (el trackpad manda muchos saltos chicos; el pellizco llega con ctrlKey)
   // Rueda: con trackpad, deslizar dos dedos mueve la vista y pellizcar acerca (llega con ctrlKey);
   // con ratón, la rueda acerca. El trackpad se reconoce porque manda saltos chicos, con decimales o de lado.
   let trackpad = false;
@@ -756,7 +746,7 @@ export function createWorld(container, style) {
     // cámara
     const aspectBoost = camera.aspect < .8 ? 1.25 : 1;
     const hf = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
-    // que quepa de alto y también de ancho (en el celular parado manda el ancho)
+    // que quepa de alto y también de ancho (en una ventana angosta manda el ancho)
     const want = Math.max((7 + frame.ext * 2.15) * aspectBoost * (style.camDist ?? 1), (frame.ext + 1.05) / Math.tan(hf)) * cam.zoom;
     cam.dist += (want - cam.dist) * Math.min(1, dt * 3);
     cam.tx += (frame.cx + cam.px - cam.tx) * Math.min(1, dt * 2.5);

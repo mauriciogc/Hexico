@@ -115,9 +115,9 @@ export function openEspeciales(host, state) {
   const pieces = items.filter(x => x.tier !== 'e');
   const nOpen = t => items.filter(x => x.tier === t && x.open).length, nAll = t => items.filter(x => x.tier === t).length;
   // de inicio, solo el primer grupo abierto (lo que el jugador ya guardó se respeta)
-  const prefs = store.getJSON('coleccion-vista', { fold: ['r', 'j', 'e'], nav: true, info: true });
-  // las evoluciones son referencia: siempre empiezan plegadas (aunque la última vez se hayan dejado abiertas)
-  if (!prefs.fold.includes('e')) prefs.fold.push('e');
+  // los grupos SIEMPRE empiezan igual: el primero abierto y los demás plegados (no se guarda cómo se dejaron);
+  // lo que sí se guarda es si la lista y la ficha están a la vista
+  const prefs = { nav: true, info: true, ...store.getJSON('coleccion-vista', {}), fold: ['r', 'j', 'e'] };
   const sec = t => `<section class="cat-sec t-${t}${prefs.fold.includes(t) ? ' fold' : ''}" data-t="${t}">
           <button class="cat-h" aria-expanded="${!prefs.fold.includes(t)}"><span class="nm">${GROUP[t]}</span>${t === 'e' ? `<span class="ct">${nAll(t)}</span>${CHEV}` : `<span class="ct"><b>${nOpen(t)}</b> / ${nAll(t)}</span>${CHEV}<i class="pr"><i style="width:${nOpen(t) / nAll(t) * 100}%"></i></i>`}</button>
           <ul>${items.map((x, i) => x.tier !== t ? '' : `<li><button class="cat-it ${x.open ? 'open' : 'lock'}" data-i="${i}"><i></i><span>${x.name}</span>${x.open ? '' : `<em>${LOCK}</em>`}</button></li>`).join('')}</ul></section>`;
@@ -140,14 +140,14 @@ export function openEspeciales(host, state) {
     onClose: () => viewer?.stop(),
   });
   const root = sh.body.querySelector('.cat2'), stage = sh.body.querySelector('.cat-stage'), info = sh.body.querySelector('.cat-info');
-  let viewer = null, cur = Math.max(0, items.findIndex(x => x.open && x.tier !== 'e')), mode = 'sola';
+  let viewer = null, cur = Math.max(0, items.findIndex(x => x.open && x.tier === items[0].tier)), mode = 'sola';
   const step = stage.querySelector('.cat-step');
   const ready = Promise.all([import('./visor.js'), loadModels()]).then(([V, M]) => {
     if (!sh.el.isConnected) return;
     viewer = V.createViewer(stage, M);
     render();
   });
-  const save = () => store.setJSON('coleccion-vista', prefs);
+  const save = () => store.setJSON('coleccion-vista', { nav: prefs.nav, info: prefs.info });
   function render() {
     const x = items[cur];
     sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', +b.dataset.i === cur));
@@ -192,7 +192,7 @@ export function openEspeciales(host, state) {
     fold = fold ?? !sec.classList.contains('fold');
     sec.classList.toggle('fold', fold);
     sec.querySelector('.cat-h').setAttribute('aria-expanded', String(!fold));
-    prefs.fold = prefs.fold.filter(x => x !== t).concat(fold ? [t] : []); save();
+    prefs.fold = prefs.fold.filter(x => x !== t).concat(fold ? [t] : []);
   }
   sh.body.querySelectorAll('.cat-h').forEach(b => b.onclick = () => toggleSec(b.parentElement.dataset.t));
   sh.body.querySelectorAll('.cat-it').forEach(b => b.onclick = () => { cur = +b.dataset.i; render(); });

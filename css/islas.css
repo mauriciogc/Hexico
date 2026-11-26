@@ -24,7 +24,7 @@
 .hud-deck .stack i:nth-child(2){transform:translate(0,2px)}
 @keyframes bump{40%{transform:scale(1.2)}}
 
-.hud-hand{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:22px;align-items:flex-end;pointer-events:none}
+.hud-hand{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:22px;align-items:flex-end;pointer-events:none}
 .hud-hand .grp{display:flex;gap:10px;align-items:flex-end}
 /* edificios ganados: montón aparte, encimados como fichas; el escogido o el que señalas se asoma */
 .hud-hand .grp.blds{gap:0;padding-left:16px;position:relative}
@@ -52,13 +52,13 @@
 .hud-btn:active{transform:scale(.9)}
 .hud-btn svg{width:26px;height:26px}
 .hud-btn.small{width:40px;height:40px;border-radius:50%;font-size:20px}
-.hud-btn.rot{position:absolute;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:50%}
-.hud-btn.ok{position:absolute;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:50%;opacity:0;transform:scale(.4);pointer-events:none}
+.hud-btn.rot{position:absolute;right:16px;bottom:18px;width:62px;height:62px;border-radius:50%}
+.hud-btn.ok{position:absolute;right:16px;bottom:92px;width:62px;height:62px;border-radius:50%;opacity:0;transform:scale(.4);pointer-events:none}
 .hud-btn.ok.on{opacity:1;transform:none;pointer-events:auto}
 .hud-btn.hide{opacity:0;transform:scale(.4);pointer-events:none}
 .hud-btn.wide{width:100%;padding:12px;border-radius:16px;font-size:20px;margin-top:14px}
 
-.hud-chip{position:absolute;left:50%;bottom:calc(136px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:5px 14px;border-radius:999px;opacity:0;scale:.8;transition:opacity .15s,scale .25s var(--t);white-space:nowrap;pointer-events:none}
+.hud-chip{position:absolute;left:50%;bottom:136px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:5px 14px;border-radius:999px;opacity:0;scale:.8;transition:opacity .15s,scale .25s var(--t);white-space:nowrap;pointer-events:none}
 .hud-chip .of,.hud-chip .bd{font-size:13px;opacity:.75}
 .hud-hint.hush{opacity:0}
 .hud-chip.on{opacity:1;scale:1}
@@ -67,7 +67,7 @@
 .hud-chip .dots i{width:9px;height:9px;border-radius:50%}
 .hud-chip .perf{font-size:15px}
 
-.hud-hint{position:absolute;left:50%;bottom:calc(122px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:6px 14px;border-radius:999px;font-size:13px;white-space:nowrap;transition:opacity .5s,transform .5s;animation:hintIn .6s .6s var(--t) both}
+.hud-hint{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);padding:6px 14px;border-radius:999px;font-size:13px;white-space:nowrap;transition:opacity .5s,transform .5s;animation:hintIn .6s .6s var(--t) both}
 .hud-hint.gone{opacity:0;transform:translateX(-50%) translateY(10px)}
 @keyframes hintIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}}
 
@@ -108,7 +108,7 @@
 .over-stats b{display:block;font-size:24px}
 
 /* meta de estrellas, evoluciones y botones nuevos */
-.hud-btn.undo{position:absolute;left:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:54px;height:54px;border-radius:50%}
+.hud-btn.undo{position:absolute;left:16px;bottom:18px;width:54px;height:54px;border-radius:50%}
 .hud-btn.undo svg{width:22px;height:22px}
 .hud-btn.undo.off{opacity:0;transform:scale(.4);pointer-events:none}
 .hud-toast{position:absolute;left:50%;top:64px;transform:translateX(-50%);padding:5px 14px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s}
@@ -141,27 +141,7 @@
 .hrow.txt{margin:4px 0}
 .hrow.txt b{font-size:15px}
 
-@media (max-width:520px){
-  .hud-goal{left:auto;right:12px;top:64px;transform:none;padding:4px 10px}
-  .hud-goal svg{width:17px;height:17px}
-  .hud-goal span{font-size:12px}
-  .hud-btn.pill{height:36px;padding:0 12px;font-size:14px}
-  .hud-btn.undo{width:48px;height:48px;left:12px;bottom:calc(104px + env(safe-area-inset-bottom))}
-  .hud-toast{top:100px}
-  .card{width:62px;height:62px}
-  .hud-hand{gap:12px}
-  .hud-hand .grp{gap:4px}
-  .hud-hand .grp.blds{padding-left:10px}
-  .hud-score{width:78px;height:78px}
-  .hud-score .num{font-size:22px}
-  .hud-btn.rot,.hud-btn.ok{width:54px;height:54px;right:12px}
-  .hud-btn.rot{bottom:calc(104px + env(safe-area-inset-bottom))}
-  .hud-btn.ok{bottom:calc(170px + env(safe-area-inset-bottom))}
-  .hud-hint{bottom:calc(160px + env(safe-area-inset-bottom));font-size:12px}
-  .hud-chip{bottom:calc(162px + env(safe-area-inset-bottom));padding:4px 12px}
-  .hud-chip b{font-size:19px}
-  .banner{font-size:34px}
-}
+
 
 /* ---------- piel juguete ---------- */
 .ui-toy .hud{font-family:Lilita,system-ui,sans-serif;color:#fff}
@@ -201,7 +181,7 @@
 /* =====================================================================================
    PIEL PAPEL (la del juego: estilo acuarela). Un solo sistema para todo lo que va encima:
    · tokens: tinta, papel, línea, dorado (acción), verde (bien), rojo (mal), naranja (cuidado)
-   · tres alturas de control: etiqueta 30, botón 40, acción redonda 56 (celular 26 / 36 / 48)
+   · tres alturas de control: etiqueta 30, botón 40, acción redonda 56
    · Lilita = números, títulos y lo que se toca; Baloo = texto que se lee
    · todo lo que flota sobre la isla: papel, línea de 1.5 y sombra con caída
    Lo comparten la isla (.ui-pastel) y el mapa (.mapa, css/mapa.css).
@@ -242,8 +222,8 @@
 .ui-pastel .hud-btn.small{width:var(--h-btn);height:var(--h-btn);border-radius:50%;font-size:19px}
 .ui-pastel .hud-btn.rot,.ui-pastel .hud-btn.ok,.ui-pastel .hud-btn.undo{width:var(--h-act);height:var(--h-act);border-radius:50%;right:16px}
 .ui-pastel .hud-btn.undo{left:16px;right:auto}
-.ui-pastel .hud-btn.rot,.ui-pastel .hud-btn.undo{bottom:calc(16px + env(safe-area-inset-bottom))}
-.ui-pastel .hud-btn.ok{bottom:calc(16px + var(--h-act) + 12px + env(safe-area-inset-bottom));background:var(--ok);color:var(--paper)}
+.ui-pastel .hud-btn.rot,.ui-pastel .hud-btn.undo{bottom:16px}
+.ui-pastel .hud-btn.ok{bottom:calc(16px + var(--h-act) + 12px);background:var(--ok);color:var(--paper)}
 .ui-pastel .hud-btn svg{width:24px;height:24px}
 .ui-pastel .hud-btn.wide{height:50px;padding:0 16px;margin-top:16px;border-radius:var(--r-btn);font-size:20px;background:var(--ink);color:var(--paper);box-shadow:0 6px 14px rgb(74 58 42 / .25)}
 .ui-pastel .hud-btn.wide.alt{height:44px;margin-top:8px;font-size:17px;background:var(--paper);color:var(--ink);box-shadow:var(--edge)}
@@ -320,7 +300,7 @@
 .ui-pastel .hand-deck.low b{background:var(--bad-soft);color:var(--bad)}
 .hand-deck.none{opacity:.55}
 
-.hud-tray{position:absolute;left:50%;bottom:calc(126px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(10px);display:flex;flex-wrap:wrap;justify-content:center;gap:8px 6px;width:max-content;max-width:min(560px,94vw);padding:10px 14px 20px;border-radius:var(--r-panel,22px);opacity:0;pointer-events:none;transition:opacity .2s,transform .25s var(--t)}
+.hud-tray{position:absolute;left:50%;bottom:126px;transform:translateX(-50%) translateY(10px);display:flex;flex-wrap:wrap;justify-content:center;gap:8px 6px;width:max-content;max-width:min(560px,94vw);padding:10px 14px 20px;border-radius:var(--r-panel,22px);opacity:0;pointer-events:none;transition:opacity .2s,transform .25s var(--t)}
 .hud-tray.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
 .hud-tray .card{margin-bottom:16px}
 .hud-tray .card .lbl{height:auto;min-height:20px;white-space:normal;width:86px;justify-content:center;text-align:center;line-height:1.05;padding:2px 6px}
@@ -413,41 +393,7 @@
 .hud-chip{flex-wrap:wrap;justify-content:center;max-width:min(560px,92vw)}
 .hud-hint.hush{opacity:0}
 .evo{position:absolute}
-@media (max-width:520px){
-  .ui-pastel,.mapa{--h-tag:26px;--h-btn:36px;--h-act:48px}
-  .ui-pastel .hud-btn.pill{padding:0 12px;font-size:14px}
-  .ui-pastel .hud-btn.small{font-size:17px}
-  .ui-pastel .hud-btn.rot,.ui-pastel .hud-btn.undo{bottom:calc(112px + env(safe-area-inset-bottom))}
-  .ui-pastel .hud-btn.rot,.ui-pastel .hud-btn.ok{right:12px}
-  .ui-pastel .hud-btn.undo{left:12px}
-  .ui-pastel .hud-btn.ok{bottom:calc(112px + var(--h-act) + 10px + env(safe-area-inset-bottom))}
-  .ui-pastel .hud-score .num{font-size:22px}
-  .ui-pastel .hud-goal{left:auto;right:12px;top:60px;transform:none;padding:0 10px}
-  .ui-pastel .hud-goal svg{width:15px;height:15px}
-  .ui-pastel .hud-goal span{font-size:12px}
-  .ui-pastel .quest,.ui-pastel .evo button{font-size:12px}
-  .ui-pastel .hud-chip{bottom:calc(166px + env(safe-area-inset-bottom));min-height:32px}
-  .ui-pastel .hud-chip b{font-size:20px}
-  .ui-pastel .hud-hint{bottom:calc(166px + env(safe-area-inset-bottom));font-size:12px}
-  .ui-pastel .hud-toast{top:112px}
-  .ui-pastel .card.tile{width:58px;height:58px}
-  .ui-pastel .hud-hand .card.bld,.ui-pastel .hud-tray .card.bld{width:62px;height:62px}
-  .hud-hand .grp.blds .card{margin-left:-40px}
-  .ui-pastel .hud-hand .grp.blds .card{width:56px;height:56px}
-  .hud-hand{gap:10px}
-  .hud-hand .grp{gap:4px}
-  .hud-hand .grp.blds{padding-left:10px}
-  .hand-deck{width:40px;height:80px;margin-right:0}
-  .hand-deck .pile{width:36px;height:50px}
-  .hand-deck .pile img{width:36px;height:36px}
-  .ui-pastel .hand-deck b{font-size:13px;min-width:30px;height:20px}
-  .hud-tray{bottom:calc(100px + env(safe-area-inset-bottom))}
-  .hud-tray .card .lbl{font-size:10px;width:70px}
-  .hud-menu{top:100px;right:12px}
-  .esp-grid{grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}
-  .esp-p .img{width:74px;height:74px}
-  .banner{font-size:34px}
-}
+
 
 /* =====================================================================================
    FORMA DE LOSETA, SUBVENTANAS Y COLECCIÓN
@@ -467,7 +413,7 @@
 .ui-pastel .hud-btn.ok.hx::before{background:#3a6f44}
 .ui-pastel .hud-btn.wide.hx{--hx:18px;--bg:var(--ink);color:var(--paper)}
 .ui-pastel .hud-btn.wide.hx::before{background:var(--ink)}
-.ui-pastel .hud-btn.redo{position:absolute;left:calc(16px + var(--h-act) * 1.15 + 8px);bottom:calc(16px + env(safe-area-inset-bottom))}
+.ui-pastel .hud-btn.redo{position:absolute;left:calc(16px + var(--h-act) * 1.15 + 8px);bottom:16px}
 .ui-pastel .hud-btn.redo.off,.ui-pastel .hud-btn.undo.off{opacity:0;transform:scale(.4);pointer-events:none}
 
 /* mano: oficios sin nombre; rincón con base dorada (se distingue de las losetas normales) */
@@ -590,20 +536,7 @@
 /* ventana del final: texto con contraste y fondo sin tanto difuminado */
 .ui-pastel .modal-bg{background:rgb(239 230 211 / .82);backdrop-filter:blur(2px)}
 
-@media (max-width:700px){
-  .sheet{top:auto;left:0;right:0;bottom:0;width:auto!important;max-height:88%;border-radius:22px 22px 0 0;transform:translateY(100%)}
-  .sheet.narrow{bottom:0}
-  .col-top{grid-template-columns:repeat(3,1fr);gap:6px}
-  .prog{flex-direction:column;padding:8px 10px 14px}
-  .prog b{font-size:15px}
-  .col-split{grid-template-columns:1fr}
-  .col-detail{position:static;order:-1}
-  .col-detail .stage{width:min(260px,100%)}
-  .ui-pastel .hud-btn.pill.hx{padding:0 14px}
-  .ui-pastel .hud-btn.small.hx{width:40px}
-  .ui-pastel .hud-btn.redo{left:calc(12px + var(--h-act) * 1.15 + 6px);bottom:calc(112px + env(safe-area-inset-bottom))}
-  .rv-img{width:200px;height:200px}
-}
+
 
 /* =====================================================================================
    24 NOV: marcador unido, mano en tres grupos, encargos con número, hojas pegadas, colección tipo dev

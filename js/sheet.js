@@ -1,4 +1,4 @@
-// Subventana («hoja»): entra de lado en pantallas anchas y desde abajo en el celular; la isla se sigue viendo.
+// Subventana («hoja»): entra de lado; la isla se sigue viendo.
 // Cabecera con título y tache; cuerpo con su propio scroll. Esc o tocar fuera la cierran.
 // size: 'narrow' (Vista), 'mid' (Ayuda) o 'wide' (Colección: lista + detalle).
 import { CLOSE } from './iconos.js';
