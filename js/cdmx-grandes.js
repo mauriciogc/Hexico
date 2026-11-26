@@ -19,7 +19,7 @@ const PAVE = { grass: { top: '#d6cdb9', side: '#bcb096' } };
 
 export function grandesModels(ctx) {
   const { tile, mesh, T } = ctx;
-  const { jacaranda } = parkTrees(T);
+  const { jacaranda, parkTree } = parkTrees(T);
   // piso de plaza en cada celda de la huella
   const floor = (g, cells, seed) => cells.forEach(([q, r], i) => { const t = tile(Array(6).fill('grass'), seed + i, PAVE, { hasBuilding: true, bare: true }); const p = hexToWorld(q, r); t.position.set(p.x, 0, p.z); g.add(t); });
   // Piso que se funde con la isla: TODO es tierra de pueblo (la plancha y los edificios van encima), y cada
@@ -45,7 +45,11 @@ export function grandesModels(ctx) {
         const t = (i - (n - 1) / 2) * .3 + (r() - .5) * .05, d = inset + (r() - .5) * .08;
         const x = c.x + ux * d + tx * t, z = c.z + uz * d + tz * t;
         if (busy.some(B => Math.hypot(x - B.x, z - B.z) < B.r + .11)) continue;
+        // cada orilla se viste como su terreno: jardín, bosque, campo; el agua ya la pinta el piso
+        if (terr === 'water') continue;
         if (terr === 'grass') { jacaranda(b, x, z, .9 + r() * .3, r); busy.push({ x, z, r: .12 }); continue; }
+        if (terr === 'forest') { for (let j = 0; j < 2; j++) parkTree(b, x + (r() - .5) * .14, z + (r() - .5) * .14, 1.1 + r() * .4, r); busy.push({ x, z, r: .14 }); continue; }
+        if (terr === 'field') { for (let j = -1; j <= 1; j++) b.shape('box', V(x + tx * j * .07, T, z + tz * j * .07), V(.035, .02, .2), C(['#c9a24a', '#8fb35a'][(i + j + 2) % 2]), { rot: E(0, Math.atan2(tx, tz), 0) }); busy.push({ x, z, r: .12 }); continue; }
         if (terr !== 'town') continue;
         const w = .15 + r() * .05, hh = h[0] + r() * (h[1] - h[0]);
         house(b, x, T, z, w, w * .85, hh, WALLS[Math.floor(r() * WALLS.length)], Math.atan2(-ux, -uz), r, r() < .6 ? 'gable' : false);
@@ -57,8 +61,12 @@ export function grandesModels(ctx) {
   // El Zócalo, armado sobre una huella: L = { cells, cx, cz (centro de la plancha), P (media plancha), k (tamaño
   // de los edificios), templo: [x, z], trees: [[x, z]…] }. Alrededor de la plancha: Catedral y Sagrario al norte
   // (−z), Palacio Nacional al oriente (+x), portales al poniente, Gobierno al sur y el Templo Mayor al noreste.
-  function zocaloOn(L, seed = 860) {
+  // nb(q, r) → terreno de la loseta vecina (o nada): la orilla de afuera de la joya toma el terreno de lo que tenga
+  // al lado, para unirse sin línea; donde no hay vecina, el suyo (L.outer).
+  function zocaloOn(L, seed = 860, nb = null) {
     const g = new THREE.Group(), b = new Builder(), r = rnd(86);
+    const own = L.outer;
+    if (own) L = { ...L, outer: (q, rr, k) => nb?.(q + DIRS[k][0], rr + DIRS[k][1]) || own(q, rr, k) };
     if (L.outer) floorBlend(g, L.cells, L.outer, seed); else floor(g, L.cells, seed);
     const { cx, cz, P, k } = L;
     const cath = '#cbbfa8', cath2 = '#b8ab92', TZ = '#a65a48', CANT = '#e8dcc4', DARK = '#3a3028';
@@ -132,6 +140,6 @@ export function grandesModels(ctx) {
   return {
     zocalo3: { name: 'Zócalo · triángulo de 3', cells: Z3.cells, make: () => zocaloOn(Z3) },
     zocalo4: { name: 'Zócalo · rombo de 4', cells: Z4.cells, make: () => zocaloOn(Z4) },
-    zocalo7: { name: 'Zócalo · flor de 7', cells: Z7.cells, make: () => zocaloOn(Z7) },
+    zocalo7: { name: 'Zócalo · flor de 7', cells: Z7.cells, make: nb => zocaloOn(Z7, 860, nb) },
   };
 }
