@@ -1079,8 +1079,6 @@
 .msg-pop ul{margin:0;padding:0;list-style:none}
 .msg-pop li{display:flex;align-items:center;gap:10px;padding:7px 4px;border-top:1px solid var(--line);font-size:14px;font-weight:600;line-height:1.3;color:var(--ink-2);border-radius:8px}
 .msg-pop li svg,.msg-pop .empty svg{flex:none;width:28px;height:28px}
-.msg-pop li.new{color:var(--ink);background:var(--paper-2);border-top-color:transparent}
-.msg-pop li.new+li{border-top-color:transparent}
 .msg-pop .empty{display:flex;align-items:center;gap:10px;margin:4px 0 2px;font-size:14px;font-weight:500;line-height:1.35;color:var(--ink-2)}
 /* evolución con varias opciones: píldora chica «↑ N» y su lista */
 .ui-pastel .evo .pill .more{display:flex;align-items:center;gap:4px;padding:0 9px 0 0}
@@ -1120,47 +1118,28 @@
 /* aviso de abajo: mismo cuadrito que el del oficio; se esconde si está el de la vista previa */
 .hud-chip.note{z-index:4}
 .hud-chip.on~.hud-chip.note.on{opacity:0}
-/* Ayuda: ventana completa con menú y cuadros (como la Colección) */
+/* Ayuda: ventana completa, menú de botones a la izquierda; listas limpias a dos columnas (sin cuadros) */
 .cat2.help{grid-template-columns:260px 1fr}
 .help-page{min-width:0;overflow:auto;overscroll-behavior:contain;padding:22px 34px 40px}
-.help-page>h3{margin:0 0 16px;font-family:var(--display);font-weight:400;font-size:32px;color:var(--ink)}
-.help-page ol.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin:0;padding:0;list-style:none}
-.help-page ol.steps>li{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px 18px 16px;border-radius:var(--r-panel,18px);background:var(--paper-2);box-shadow:inset 0 0 0 1.5px var(--line)}
-.help-page ol.steps>li>svg{width:44px;height:44px}
-.help-page ol.steps>li>div>b{display:block;margin-bottom:4px;font-family:var(--display);font-weight:400;font-size:20px;color:var(--ink)}
-.help-page li span b{display:inline;font-family:inherit;font-size:inherit;font-weight:700;color:var(--ink)}
-.help-page ol.steps>li span{font-size:15px;line-height:1.45;color:var(--ink-2)}
-/* Ayuda: combinaciones en tarjetas; textos con su ancho cómodo */
+.help-page>h3{margin:0 0 14px;font-family:var(--display);font-weight:400;font-size:32px;color:var(--ink)}
 .help-page .note.lead{max-width:760px;font-size:15px}
-.help-page h4{margin:22px 0 10px;font-size:19px}
-.help-page ul.rows.combos{grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
-.help-page ul.rows.combos>li{align-items:flex-start;gap:14px;padding:14px 16px;border:none;border-radius:var(--r-panel,18px);background:var(--paper-2);box-shadow:inset 0 0 0 1.5px var(--line)}
-.help-page ul.rows.combos>li>img{width:84px;height:84px}
-.help-page ul.rows.combos>li>div>b{font-size:19px;margin-bottom:2px}
-.help-page ul.rows.combos .fx{margin:6px 0}
+.help-page h4{margin:22px 0 4px;font-size:19px}
+.help-page ol.steps,.help-page ul.rows.combos{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));column-gap:40px;row-gap:0}
+.help-page ol.steps>li,.help-page ul.rows.combos>li{padding:14px 0;border-bottom:1px solid var(--line)}
+.help-page ol.steps>li>svg{width:38px;height:38px;flex:none}
+.help-page ol.steps>li>div>b{display:block;margin-bottom:2px;font-size:18px;color:var(--ink)}
+.help-page li span b{display:inline;font-family:inherit;font-size:inherit;font-weight:700;color:var(--ink)}
 /* encargos: si el cursor se acerca, 25 % transparentes (se ve lo de abajo) */
 .ui-pastel .quest{transition:opacity .15s}
 .ui-pastel .quest.near{opacity:.75}
-/* bitácora: puntos a la derecha; lo nuevo con un punto, sin bloque de color */
+/* bitácora: puntos a la derecha; lo nuevo con un punto; líneas rectas entre renglones (no son botones) */
 .msg-pop{padding:12px 12px 8px}
 .msg-pop header{position:sticky;top:-12px;margin:-12px -12px 4px;padding:12px 14px 8px;background:var(--paper);border-bottom:1px solid var(--line);z-index:1}
-.msg-pop li{gap:10px;padding:8px 6px;border-top:none;border-radius:10px;font-weight:600}
-.msg-pop li+li{box-shadow:0 -1px 0 var(--paper-3)}
-.msg-pop li.new{background:none;color:var(--ink)}
+.msg-pop li{gap:10px;padding:9px 4px;border-top:none;border-radius:0;font-weight:600;background:none}
+.msg-pop li+li{border-top:1px solid var(--line)}
+.msg-pop li.new{color:var(--ink)}
 .msg-pop li>span{flex:1;min-width:0}
 .msg-pop li em{flex:none;font-style:normal;font-family:var(--display);font-size:15px;color:var(--gold-ink)}
 .msg-pop li.new::after{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--bad)}
-.msg-pop .sep{display:block;margin:6px 6px 2px;font-family:var(--display);font-size:12px;color:var(--ink-3)}
-/* Ayuda con la ventana de la Colección: grupos como títulos, sin plegar; teclas en la ficha */
-.cat2.ayuda .cat-sec ul{display:block}
-.cat2.ayuda .cat-kind{margin-top:16px}
-.ci-keys{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;margin:14px 0 0;align-items:center}
-.ci-keys dt{display:flex;gap:4px;align-items:center;white-space:nowrap}
-.ci-keys dt i{font-style:normal;color:var(--ink-3)}
-.ci-keys dd{margin:0;font-size:14.5px;font-weight:500;color:var(--ink-2);line-height:1.35}
-.ci-keys kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:6px;background:var(--paper-2);box-shadow:inset 0 -2px 0 var(--line);font-family:var(--display);font-size:13px;color:var(--ink)}
-/* bitácora: líneas simples entre renglones */
-.msg-pop li{border-radius:0;padding:9px 4px}
-.msg-pop li+li{box-shadow:none;border-top:1px solid var(--paper-3)}
-.msg-pop li.sep,.msg-pop li.sep+li{border-top-color:transparent}
-.msg-pop li.sep{padding:8px 4px 2px;font-family:var(--display);font-size:12px;font-weight:400;color:var(--ink-3)}
+.msg-pop li.sep{padding:10px 4px 2px;font-family:var(--display);font-size:12px;font-weight:400;color:var(--ink-3)}
+.msg-pop li.sep+li{border-top:none}

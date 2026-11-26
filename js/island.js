@@ -51,7 +51,6 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     evolve(ids) { sfx.unlock(); evolveMany(ids); },
     exit: opts.onExit && (() => { savePostal(); opts.onExit(); }),
     especiales() { import('./especiales-panel.js').then(m => m.openEspeciales(container.querySelector('.hud'), state)); },
-    ayuda() { import('./especiales-panel.js').then(m => m.openAyuda(container.querySelector('.hud'), state)); },
   });
   let shownEvo = false;
   // postal: cómo quedó la isla (la usa la tarjeta del estado en el mapa)

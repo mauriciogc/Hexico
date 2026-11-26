@@ -636,22 +636,8 @@ export function createHud(root, style, world, cb) {
       <h4>Mezclas</h4><ul class="rows combos">${mix.map(row).join('')}</ul>
       <h4>Grupos de iguales</h4><ul class="rows combos">${same.map(row).join('')}</ul>`;
   }
-  // la Ayuda es la misma ventana que la Colección (especiales-panel.js); la de antes queda de respaldo
   function showHelp() {
-    if (cb.ayuda) { cb.ayuda(); return; }
-    showHelpOld();
-  }
-  function showHelpOld() {
     const tabs = {
-      reglas: ['Cómo se juega', `
-        <ol class="steps">
-          <li>${HEXI('#cfe29f')}<div><b>Pon losetas</b><span>Toca un lugar junto a la isla para verla y otra vez para ponerla. Gírala antes si quieres.</span></div></li>
-          <li>${HEXI('#9cc283')}<div><b>Junta orillas iguales</b><span>Cada orilla que coincide da <b>+10</b> (se marca con una raya blanca). Si la pones junto a <b>3 losetas o más</b> y <b>todas</b> sus orillas coinciden, es <b>perfecta</b>: +40 y dos losetas más (no sale letrero: lo ves en el marcador y en el montón).</span></div></li>
-          <li>${HEXI('#f2d27a')}<div><b>Mezcla y evoluciona</b><span>No todo es igualar: algunas mezclas también sirven. Un campo junto a un pueblo se vuelve milpa; junto a un canal, hortalizas. Cuando una mezcla abre una evolución, su orilla se marca en <b>dorado</b>. Todas en «Combinaciones».</span></div></li>
-          <li>${HEXI('#e9c9a8')}<div><b>Cumple encargos</b><span>Algunas losetas traen un globito con ícono y número: cada orilla que unas a ese grupo baja el número en uno; llévalo a cero. Da +${QUEST_TILES} losetas, +${QUEST_POINTS} y un rincón. Cada encargo pide más que el anterior; si lo unes a un grupo que ya tiene uniones, esas cuentan. Si tapas todas sus salidas, se pierde.</span></div></li>
-          <li>${HEXI('#d9c6ef')}<div><b>Retos de la isla</b><span>Cada isla trae 3 retos (el tercer círculo del marcador). Cada uno que cumplas da <b>+${RETO_POINTS}</b> y una estrella más para tu colección, que abre joyas.</span></div></li>
-          <li>${HEXI('#f6e3a6')}<div><b>Gana estrellas</b><span>Con puntos ganas oficios (cada uno, en «Colección»). Junta puntos para las tres estrellas antes de que se acaben las losetas. Toca los círculos del marcador para ver cuánto te falta.</span></div></li>
-        </ol>`],
       combos: ['Combinaciones', comboHelp()],
       // qué necesita cada cosa: lo que se forma en la isla y lo que se gana para la colección
       gana: ['Premios', `
@@ -686,7 +672,7 @@ export function createHud(root, style, world, cb) {
       sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', b.dataset.t === k));
     };
     sh.body.querySelectorAll('.cat-it').forEach(b => b.onclick = () => show(b.dataset.t));
-    show('reglas');
+    show('combos');
   }
   // Vista: opciones de cómo se ve
   function showView() {
