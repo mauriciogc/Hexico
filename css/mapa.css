@@ -66,6 +66,7 @@
 .mp-ibox .pic polygon{stroke:#4a3a2a;stroke-width:1.5;stroke-linejoin:round}
 .mp-ibox .pic .ghost{fill:#fffaf0;stroke-dasharray:4 3;animation:bob 1.6s ease-in-out infinite}
 .mp-ibox .pic .match{stroke:#6f9f72;stroke-width:5;stroke-linecap:round}
+.mp-ibox .pic .mix{stroke:#e2a92e;stroke-width:6;stroke-linecap:round}
 .mp-ibox .pic .plus{font-family:Lilita;font-size:16px;fill:#b8752a;text-anchor:middle}
 .mp-ibox .pic .glow{fill:none;stroke:var(--gold);stroke-width:4;animation:glow 1.4s ease-in-out infinite}
 .mp-ibox .pic .st3 path{fill:var(--gold);stroke:#a8741c;stroke-width:1.2}

@@ -80,7 +80,7 @@ export function createViewer(stage, makeModels) {
     return n;
   }
   function showTile(piso, mode) {
-    if (piso.tiles) return showGroup(piso.tiles);
+    if (piso.tiles) { const n = showGroup(piso.tiles); if (piso.radius) radius = piso.radius; return n; }
     const st = { ...style, crop: piso.crop || style.crop };
     const center = { id: 1, seed: piso.seed || 777, edges: piso.edges, upgrade: piso.upgrade };
     let n = 0;

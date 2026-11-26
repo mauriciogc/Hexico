@@ -32,10 +32,11 @@ export function pumpkin(b, x, y, z, sc = 1) {
   b.shape('ico1', V(x, y + .03 * sc, z), V(.05 * sc, .038 * sc, .05 * sc), C('#e8833a'));
   b.shape('cyl6', V(x, y + .06 * sc, z), V(.006, .02 * sc, .006), C('#5a7a2a'));
 }
-// casita de colores: techo de teja o azotea, puerta y ventana
+// casita de colores: techo de teja o azotea, puerta y ventana. roof: true = al azar, 'gable' = siempre teja
+// (la primera de cada loseta de pueblo, para que se lea como casa), false = azotea
 export function house(b, x, y, z, w, d, h, wall, rot, r, roof = true) {
   b.shape('box', V(x, y, z), V(w, h, d), C(wall), { rot: E(0, rot, 0) });
-  if (roof && r() < .5) b.gable(x, y + h, z, w * 1.12, d * 1.1, h * .5, C('#c8553d'), rot);
+  if (roof === 'gable' || (roof && r() < .5)) b.gable(x, y + h, z, w * 1.12, d * 1.1, h * .5, C('#c8553d'), rot);
   else b.shape('box', V(x, y + h, z), V(w * 1.04, .015, d * 1.04), C(wall).multiplyScalar(.85), { rot: E(0, rot, 0) });
   const c = Math.cos(rot), s = Math.sin(rot);
   b.shape('box', V(x + s * d * .51, y, z + c * d * .51), V(w * .25, h * .55, .006), C('#6b4226'), { rot: E(0, rot, 0) });

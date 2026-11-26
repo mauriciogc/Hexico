@@ -1,5 +1,5 @@
 // Une reglas (engine), mundo 3D (world) e interfaz (hud) en una isla jugable dentro de un contenedor.
-import { createGame, rotateEdges, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS } from './engine.js';
+import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS } from './engine.js';
 import { cdmxModels } from './cdmx.js';
 import { otrosModels } from './bld-otros.js';
 import { ESPECIALES } from './especiales.js';
@@ -9,6 +9,7 @@ import { createHud } from './hud.js';
 import { sfx } from './sfx.js';
 import * as box from './store.js';
 import { checkUnlocks, unlocked, markOficio } from './especiales.js';
+import { createTutorial, SCRIPT } from './tutorial.js';
 
 let activeIsland = null;
 addEventListener('keydown', e => activeIsland?.key(e));
@@ -16,10 +17,10 @@ addEventListener('keydown', e => activeIsland?.key(e));
 // Progreso por estado (estrellas y récord), guardado en el navegador. Lo lee también el mapa de entrada.
 
 export const progress = () => box.getJSON('progreso', {});
-function saveProgress(state, score, stars) {
+function saveProgress(state, score, stars, retos = 0) {
   const p = progress(), o = { stars: 0, best: 0, played: 0, starsTotal: 0, ...p[state] };
-  // starsTotal: todas las estrellas ganadas en el estado (abren los especiales pro)
-  p[state] = { ...o, stars: Math.max(o.stars, stars), best: Math.max(o.best, score), played: o.played + 1, starsTotal: o.starsTotal + stars };
+  // starsTotal: todas las estrellas ganadas en el estado, las de puntos y las de retos (abren las joyas)
+  p[state] = { ...o, stars: Math.max(o.stars, stars), best: Math.max(o.best, score), played: o.played + 1, starsTotal: o.starsTotal + stars + retos };
   box.setJSON('progreso', p);
   return { ...o, newBest: score > o.best, newStars: stars > o.stars };
 }
@@ -31,7 +32,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   const style = { ...STYLES[styleName], crop: 'campo' };
   container.classList.add('isla', 'ui-' + style.ui);
   const world = createWorld(container, style);
-  let game, sel, rot, ghostCell, firstPlaced;
+  let game, sel, rot, ghostCell, firstPlaced, tut = null;
   const hud = createHud(container, style, world, {
     select(kind, index) {
       sfx.unlock();
@@ -46,7 +47,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     confirm() { if (ghostCell) place(); },
     evolve(id) { sfx.unlock(); evolve(id); },
     exit: opts.onExit && (() => { savePostal(); opts.onExit(); }),
-    especiales() { import('./especiales-panel.js').then(m => m.openEspeciales(container.querySelector('.hud'), world, state)); },
+    especiales() { import('./especiales-panel.js').then(m => m.openEspeciales(container.querySelector('.hud'), state)); },
   });
   let shownEvo = false;
   // postal: cómo quedó la isla (la usa la tarjeta del estado en el mapa)
@@ -59,10 +60,27 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     if (game.over) box.del(SAVE); else box.setJSON(SAVE, game.save());
   }
 
+  // Formas de isla en «bolsa»: se revuelven todas y salen una por una; al vaciarse se revuelve otra vez
+  // (sin repetir la última). Así en 4 islas seguidas ves llano, lago, río y cerro, en orden distinto.
+  function nextForma() {
+    let bag = box.getJSON('formas-' + state, []).filter(f => FORMAS[f]);
+    if (!bag.length) bag = formasOf(state).map(f => [f, Math.random()]).sort((a, b) => a[1] - b[1]).map(f => f[0]);
+    if (bag.length > 1 && bag[0] === box.get('forma-ultima-' + state)) bag.push(bag.shift());
+    const f = bag.shift();
+    box.setJSON('formas-' + state, bag);
+    box.set('forma-ultima-' + state, f);
+    return f;
+  }
   function newGame(s = seed, saved = null) {
-    game = createGame(saved?.seed ?? s, state, { rincones: [...unlocked(state)] });
+    // tutorial: la primera isla nueva de CDMX (o la que va a medias con el tutorial) empieza en un llano con losetas preparadas
+    tut?.finish();
+    const tutOn = state === 'CDMX' && !box.get('tutorial') && (saved ? !!box.get('tutorial-paso') : true);
+    const forma = tutOn ? 'llano' : opts.forma || (saved ? saved.forma || 'llano' : nextForma());
+    box.set('forma-ultima-' + state, forma);
+    game = createGame(saved?.seed ?? s, state, { rincones: [...unlocked(state)], forma, script: tutOn ? SCRIPT : null });
     const resumed = !!saved && game.load(saved);
     hud.setRules(game.rules.buildings, game.rules.evolutions);
+    hud.setForma(FORMAS[game.forma]);
     world.clear();
     // cada loseta con su giro original (así sus árboles y casas quedan igual que cuando se puso)
     for (const t of game.tiles.values()) world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, make: t.rincon ? makeRincon(t.rincon, t.seed) : undefined }, false);
@@ -79,13 +97,45 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     // oficios que ya tenía esta partida guardada: cuentan como vistos en la colección
     for (const b of [...game.buildingHand, ...[...game.tiles.values()].map(t => t.building).filter(Boolean)]) markOficio(state, b);
     refresh();
+    if (tutOn) tut = createTutorial({
+      container, hud, world, game: () => game,
+      // escoge de la mano la loseta que pide el paso
+      select: pred => { const i = game.hand.findIndex(t => t && pred(t)); if (i >= 0) setSel({ kind: 'tile', index: i }); },
+      onFinish: () => { tut = null; },
+    });
   }
 
   // modelos de los rincones (calle, tianguis…), hechos la primera vez que se piden
   let models = null;
   const pieceInfo = id => [...(ESPECIALES[state]?.medianos || []), ...(ESPECIALES[state]?.pro || [])].find(m => m.id === id);
   const rinconModel = id => pieceInfo(id)?.model;
-  const makeRincon = (id, seed) => () => { models ||= { ...otrosModels(world.modelCtx), ...cdmxModels(world.modelCtx) }; const fn = models[rinconModel(id)]; return fn ? fn(seed) : world.modelCtx.tile(PIECES[id].edges, seed); };
+  // Rincones conectables: las calles se unen entre sí y con todo; vecindad y pulquería dan su puerta a una calle.
+  // nb = el rincón de cada vecina (make.model), en el marco girado de la loseta; sin vecinos, su forma de siempre.
+  const STREET_M = new Set(['calleTile', 'tianguisTile', 'avenidaTile', 'glorietaTile', 'jardinTile', 'metroTile']);
+  const DOOR_M = new Set(['vecindadTile', 'pulqueriaTile']);
+  const THROUGH_M = new Set(['calleTile', 'tianguisTile', 'avenidaTile', 'glorietaTile', 'metroTile']); // de paso: siguen derecho
+  function connFor(model, nb) {
+    if (!Array.isArray(nb) || !(STREET_M.has(model) || DOOR_M.has(model))) return undefined;
+    const conn = [];
+    nb.forEach((o, k) => { const m = o?.model; if (m && (STREET_M.has(m) || DOOR_M.has(m)) && (STREET_M.has(model) || STREET_M.has(m))) conn.push(k); });
+    if (!conn.length) return undefined;
+    // la avenida sigue siendo avenida (con 3 salidas se dibujaría como glorieta): se queda con 2, primero hacia
+    // otra avenida o glorieta y de preferencia derecho
+    if (model === 'avenidaTile' && conn.length > 2) {
+      const big = k => ['avenidaTile', 'glorietaTile'].includes(nb[k].model) ? 0 : 1;
+      const pri = conn.slice().sort((x, y) => big(x) - big(y)), a = pri[0];
+      return [a, conn.includes((a + 3) % 6) ? (a + 3) % 6 : pri[1]].sort((x, y) => x - y);
+    }
+    // una calle con una sola vecina sigue derecho del otro lado (no se queda en callejón)
+    if (conn.length === 1 && THROUGH_M.has(model)) conn.push((conn[0] + 3) % 6);
+    return conn.sort((x, y) => x - y);
+  }
+  const makeRincon = (id, seed) => {
+    const model = rinconModel(id);
+    const make = nb => { models ||= { ...otrosModels(world.modelCtx), ...cdmxModels(world.modelCtx) }; const fn = models[model]; return fn ? fn(seed, connFor(model, nb)) : world.modelCtx.tile(PIECES[id].edges, seed); };
+    make.model = model;
+    return make;
+  };
   // un rincón de la mano visto como loseta (para la vista previa y la miniatura)
   const rinconTile = (id, i) => ({ id: 'r-' + id + '-' + i, seed: 7, edges: PIECES[id].edges, joya: !RINCONES[id], rincon: id, make: makeRincon(id, 7) });
   const tileLike = () => sel?.kind === 'tile' || sel?.kind === 'rincon';
@@ -105,13 +155,15 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     else if (sel?.kind === 'building') world.setMarkers([...game.tiles.values()].filter(t => !t.building && !t.rincon).map(t => [t.q, t.r]), 'building');
     else world.setMarkers([]);
     hud.setHand(game.hand, game.buildingHand, sel, rot, game.rinconHand.map((id, i) => ({ ...rinconTile(id, i), name: pieceInfo(id)?.name || id, text: PIECES[id].text })));
-    hud.setScore(game.score(), game.lastBuildingAt, game.nextBuildingAt, game.deck, game.goals);
+    hud.setScore(game.score(), game.oficioNext(), game.deck, game.goals);
     hud.setUndo(game.canUndo(), game.canRedo());
     hud.setQuests(game.quests());
+    hud.setRetos(game.retos);
     // la joya escondida: contorno de lejos, pieza en blanco de cerca
     world.setJoyaSpots(game.joyaInfo(), id => makeRincon(id, 7));
     refreshReady();
     updateGhost();
+    tut?.update();
   }
 
   // evoluciones listas: brillan sus losetas y sale la etiqueta para escoger
@@ -146,7 +198,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     const tile = curTile(), b = curBuilding();
     if (tile) {
       if (ghostCell && validCell(ghostCell)) {
-        const p = game.preview(ghostCell[0], ghostCell[1], rotateEdges(tile.edges, rot), tile.quest, tile.rincon);
+        const p = game.preview(ghostCell[0], ghostCell[1], rotateEdges(tile.edges, rot), tile.quest, tile.rincon, true);
         if (tile.rincon) p.name = pieceInfo(tile.rincon)?.name;
         if (p.joya) p.joyaName = pieceInfo(p.joya)?.name || p.joya;
         world.setGhostTile(tile, rot, ghostCell, p);
@@ -197,7 +249,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       sfx.place(res.matches.length); sfx.build();
       hud.popup(q, r, '+' + (res.points + res.own), 'bld big', 300, 1);
       res.bumps.forEach((b, i) => { hud.popup(b.q, b.r, '+' + b.delta, 'bld small', 800 + i * 150, 1); setTimeout(() => sfx.bump(), 800 + i * 150); });
-      res.questsDone.forEach((q2, i) => hud.questDone({ ...q2, rinconName: q2.rincon && (ESPECIALES[state]?.medianos.find(m => m.id === q2.rincon)?.name || q2.rincon), rinconImg: q2.rincon && world.thumbModel('r-' + q2.rincon, makeRincon(q2.rincon, 7)) }, 700 + i * 1200));
+      res.questsDone.forEach((q2, i) => hud.questDone({ ...q2, rinconName: q2.rincon && (ESPECIALES[state]?.medianos.find(m => m.id === q2.rincon)?.name || q2.rincon), rinconImg: q2.rincon && world.thumbModel('r-' + q2.rincon, makeRincon(q2.rincon, 7), 384) }, 700 + i * 1200));
       res.questsFailed.forEach((q2, i) => hud.questFailed(q2, 600 + i * 900));
       afterPlace(res);
       return;
@@ -220,12 +272,15 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       res.questsFailed.forEach((q, i) => { hud.questFailed(q, 600 + i * 900); });
       // a un encargo le quedó una sola salida: aviso
       if (res.quests?.some(q => q.state === 'warn')) setTimeout(() => hud.flash('Cuidado: a un encargo le queda una sola salida'), 900);
-      res.questsDone.forEach((q, i) => { hud.questDone({ ...q, rinconName: q.rincon && (ESPECIALES[state]?.medianos.find(m => m.id === q.rincon)?.name || q.rincon), rinconImg: q.rincon && world.thumbModel('r-' + q.rincon, makeRincon(q.rincon, 7)) }, 700 + i * 1200); setTimeout(() => sfx.perfect(), 700 + i * 1200); });
+      res.questsDone.forEach((q, i) => { hud.questDone({ ...q, rinconName: q.rincon && (ESPECIALES[state]?.medianos.find(m => m.id === q.rincon)?.name || q.rincon), rinconImg: q.rincon && world.thumbModel('r-' + q.rincon, makeRincon(q.rincon, 7), 384) }, 700 + i * 1200); setTimeout(() => sfx.perfect(), 700 + i * 1200); });
       // lo que crece solo con una ciudad, nopalera o rancho que ya estaba
       res.grown.forEach((g, i) => { animateEvolution(g, 520 + i * 260); hud.popup(g.tiles[0].q, g.tiles[0].r, `${EVOLUTIONS[g.kind].name} +${g.points}`, 'up', 640 + i * 260, 1); });
       // la primera vez que algo puede evolucionar, se avisa
       if (res.fresh.length && !shownEvo) { shownEvo = true; setTimeout(() => { hud.banner('¡Puede evolucionar!'); sfx.earn(); }, 700); hud.tipEvolve(); }
+      // tutorial: si la jugada no es la que se pide (p. ej. sin orillas iguales), se deshace y se dice por qué
+      const why = tut?.check(res);
       afterPlace(res);
+      if (why) setTimeout(() => { undo(); hud.flash(why); }, 650);
     } else {
       const res = game.placeBuilding(sel.index, q, r);
       if (!res) return;
@@ -236,20 +291,32 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       afterPlace(res);
     }
   }
+  const revealingJ = new Set(); // joyas cuya presentación de logro ya está en camino
   function afterPlace(res, resetGhost = true) {
     store();
+    // retos de la isla: cumplidos (letrero y +puntos) o perdidos (los de «antes de la loseta N»)
+    const just = game.retosJust || []; game.retosJust = [];
+    just.filter(r => r.done).forEach((r, i) => setTimeout(() => { sfx.earn(); hud.retoDone(r); }, 1000 + i * 300));
+    if (!game.over && just.some(r => r.failed)) setTimeout(() => hud.flash('Se te pasó un reto'), 900);
     // se conectó una joya escondida: entra a la isla con su modelo y se presenta
     for (const j of res.joyas || []) {
       world.setJoyaSpots(game.joyaInfo(), id => makeRincon(id, 7));
       world.addTile({ q: j.q, r: j.r, id: 'joya-' + j.id, seed: 7, edges0: PIECES[j.id].edges, rot: 0, make: makeRincon(j.id, 7) });
       setTimeout(() => { world.confetti(j.q, j.r); sfx.perfect(); }, 350);
       hud.popup(j.q, j.r, '+' + j.points, 'bld big', 500, 1);
+      // y sus losetas de regalo vuelan al montón
+      setTimeout(() => hud.flyToDeck(j.q, j.r, '+' + j.tiles + ' losetas'), 900);
       // la primera vez que conectas esta joya (en esta partida guardada) se presenta como logro; después, solo el letrero
+      // se marca como vista hasta que la tarjeta de logro se cierra (si se queda en la fila, se recarga o se
+      // deshace antes, la siguiente vez sigue siendo «primera vez»)
       const seenJ = box.getJSON('joyas-conectadas', []);
-      if (!seenJ.includes(j.id)) {
-        box.setJSON('joyas-conectadas', [...seenJ, j.id]);
-        setTimeout(() => import('./especiales-panel.js').then(P => P.revealPiece(container.querySelector('.hud'), world, state, 'jg', j.id)), 1100);
-      } else hud.banner('¡Joya conectada!');
+      if (!seenJ.includes(j.id) && !revealingJ.has(j.id)) {
+        revealingJ.add(j.id);
+        setTimeout(() => import('./especiales-panel.js')
+          .then(P => P.revealPiece(container.querySelector('.hud'), world, state, 'jg', j.id))
+          .then(() => box.setJSON('joyas-conectadas', [...new Set([...box.getJSON('joyas-conectadas', []), j.id])]))
+          .finally(() => revealingJ.delete(j.id)), 1100);
+      } else if (!revealingJ.has(j.id)) hud.banner('¡Joya conectada!');
     }
     // especiales medianos que se desbloquean con lo que va la isla
     // y desde ya pueden salir en esta misma isla (al cumplir un encargo)
@@ -268,7 +335,10 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     if (game.over) {
       sfx.over();
       savePostal();
-      const s = game.score(), stars = game.stars(), before = unlocked(state), was = saveProgress(state, s, stars);
+      const s = game.score(), stars = game.stars(), retosN = game.retosDone(), before = unlocked(state), was = saveProgress(state, s, stars, retosN);
+      // la siguiente joya por abrir: cuántas estrellas llevas y cuántas pide
+      const total = was.starsTotal + stars + retosN, nj = (ESPECIALES[state]?.pro || []).filter(x => x.stars > total).sort((a, b) => a.stars - b.stars)[0];
+      const nextJoya = nj && { name: nj.name, need: nj.stars, have: total, prev: Math.max(0, ...(ESPECIALES[state].pro.filter(x => x.stars <= total).map(x => x.stars))), img: world.thumbModel('r-' + nj.id, makeRincon(nj.id, 7)) };
       const newPro = [...unlocked(state)].filter(id => !before.has(id));
       // joyas abiertas con las estrellas de esta isla: primero se presentan (una por una, en grande) y luego el final
       setTimeout(async () => {
@@ -278,12 +348,17 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
         }
         hud.gameOver({
           score: s, stars, goals: game.goals, best: was.newBest, record: Math.max(was.best, s), placed: game.placed, perfects: game.perfects,
-          evolved: game.evolved, quests: game.questCount, newPro, buildings: [...game.tiles.values()].filter(t => t.building).length,
-        }, () => newGame(seed + (++round) * 7919), opts.onExit);
+          evolved: game.evolved, quests: game.questCount, newPro, retos: game.retos, retosN, nextJoya, gained: stars + retosN, buildings: [...game.tiles.values()].filter(t => t.building).length,
+        }, () => newGame(nextSeed()), opts.onExit);
       }, 1400 + res.earned.length * 100);
     }
   }
-  let round = 0;
+  // «Isla nueva»: la semilla avanza con un contador guardado, para no repetir islas al recargar la página
+  function nextSeed() {
+    const n = +(box.get('ronda-' + state) || 0) + 1;
+    box.set('ronda-' + state, String(n));
+    return seed + n * 7919;
+  }
 
   // Deshacer / rehacer: las reglas cambian y el dibujo se empareja con ellas (quita, pone y redibuja lo distinto).
   function syncWorld() {
@@ -409,14 +484,14 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       }
     },
     newGame,
-    another: () => newGame(seed + (++round) * 7919),
+    another: () => newGame(nextSeed()),
     get game() { return game; },
     stats: () => world.stats(),
     _world: world,
     _hud: hud, // para pruebas
     worldState: () => world.tileState(), // para pruebas: lo que hay dibujado
     // para pruebas: muestra la vista previa de la loseta escogida en (q, r) con cierto giro
-    peek(q, r, ro = 0, i = 0) { sel = { kind: 'tile', index: i }; rot = ro; ghostCell = [q, r]; refresh(); },
+    peek(q, r, ro = 0, i = 0, kind = 'tile') { sel = { kind, index: i }; rot = ro; ghostCell = [q, r]; refresh(); },
     // Para pruebas: juega n turnos escogiendo la mejor jugada (losetas y edificios), por el camino normal.
     autoplay(n = 1, animate = true, evolveToo = true) {
       for (let s = 0; s < n && !game.over; s++) {

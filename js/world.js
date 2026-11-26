@@ -86,7 +86,7 @@ export function createWorld(container, style) {
 
   function tileMeshes(t, group, matSet, hasBuilding) {
     // rincón: la loseta es su propio modelo (calle, tianguis…), hecho con make()
-    if (t.make) { const g = t.make(); g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); group.add(g); return { lm: g, wm: null }; }
+    if (t.make) { const g = t.make(t.nbMake); g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); group.add(g); return { lm: g, wm: null }; }
     const { land, water } = buildTile(t, style, { hasBuilding });
     const lm = new THREE.Mesh(land, matSet.land); lm.castShadow = true; lm.receiveShadow = true; group.add(lm);
     let wm = null;
@@ -102,11 +102,27 @@ export function createWorld(container, style) {
     });
     return world.map((_, kl) => world[(kl + rot) % 6]);
   }
+  // Rincones conectables: qué rincón tiene cada vecina de frente, en el marco propio (girado) de la loseta.
+  // make.model dice qué pieza es; el rincón decide con eso hacia dónde van sus calles.
+  function neighborMakes(q, r, rot) {
+    const world = DIRS.map(([dq, dr]) => tiles.get(key(q + dq, r + dr))?.t.make || null);
+    return world.map((_, kl) => world[(kl + rot) % 6]);
+  }
+  const makesKey = nb => nb.map(m => m?.model || '').join();
   // Tamaño de los especiales sobre la loseta (proporción contra los árboles y la ciudad)
   const BLD_SCALE = 1.3;
   // Redibuja una loseta ya puesta (cuando cambian sus vecinas o le ponen edificio).
   function rebuildTile(rec) {
-    if (rec.t.make) return; // los rincones no cambian con sus vecinas
+    if (rec.t.make) {
+      // rincón: se redibuja solo si cambió qué rincones tiene alrededor (sus calles se conectan con ellos)
+      const nb = neighborMakes(rec.q, rec.r, rec.rot);
+      if (makesKey(nb) === makesKey(rec.t.nbMake || [])) return;
+      rec.t.nbMake = nb;
+      rec.inner.remove(rec.lm);
+      rec.lm.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+      rec.lm = tileMeshes(rec.t, rec.inner, mats, false).lm;
+      return;
+    }
     rec.inner.remove(rec.lm); rec.lm.geometry.dispose();
     if (rec.wm) { rec.inner.remove(rec.wm); rec.wm.geometry.dispose(); }
     if (style.organic) rec.t.nb = neighborEdges(rec.q, rec.r, rec.rot);
@@ -117,12 +133,12 @@ export function createWorld(container, style) {
   const tweens = [];
   const tween = (dur, fn, done) => tweens.push({ t: 0, dur, fn, done });
 
-  function addTile({ q, r, id, seed, edges0, rot, make }, animate = true) {
+  function addTile({ q, r, id, seed, edges0, rot, make, river, fixed }, animate = true) {
     const group = new THREE.Group();
     const { x, z } = hexToWorld(q, r);
     group.position.set(x, 0, z);
     const inner = new THREE.Group(); inner.rotation.y = -rot * Math.PI / 3; group.add(inner);
-    const t = { id, seed, edges: edges0, make, nb: style.organic ? neighborEdges(q, r, rot) : null };
+    const t = { id, seed, edges: edges0, make, river, peak: fixed, nb: style.organic ? neighborEdges(q, r, rot) : null, nbMake: make ? neighborMakes(q, r, rot) : null };
     const { lm, wm } = tileMeshes(t, inner, mats, false);
     let foam = null;
     if (style.sea) { foam = new THREE.Mesh(foamGeo, foamMat); foam.position.y = baseY - group.position.y + .01; group.add(foam); }
@@ -130,7 +146,8 @@ export function createWorld(container, style) {
     const rec = { q, r, group, inner, lm, wm, foam, t, rot, building: null };
     tiles.set(key(q, r), rec);
     // las vecinas se redibujan para que sus orillas embonen con la nueva
-    if (style.organic) DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n) rebuildTile(n); });
+    // (y los rincones vecinos, para que sus calles se conecten)
+    DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n && (style.organic || n.t.make)) rebuildTile(n); });
     if (animate) {
       group.position.y = 1.7;
       inner.rotation.y += .35;
@@ -173,7 +190,7 @@ export function createWorld(container, style) {
     if (!rec) return;
     setReady(q, r, false);
     tiles.delete(k);
-    if (style.organic) DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n) rebuildTile(n); });
+    DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n && (style.organic || n.t.make)) rebuildTile(n); });
     const y0 = rec.group.position.y;
     tween(.25, kk => { rec.group.position.y = y0 + 1.2 * ease.in(kk); rec.group.scale.setScalar(1 - .7 * kk); }, () => {
       world.remove(rec.group);
@@ -226,7 +243,7 @@ export function createWorld(container, style) {
     return new THREE.ShapeGeometry(sh, 6).rotateX(-Math.PI / 2);
   };
   const onTop = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide });
-  const sqMat = onTop('#ffffff'), sqInk = onTop('#4a3a2a');
+  const sqMat = onTop('#ffffff'), sqGold = onTop('#f2c14e'), sqInk = onTop('#4a3a2a');
   const barGeo = pill(.5, .075), barInkGeo = pill(.56, .135);
   const edgeGroup = new THREE.Group(); ghost.group.add(edgeGroup); edgeGroup.visible = false;
   const edgeGlows = [];
@@ -246,11 +263,17 @@ export function createWorld(container, style) {
   function setGhostTile(tile, rot, cell, prev) {
     clearGhostBuilding();
     if (!tile) { ghost.group.visible = false; edgeGroup.visible = false; ghost.cell = null; glowKey = ''; return; }
-    if (ghost.edgesId !== tile.id) {
+    // rincón conectable: la vista previa ya conecta sus calles con los rincones de junto (en ese lugar y giro)
+    const nbMake = tile.make && cell ? neighborMakes(cell[0], cell[1], rot) : null;
+    const nk = nbMake ? makesKey(nbMake) : '';
+    const gid = tile.id + ':' + tile.seed + ':' + tile.edges.join('');
+    if (ghost.edgesId !== gid || (tile.make && cell && nk !== ghost.nbKey)) {
+      if (ghost.edgesId !== gid) ghost.rotShown = rot;
+      if (tile.make) ghost.inner.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
       ghost.inner.clear();
-      tileMeshes({ id: tile.id, seed: tile.seed, edges: tile.edges, make: tile.make }, ghost.inner, ghostMats, false);
-      ghost.edgesId = tile.id;
-      ghost.rotShown = rot;
+      tileMeshes({ id: tile.id, seed: tile.seed, edges: tile.edges, make: tile.make, nbMake }, ghost.inner, ghostMats, false);
+      ghost.edgesId = gid;
+      ghost.nbKey = nk;
     }
     ghost.rot = rot;
     if (!cell) { ghost.group.visible = false; edgeGroup.visible = false; ghost.cell = null; glowKey = ''; return; }
@@ -260,8 +283,9 @@ export function createWorld(container, style) {
     ghost.cell = { x, z };
     edgeGroup.visible = true;
     // si cambió el lugar o lo que coincide, las rayitas vuelven a salir con un brinquito
-    const gk = cell.join() + '|' + (prev?.matches || []).join();
-    if (gk !== glowKey) { glowKey = gk; edgeGlows.forEach((g, k) => { g.visible = !!prev?.matches.includes(k); g.userData.k = 0; g.children.forEach(sq => sq.scale.setScalar(.01)); }); }
+    // dorada: la orilla no coincide pero es una mezcla que abre una evolución (campo junto a pueblo…)
+    const gk = cell.join() + '|' + (prev?.matches || []).join() + '|' + (prev?.combos || []).join();
+    if (gk !== glowKey) { glowKey = gk; edgeGlows.forEach((g, k) => { const combo = !!prev?.combos?.includes(k) && !prev.matches.includes(k); g.visible = !!prev?.matches.includes(k) || combo; g.children[0].children[1].material = combo ? sqGold : sqMat; g.userData.k = 0; g.children.forEach(sq => sq.scale.setScalar(.01)); }); }
     perfectGlow = !!prev?.perfect;
   }
   let glowKey = '', perfectGlow = false;
@@ -473,11 +497,19 @@ export function createWorld(container, style) {
   { const ph = .72, d = 10, cy = .16; tBld.position.set(.3, Math.sin(ph) * d + cy, Math.cos(ph) * d); tBld.lookAt(0, cy, 0); }
   const tPersp = new THREE.PerspectiveCamera(30, 1, .1, 20);
   tPersp.position.set(1.15, 1.25, 1.6); tPersp.lookAt(0, .26, 0);
+  // con tinta (piezas que se presentan en grande): la tinta necesita cámara con perspectiva; esta es casi
+  // la misma vista que tTilt, de lejos y con ángulo cerrado
+  const tTiltP = new THREE.PerspectiveCamera(2 * Math.atan(1.08 / 10) * 180 / Math.PI, 1, 6, 14);
+  tTiltP.position.copy(tTilt.position); tTiltP.quaternion.copy(tTilt.quaternion);
+  let tInk = null;
   const thumbCache = new Map();
-  function snap(obj, cam, size = 192) {
+  function snap(obj, cam, size = 192, inked = false) {
     if (size !== 192) thumbR.setSize(size, size);
     thumbScene.add(obj);
-    thumbR.render(thumbScene, cam);
+    if (inked && style.outline && cam === tTilt) {
+      tInk ||= createInk(thumbR, thumbScene, tTiltP, style, uniforms);
+      tInk.resize(size, size); tInk.render();
+    } else thumbR.render(thumbScene, cam);
     const url = thumbR.domElement.toDataURL();
     thumbScene.remove(obj);
     if (size !== 192) thumbR.setSize(192, 192);
@@ -486,7 +518,8 @@ export function createWorld(container, style) {
   }
   // cada giro es su propia imagen (se hace la primera vez que se pide)
   function thumbTile(tile, rot = 0) {
-    const k = 't' + tile.id + 'r' + rot;
+    // el número de loseta se repite entre islas: la clave lleva también su semilla y sus orillas
+    const k = 't' + tile.id + ':' + tile.seed + ':' + tile.edges.join('') + 'r' + rot;
     if (thumbCache.has(k)) return thumbCache.get(k);
     const g = new THREE.Group(), inner = new THREE.Group();
     inner.rotation.y = -rot * Math.PI / 3; g.add(inner);
@@ -514,7 +547,8 @@ export function createWorld(container, style) {
     const k = 'm' + key + '@' + size;
     if (thumbCache.has(k)) return thumbCache.get(k);
     let url = '';
-    try { const g = make(modelCtx); url = g ? snap(g, tTilt, size) : ''; } catch (e) { console.warn('pieza', key, e); }
+    // las grandes (presentación, colección) van con tinta, como todo lo que se presenta
+    try { const g = make(modelCtx); url = g ? snap(g, tTilt, size, size > 192) : ''; } catch (e) { console.warn('pieza', key, e); }
     setGround(null);
     thumbCache.set(k, url);
     return url;
@@ -526,7 +560,7 @@ export function createWorld(container, style) {
     const g = new THREE.Group();
     tileMeshes({ id: 991, seed: 991, edges }, g, mats, true);
     const b = buildBuilding(type, style, mats, 3); b.scale.setScalar(BLD_SCALE); g.add(b);
-    const url = snap(g, tTilt, size);
+    const url = snap(g, tTilt, size, size > 192);
     thumbCache.set(k, url);
     return url;
   }
@@ -536,7 +570,7 @@ export function createWorld(container, style) {
       const t = { id: 993, seed: 993, edges: Array(6).fill(from), center: true };
       if (up) { if (CROP_UP[up]) t.crop = CROP_UP[up]; else t.upgrade = up; }
       const g = new THREE.Group(); tileMeshes(t, g, mats, false);
-      return snap(g, tTilt, size);
+      return snap(g, tTilt, size, true);
     };
     return { before: mk(null), after: mk(kind) };
   }

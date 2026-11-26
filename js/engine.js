@@ -3,7 +3,7 @@
 // Cada loseta es un hexágono con 6 orillas; cada orilla es un terreno. La orilla k mira al vecino DIRS[k]
 // (k=0 a 30°, y de ahí cada 60°). Al poner una loseta, cada orilla que coincide con la del vecino suma;
 // si toca 3 o más vecinas y coinciden todas, es «perfecta» (bono y losetas extra).
-// Los edificios se ganan por puntos y suman según el terreno a su alrededor; su puntaje se recalcula
+// Los edificios (oficios) se ganan por puntos y suman según el terreno a su alrededor; su puntaje se recalcula
 // siempre, así que siguen creciendo cuando pones losetas cerca. Las evoluciones las decide el jugador.
 // La partida es de un estado (STATE_RULES): sus edificios, sus evoluciones y sus estrellas.
 
@@ -23,22 +23,23 @@ export const HAND_SIZE = 3;
 // «De» = terreno que manda en la loseta (3 o más de sus 6 orillas). Los grupos se miden en LOSETAS: las que quedan
 // unidas por orillas de ese terreno (dos losetas se unen si sus orillas de ese terreno se tocan); evolucionan las losetas del grupo
 // donde manda ese terreno. Si el grupo ya tiene una evolucionada de la misma clase (ciudad, nopalera, rancho),
-// lo nuevo crece solo con ella. La villa es forma final: su grupo ya no llega a ciudad.
+// lo nuevo crece solo con ella. Una villa que crece a 10 losetas puede volverse ciudad (la ciudad la reemplaza).
 export const EVOLUTIONS = {
-  villa: { name: 'Villa', from: 'town', points: 15, size: [5, 9], near: ['forest', 'water', 'hill'], text: 'Un pueblo de 5 a 9 losetas, junto a bosque o agua. Forma final: ya no crece a ciudad.' },
-  city: { name: 'Ciudad', from: 'town', points: 25, size: [10, 999], grows: true, text: 'Un pueblo de 10 losetas o más.' },
+  villa: { name: 'Villa', from: 'town', points: 15, size: [5, 9], near: ['forest', 'water', 'hill'], text: 'Un pueblo de 5 a 9 losetas, junto a bosque o agua. Al llegar a 10 losetas puede volverse ciudad.' },
+  // over: evoluciones que esta puede reemplazar (la villa que crece se vuelve ciudad)
+  city: { name: 'Ciudad', from: 'town', points: 25, size: [10, 999], grows: true, over: ['villa'], text: 'Un pueblo de 10 losetas o más (también una villa que creció).' },
   milpa: { name: 'Milpa', from: 'field', points: 15, touch: 'town', text: 'Un campo que toca un pueblo.' },
   hortaliza: { name: 'Hortalizas', from: 'field', points: 15, touch: 'water', text: 'Un campo que toca un canal.' },
-  nopal: { name: 'Nopalera', from: 'field', points: 10, size: [6, 999], grows: true, text: 'Un campo de 6 losetas o más.' },
-  rancho: { name: 'Rancho', from: 'grass', points: 10, size: [7, 999], grows: true, text: 'Una pradera de 7 losetas o más.' },
+  nopal: { name: 'Nopalera', from: 'field', points: 10, size: [8, 999], grows: true, text: 'Un campo de 8 losetas o más.' },
+  rancho: { name: 'Rancho', from: 'grass', points: 10, size: [9, 999], grows: true, text: 'Una pradera de 9 losetas o más.' },
   chinampa: { name: 'Chinampa', from: 'water', points: 30, around: ['field', 2], text: 'Un canal junto a 2 losetas de campo o más.' },
 };
 
 // Encargos: algunas losetas de la mano traen uno («Pueblo 14+»). Al ponerla, el grupo de ese terreno donde
-// quedó tiene que juntar ese número de ORILLAS de su terreno (cada loseta que se suma al grupo resta las orillas
-// de ese terreno que trae: si traes 3 de pueblo, baja 3); al lograrlo da losetas y puntos.
+// quedó tiene que juntar ese número de UNIONES: orillas de ese terreno que coinciden entre dos losetas del
+// grupo (si pones una loseta que se une con 2 líneas, baja 2); al lograrlo da losetas y puntos.
 export const QUEST_TERRAINS = { grass: 'Pradera', forest: 'Bosque', field: 'Campo', water: 'Canal', town: 'Pueblo' };
-export const QUEST_EVERY = 6, QUEST_TILES = 2, QUEST_POINTS = 20;
+export const QUEST_EVERY = 8, QUEST_TILES = 2, QUEST_POINTS = 20, QUEST_STEP = 2;
 
 // Edificios sencillos: suman por las orillas de terreno a su alrededor (r = distancia en losetas, 1 por omisión),
 // fijo si toca cierto terreno, o por edificios vecinos. Su puntaje se recalcula siempre.
@@ -72,7 +73,8 @@ export const RINCONES = {
   metro: { edges: A6('town'), rules: [{ island: STREET, per: 5 }, { t: 'town', per: 1 }], text: '+5 por cada rincón de calle en la isla, +1 por pueblo alrededor' },
   mercado: { edges: A6('town'), rules: [{ t: 'town', per: 2 }, { t: 'field', per: 3 }], text: '+2 por pueblo y +3 por campo alrededor' },
   kiosko: { edges: A6('town'), rules: [{ flat: 10 }, { bld: 10 }], text: '+10, y +10 por cada pieza de la colección vecina' },
-  mercadoFlores: { edges: ['water', 'water', 'water', 'town', 'town', 'water'], rules: [{ t: 'water', per: 3 }], text: '+3 por cada orilla de agua alrededor' },
+  mercadoFlores: { edges: ['grass', 'grass', 'grass', 'water', 'water', 'grass'], // como su modelo: canal en 3 y 4, tierra lo demás
+    rules: [{ t: 'water', per: 3 }], text: '+3 por cada orilla de agua alrededor' },
   trajinera: { edges: A6('water'), rules: [{ t: 'water', per: 2, r: 2 }, { up: 'chinampa', per: 12 }], text: '+2 por agua a dos losetas, +12 por cada chinampa vecina' },
 };
 // Joyas (nivel alto): emblemáticas. No llegan a la mano: aparecen escondidas alrededor de la isla, cada joya
@@ -107,13 +109,56 @@ export const JOYAS = {
 };
 // rincones y joyas: piezas que son la loseta
 export const PIECES = { ...RINCONES, ...JOYAS };
-export const JOYA_AT = 8, JOYA_EVERY = 12, JOYA_DIST = 4, JOYA_NEAR = 2;
+// JOYA_TILES: losetas que da conectar una joya (para que valga la pena ir por ella)
+export const JOYA_TILES = 5, JOYA_AT = 8, JOYA_EVERY = 12, JOYA_DIST = 4, JOYA_NEAR = 2;
 // hacia dónde sale cada joya (grados, 0 = atrás de la isla): enfrente de la anterior, luego a los lados…
 const JOYA_SIDES = [0, 180, 90, 270, 45, 225, 135, 315];
 export const hexDist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
 
 // Topes por isla: oficios que se ganan con puntos y rincones que se ganan con encargos.
 export const MAX_OFICIOS = 10, MAX_RINCONES = 5;
+// Oficios: se ganan con puntos. El primero a OFICIO_FIRST; cada salto es OFICIO_STEP más grande que el anterior
+// (150, 400, 750, 1200, 1750, 2400…).
+export const OFICIO_FIRST = 150, OFICIO_STEP = 100;
+export const oficioAt = n => n < 0 ? 0 : (n + 1) * OFICIO_FIRST + OFICIO_STEP * n * (n + 1) / 2;
+
+// Retos de la isla: cada isla saca RETOS_N metas propias (una de evolución, una de grupo y una de juego), con su
+// propia semilla (no cambian el mazo). Cumplir una da RETO_POINTS y una estrella más para la colección del estado
+// (cuenta para abrir joyas). Así cada isla pide jugar distinto. «need» puede ser [mín, máx] (sale al azar).
+// have(g, h) dice cuánto lleva la isla; «before» = hay que lograrlo antes de esa loseta (si no, se pierde).
+export const RETO_POINTS = 40, RETOS_N = 3;
+const upCount = (g, kind) => [...g.tiles.values()].filter(t => t.upgrade === kind).length;
+// grupos que evolucionan juntos (villa, ciudad…): uno por grupo
+const upGroups = (g, kind) => { const seen = new Set(); let n = 0; for (const t of g.tiles.values()) if (t.upgrade === kind && !seen.has(key(t.q, t.r))) { n++; for (const c of g.area(t, EVOLUTIONS[kind].from).tiles) if (c.upgrade === kind) seen.add(key(c.q, c.r)); } return n; };
+const biggest = (g, terr) => { let best = 0; const seen = new Set(); for (const t of g.tiles.values()) if (!t.ghost && !seen.has(key(t.q, t.r)) && t.edges.includes(terr)) { const a = g.area(t, terr); a.tiles.forEach(c => seen.add(key(c.q, c.r))); best = Math.max(best, a.size); } return best; };
+export const RETOS = {
+  evo: [
+    { id: 'chinampas', need: 2, text: n => `Haz ${n} chinampas`, have: g => upCount(g, 'chinampa') },
+    { id: 'milpas', need: [2, 3], text: n => `Haz ${n} milpas`, have: g => upCount(g, 'milpa') },
+    { id: 'hortalizas', need: [2, 3], text: n => `Haz ${n} hortalizas`, have: g => upCount(g, 'hortaliza') },
+    { id: 'villas', need: 2, text: n => `Haz ${n} villas`, have: g => upGroups(g, 'villa') },
+        { id: 'ciudad', need: 1, text: () => 'Haz una ciudad', have: g => upGroups(g, 'city') },
+    { id: 'nopalera', need: 1, text: () => 'Haz una nopalera', have: g => upGroups(g, 'nopal') },
+    { id: 'rancho', need: 1, text: () => 'Haz un rancho', have: g => upGroups(g, 'rancho') },
+    { id: 'villaPronto', need: 1, before: 22, text: () => 'Una villa antes de la loseta 22', have: g => upGroups(g, 'villa') },
+  ],
+  grupo: [
+    { id: 'bosque', need: [9, 12], text: n => `Un bosque de ${n} losetas`, have: g => biggest(g, 'forest') },
+    { id: 'pradera', need: [10, 13], text: n => `Una pradera de ${n} losetas`, have: g => biggest(g, 'grass') },
+    { id: 'canal', need: [7, 9], text: n => `Un canal de ${n} losetas`, have: g => biggest(g, 'water') },
+    { id: 'campo', need: [8, 11], text: n => `Un campo de ${n} losetas`, have: g => biggest(g, 'field') },
+    { id: 'pueblo', need: [8, 10], text: n => `Un pueblo de ${n} losetas`, have: g => biggest(g, 'town') },
+  ],
+  juego: [
+    { id: 'perfectas', need: [4, 6], text: n => `${n} losetas perfectas`, have: g => g.perfects },
+    { id: 'encargos', need: [2, 3], text: n => `Cumple ${n} encargos`, have: g => g.questCount },
+    { id: 'oficios', need: [4, 5], text: n => `Gana ${n} oficios`, have: g => g.oficios },
+    { id: 'perfectaPronto', need: 1, before: 12, text: () => 'Una perfecta antes de la loseta 12', have: g => g.perfects },
+    { id: 'joya', need: 1, text: () => 'Conecta una joya', have: g => [...g.tiles.values()].filter(t => t.rincon && JOYAS[t.rincon]).length, when: o => o.joyas },
+  ],
+};
+const RETO_BY_ID = Object.fromEntries(Object.values(RETOS).flat().map(r => [r.id, r]));
+export const retoText = r => RETO_BY_ID[r.id]?.text(r.need) || r.id;
 
 // Cada estado: sus edificios sencillos, sus evoluciones y la meta de estrellas.
 export const STATE_RULES = {
@@ -121,6 +166,8 @@ export const STATE_RULES = {
     buildings: ['tortilleria', 'invernadero', 'lanchas', 'lavaderos', 'cabana', 'truchas', 'tiendita', 'taqueria', 'apiario'],
     evolutions: ['villa', 'city', 'milpa', 'hortaliza', 'nopal', 'rancho', 'chinampa'],
     stars: [800, 1500, 2500],
+    // CDMX es ciudad: sale más pueblo y menos pradera (así sí se arma una ciudad)
+    deck: { base: { grass: 21, forest: 22, field: 20, water: 14, town: 23 }, runs: { grass: 20, forest: 20, field: 19, water: 20, town: 21 } },
   },
 };
 export const starsFor = (state, score) => (STATE_RULES[state]?.stars || []).filter(s => score >= s).length;
@@ -147,19 +194,76 @@ const pick = (rand, weights) => {
 };
 
 // Una loseta: terreno base y hasta dos tramos seguidos de otros terrenos (así los ríos y bosques continúan).
-export function makeTile(rand, id) {
-  const base = pick(rand, { grass: 27, forest: 24, field: 20, water: 14, town: 15 });
+export const DECK_BASE = { grass: 27, forest: 24, field: 20, water: 14, town: 15 };
+export const DECK_RUNS = { grass: 24, forest: 21, field: 19, water: 20, town: 16 };
+// mix: cuánto sale de cada terreno (el del estado, STATE_RULES.deck); sin él, el reparto de siempre
+export function makeTile(rand, id, mix = null) {
+  const base = pick(rand, mix?.base || DECK_BASE);
   const edges = Array(6).fill(base);
   const roll = rand();
   const runs = roll < .3 ? 0 : roll < .75 ? 1 : 2;
   let start = Math.floor(rand() * 6);
   for (let i = 0; i < runs; i++) {
-    const t = pick(rand, { grass: 24, forest: 21, field: 19, water: 20, town: 16 });
+    const t = pick(rand, mix?.runs || DECK_RUNS);
     const len = 1 + Math.floor(rand() * 3);
     for (let j = 0; j < len; j++) edges[(start + j) % 6] = t;
     start = (start + len + 1 + Math.floor(rand() * 2)) % 6;
   }
   return { id, edges, seed: Math.floor(rand() * 1e9) };
+}
+
+// ---------- formas de isla ----------
+// Cada isla del día sale con una forma (con su semilla): losetas que ya están puestas al empezar y lo que
+// suma al mazo (more). fixed = no es del jugador (el cerro): no da ni quita coincidencias, no evoluciona y no
+// lleva oficio; cierra los grupos que lo tocan. river = [a, b]: orillas de agua que une un cauce por el centro
+// (solo es dibujo; las reglas leen las orillas).
+const fill = (t, over = {}) => [0, 1, 2, 3, 4, 5].map(k => over[k] || t);
+// a los lados del agua: pradera, a veces con un tramo de bosque
+function sides(rand, edges) {
+  const free = [0, 1, 2, 3, 4, 5].filter(k => edges[k] !== 'water');
+  if (rand() < .6) { const k = free[Math.floor(rand() * free.length)]; edges[k] = 'forest'; if (free.includes((k + 1) % 6) && rand() < .5) edges[(k + 1) % 6] = 'forest'; }
+  return edges;
+}
+export const FORMAS = {
+  llano: { name: 'Llano', text: 'Una pradera en medio: la isla crece hacia donde quieras.', tiles: () => [{ q: 0, r: 0, edges: fill('grass') }] },
+  // tres losetas con el agua hacia el centro: un lago chico, y cada una con un canal que sale
+  lago: {
+    name: 'Lago', text: 'Un lago en medio: rodéalo de canales, chinampas y lanchas.', more: { water: 8 },
+    tiles: rand => [[0, 0, [0, 1]], [1, 0, [2, 3]], [0, 1, [4, 5]]].map(([q, r, w]) => {
+      const e = fill('grass', { [w[0]]: 'water', [w[1]]: 'water' });
+      e[rand() < .5 ? (w[0] + 5) % 6 : (w[1] + 1) % 6] = 'water';
+      return { q, r, edges: sides(rand, e) };
+    }),
+  },
+  // tres losetas con un río que entra por una punta y sale por la otra (da alguna vuelta)
+  rio: {
+    name: 'Río', text: 'Un río cruza la isla: síguelo por sus dos puntas.', more: { water: 3 },
+    tiles: rand => {
+      const d = Math.floor(rand() * 3), steps = [0, 1].map(() => (d + (rand() < .4 ? 1 : 0)) % 6);
+      // cada ribera, de un terreno (las orillas de un lado del río y las del otro)
+      const bank = () => ['grass', 'forest', 'field'][Math.floor(rand() * 3)];
+      const out = []; let q = 0, r = 0, inK = (steps[0] + 3) % 6;
+      for (let i = 0; i < 3; i++) {
+        const outK = i < 2 ? steps[i] : (inK + 3) % 6, e = fill('water'), L = bank(), Rb = bank();
+        for (let k = (inK + 1) % 6; k !== outK; k = (k + 1) % 6) e[k] = L;
+        for (let k = (outK + 1) % 6; k !== inK; k = (k + 1) % 6) e[k] = Rb;
+        out.push({ q, r, river: [inK, outK], edges: e });
+        if (i < 2) { q += DIRS[outK][0]; r += DIRS[outK][1]; inK = (outK + 3) % 6; }
+      }
+      return out;
+    },
+  },
+  // un cerro de dos losetas que no se puede tapar; alrededor, bosque
+  cerro: {
+    name: 'Cerro', text: 'Un cerro en medio: no se tapa ni da coincidencias, pero una villa junto a él sí cuenta.', more: { forest: 6 },
+    tiles: () => [{ q: 0, r: 0, fixed: true, edges: fill('hill') }, { q: 1, r: 0, fixed: true, edges: fill('hill') }],
+  },
+};
+// La forma de una isla: la que pida opts.forma, o una de las del estado con la semilla.
+export const formasOf = (state = 'CDMX') => (STATE_RULES[state] || STATE_RULES.CDMX).formas || Object.keys(FORMAS);
+export function formaFor(seed, state = 'CDMX') {
+  const list = formasOf(state);
+  return list[Math.floor(rng(seed * 17 + 3)() * list.length)];
 }
 
 export const rotateEdges = (edges, n) => edges.map((_, k) => edges[((k - n) % 6 + 6) % 6]);
@@ -170,10 +274,14 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   const joyaPool = (opts.rincones || []).filter(id => JOYAS[id]);
   const rand = rng(seed);
   const R = STATE_RULES[state] || STATE_RULES.CDMX;
+  const forma = FORMAS[opts.forma] ? opts.forma : formaFor(seed, state), F = FORMAS[forma];
+  const add = (w, more) => { const o = { ...w }; for (const k in more || {}) o[k] = (o[k] || 0) + more[k]; return o; };
+  const mix = { base: add(R.deck?.base || DECK_BASE, F.more), runs: add(R.deck?.runs || DECK_RUNS, F.more) };
   let nextId = 1;
   const g = {
     seed,
     state,
+    forma,
     tiles: new Map(),
     hand: [],
     deck: START_DECK,
@@ -190,25 +298,49 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     questCount: 0,
     sinceQuest: 0,
     ignored: [],
-    nextBuildingAt: 100,
-    lastBuildingAt: 0,
+    questN: 0, // lo que pidió el último encargo (el siguiente pide más)
+    retos: [], // [{ id, need, have, done, failed }]
+    scriptAt: 0, // tutorial: cuántas losetas del guion ya salieron
     over: false,
   };
-  const start = { id: nextId++, edges: Array(6).fill('grass'), seed: 1 };
-  g.tiles.set(key(0, 0), { q: 0, r: 0, ...start, building: null });
+  // Tutorial: opts.script = losetas preparadas ({ edges, quest }) que salen primero, en orden; después, el mazo normal
+  const script = opts.script || [];
+  // los retos de esta isla (con su propia semilla: no cambian el mazo)
+  {
+    const rr = rng(seed * 31 + 7), ctx = { joyas: joyaPool.length > 0 };
+    for (const cat of ['evo', 'grupo', 'juego']) {
+      const list = RETOS[cat].filter(r => !r.when || r.when(ctx)), r = list[Math.floor(rr() * list.length)];
+      const need = Array.isArray(r.need) ? r.need[0] + Math.floor(rr() * (r.need[1] - r.need[0] + 1)) : r.need;
+      g.retos.push({ id: r.id, need, have: 0, done: false, failed: false });
+    }
+  }
+  // las losetas de la forma (con su propio azar: no mueven el mazo)
+  {
+    const rf = rng(seed * 17 + 5);
+    for (const t of F.tiles(rf)) g.tiles.set(key(t.q, t.r), { ...t, id: nextId++, seed: 1 + Math.floor(rf() * 1e6), building: null });
+  }
 
   function draw() {
     if (g.deck <= 0) return null;
     g.deck--;
-    const t = makeTile(rand, nextId++);
+    if (g.scriptAt < script.length) {
+      const s = script[g.scriptAt++];
+      g.sinceQuest = 0; // mientras dura el guion no salen encargos por su cuenta
+      return { id: nextId++, edges: s.edges.slice(), seed: Math.floor(rand() * 1e9), ...(s.quest ? { quest: { ...s.quest } } : {}) };
+    }
+    const t = makeTile(rand, nextId++, mix);
     // cada tantas losetas, una trae encargo del terreno que más tiene; la meta crece con la isla
     if (g.placed >= 2 && ++g.sinceQuest >= QUEST_EVERY) {
       const terr = Object.keys(QUEST_TERRAINS).sort((a, b) => t.edges.filter(e => e === b).length - t.edges.filter(e => e === a).length)[0];
       if (t.edges.filter(e => e === terr).length >= 3) {
         g.sinceQuest = 0;
         const base = { grass: 14, forest: 12, field: 10, water: 8, town: 10 }[terr];
-        // meta en orillas del grupo (el usuario prefirió que baje por orilla cubierta, 24 nov)
-        t.quest = { t: terr, n: Math.round((base + g.placed + rand() * 12) / 2) * 2 };
+        // meta en UNIONES del grupo: orillas de ese terreno que coinciden entre dos losetas (cada línea unida
+        // resta una; un grupo junta ~1.5 uniones por loseta)
+        // y cada encargo pide al menos QUEST_STEP uniones más que el anterior (así los rincones no salen a cada rato)
+        const n = Math.max(4, Math.round(((base + g.placed + rand() * 12) / 4 + 1) * 1.5), g.questN + QUEST_STEP);
+        g.questN = n;
+        t.quest = { t: terr, n };
       }
     }
     return t;
@@ -217,7 +349,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   // ---------- deshacer: foto de la partida antes de cada jugada (loseta, edificio o evolución) ----------
   const history = [];
-  const SCALARS = ['rinconHand', 'oficios', 'rinconesGot', 'joyaSpots', 'joyaCount', 'deck', 'tilePoints', 'placed', 'perfects', 'evolved', 'questCount', 'sinceQuest', 'ignored', 'nextBuildingAt', 'lastBuildingAt', 'over'];
+  const SCALARS = ['rinconHand', 'oficios', 'rinconesGot', 'joyaSpots', 'joyaCount', 'deck', 'tilePoints', 'placed', 'perfects', 'evolved', 'questCount', 'sinceQuest', 'ignored', 'questN', 'retos', 'scriptAt', 'over'];
   // rehacer: lo deshecho se guarda aparte; cualquier jugada nueva lo borra
   const future = [];
   const capture = () => ({ tiles: [...g.tiles.values()].map(t => ({ ...t })), hand: g.hand.slice(), buildingHand: g.buildingHand.slice(), nextId, rand: rand.state(), ...Object.fromEntries(SCALARS.map(k => [k, g[k]])) });
@@ -249,7 +381,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   // ---------- guardar y seguir: la partida entera en datos simples (para localStorage) ----------
   function save() {
-    return { v: 1, qv: 3, seed, state, tiles: [...g.tiles.values()], hand: g.hand, buildingHand: g.buildingHand, nextId, rand: rand.state(), history: history.slice(-15), ...Object.fromEntries(SCALARS.map(k => [k, g[k]])) };
+    return { v: 1, qv: 4, seed, state, forma, tiles: [...g.tiles.values()], hand: g.hand, buildingHand: g.buildingHand, nextId, rand: rand.state(), history: history.slice(-15), ...Object.fromEntries(SCALARS.map(k => [k, g[k]])) };
   }
   function load(d) {
     if (!d || d.v !== 1 || d.seed !== seed || d.state !== state) return false;
@@ -259,11 +391,14 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     // partidas guardadas con una versión anterior: lo que no traen toma su valor de inicio
     for (const k of SCALARS) if (d[k] !== undefined) g[k] = d[k];
     // guardados con una sola joya escondida
+    g.forma = d.forma || 'llano'; // guardadas antes de las formas: empezaron en un llano
     if (d.joyaSpot && !d.joyaSpots) { g.joyaSpots = [d.joyaSpot]; g.joyaCount = 1; }
     if (d.joyaGot && !d.joyaSpots) g.joyaCount = 1;
     // encargos guardados cuando se medían en orillas: se pasan a losetas
     // (qv 2 los midió en losetas un rato: se regresan a orillas; sin qv ya venían en orillas)
-    if (d.qv === 2) for (const t of [...g.tiles.values(), ...g.hand.filter(Boolean)]) if (t.quest) t.quest = { ...t.quest, n: (t.quest.n - 1) * 4 };
+    // encargos guardados con otra medida: se pasan a uniones (qv 2 = losetas, sin qv o qv 3 = orillas)
+    const toLinks = n => d.qv === 2 ? Math.round(n * 1.5) : Math.max(4, Math.round(n * .375));
+    if (d.qv !== 4) for (const t of [...g.tiles.values(), ...g.hand.filter(Boolean)]) if (t.quest) t.quest = { ...t.quest, n: toLinks(t.quest.n) };
     history.length = 0; history.push(...(d.history || []));
     return true;
   }
@@ -317,11 +452,12 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   // ---------- grupos de terreno ----------
   // Grupo de un terreno a partir de una loseta: losetas unidas por orillas de ese terreno que se tocan.
-  // Devuelve las losetas, el tamaño en losetas (size) y en orillas (pieces).
+  // Devuelve las losetas, el tamaño en losetas (size), en orillas (pieces) y sus uniones (links: orillas
+  // de ese terreno que coinciden entre dos losetas del grupo; cada unión cuenta una vez).
   // También cuenta sus salidas: orillas de ese terreno que dan a un lugar vacío (0 = grupo cerrado, ya no crece).
   function area(t0, terr) {
     const seen = new Set([key(t0.q, t0.r)]), tiles = [], stack = [t0];
-    let pieces = 0, open = 0;
+    let pieces = 0, open = 0, links2 = 0;
     while (stack.length) {
       const c = stack.pop(); tiles.push(c);
       pieces += c.edges.filter(e => e === terr).length;
@@ -330,11 +466,12 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
         const n = tileAt(c.q + dq, c.r + dr);
         if (!n) { open++; return; }
         if (n.ghost || n.edges[(k + 3) % 6] !== terr) return;
+        links2++; // cada unión se ve desde sus dos lados
         const nk = key(n.q, n.r);
         if (!seen.has(nk)) { seen.add(nk); stack.push(n); }
       });
     }
-    return { tiles, size: tiles.length, pieces, open };
+    return { tiles, size: tiles.length, pieces, links: links2 / 2, open };
   }
 
   // ---------- evoluciones ----------
@@ -345,7 +482,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     const out = [];
     for (const kind of R.evolutions) {
       const E = EVOLUTIONS[kind];
-      const free = t => !t.upgrade && !t.ghost && !t.rincon && most(t, E.from);
+      const free = t => (!t.upgrade || E.over?.includes(t.upgrade)) && !t.ghost && !t.rincon && !t.fixed && most(t, E.from);
       const seen = new Set();
       for (const t of g.tiles.values()) {
         const k = key(t.q, t.r);
@@ -356,7 +493,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
           const group = a.tiles.filter(free);
           const same = a.tiles.some(c => c.upgrade === kind);
           // otra evolución del mismo terreno en el grupo (p. ej. villa): ya no cambia
-          const other = a.tiles.some(c => c.upgrade && c.upgrade !== kind && EVOLUTIONS[c.upgrade]?.from === E.from && EVOLUTIONS[c.upgrade]?.size);
+          const other = a.tiles.some(c => c.upgrade && c.upgrade !== kind && !E.over?.includes(c.upgrade) && EVOLUTIONS[c.upgrade]?.from === E.from && EVOLUTIONS[c.upgrade]?.size);
           const [min, max] = E.size;
           const ok = !other && ((E.grows && same) || (!same && a.size >= min && a.size <= max));
           if (!ok || !group.length) continue;
@@ -384,7 +521,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   // Los que siguen abiertos, con cuánto lleva su grupo.
   function quests() {
     const out = [];
-    for (const t of g.tiles.values()) if (t.quest && !t.quest.done && !t.quest.failed) { const a = area(t, t.quest.t); out.push({ q: t.q, r: t.r, t: t.quest.t, n: t.quest.n, have: a.pieces, open: a.open }); }
+    for (const t of g.tiles.values()) if (t.quest && !t.quest.done && !t.quest.failed) { const a = area(t, t.quest.t); out.push({ q: t.q, r: t.r, t: t.quest.t, n: t.quest.n, have: a.links, open: a.open }); }
     return out;
   }
   // Revisa los encargos: paga los cumplidos y quita los que quedaron cerrados sin llegar (el objeto se cambia
@@ -436,10 +573,12 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   }
 
   // Vista previa: qué orillas coinciden y cuánto daría (incluye lo que suben los edificios cercanos).
-  function preview(q, r, edges, quest = null, rincon = null) {
+  // withEvo: también dice qué evoluciones nuevas abriría la jugada (evos) y qué orillas son la mezcla que las
+  // hace (combos: campo junto a pueblo = milpa…). Solo para la vista previa del jugador (cuesta más).
+  function preview(q, r, edges, quest = null, rincon = null, withEvo = false) {
     const nb = neighbors(q, r);
     const matches = [], mismatches = [];
-    nb.forEach((n, k) => { if (!n) return; (n.edges[(k + 3) % 6] === edges[k] ? matches : mismatches).push(k); });
+    nb.forEach((n, k) => { if (!n || n.fixed) return; (n.edges[(k + 3) % 6] === edges[k] ? matches : mismatches).push(k); });
     const perfect = matches.length >= PERFECT_MIN && mismatches.length === 0;
     let points = matches.length * MATCH_POINTS + (perfect ? PERFECT_BONUS : 0);
     // cuánto suben los edificios: se simula poner la loseta
@@ -452,10 +591,29 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     // para los encargos la loseta cuenta como puesta (con el suyo, si trae)
     const sim = g.tiles.get(key(q, r)); sim.ghost = false; if (quest) sim.quest = quest;
     const quests_ = questEffects(qBefore);
+    let evos = [], combos = [];
+    if (withEvo && !rincon) {
+      g.tiles.delete(key(q, r));
+      const before = choices();
+      g.tiles.set(key(q, r), sim);
+      const tk = c => key(c.q, c.r);
+      // nuevas: de una clase que antes no estaba lista en ninguna de esas losetas
+      evos = choices().filter(e => !before.some(b => b.kind === e.kind && b.tiles.some(c => e.tiles.some(d => tk(c) === tk(d)))));
+      // la mezcla: la orilla entre la loseta nueva y la vecina que hace la evolución (toca o rodea)
+      nb.forEach((n, k) => {
+        if (!n) return;
+        for (const e of evos) {
+          const E = EVOLUTIONS[e.kind], need = E.touch || E.around?.[0];
+          if (!need) continue;
+          const onNew = e.tiles.some(c => c.q === q && c.r === r), onN = e.tiles.some(c => c.q === n.q && c.r === n.r);
+          if ((onNew && most(n, need)) || (onN && most(sim, need))) { combos.push(k); break; }
+        }
+      });
+    }
     g.tiles.delete(key(q, r));
     // junto a la joya escondida: al ponerla, se conecta
     const joya = g.joyaSpots.find(j => hexDist({ q, r }, j) === 1)?.id || null;
-    return { matches, mismatches, perfect, points, bDelta, quests: quests_, joya, total: points + bDelta };
+    return { matches, mismatches, perfect, points, bDelta, quests: quests_, joya, evos: evos.map(e => ({ kind: e.kind, name: EVOLUTIONS[e.kind].name, points: e.points, center: e.center })), combos, total: points + bDelta };
   }
 
   // ---------- joya escondida ----------
@@ -494,7 +652,8 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
       if (!neighbors(s.q, s.r).some(n => n && !n.ghost)) continue;
       const t = { q: s.q, r: s.r, id: nextId++, seed: 7, edges: PIECES[s.id].edges.slice(), rot: 0, building: null, rincon: s.id };
       g.tiles.set(key(s.q, s.r), t);
-      got.push({ q: s.q, r: s.r, id: s.id, points: buildingScore(t) });
+      g.deck += JOYA_TILES;
+      got.push({ q: s.q, r: s.r, id: s.id, points: buildingScore(t), tiles: JOYA_TILES });
     }
     if (got.length) g.joyaSpots = g.joyaSpots.filter(s => !got.some(x => x.q === s.q && x.r === s.r));
     return got;
@@ -503,10 +662,16 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   function joyaInfo() {
     return g.joyaSpots.map(s => ({ ...s, near: nearest(s) <= JOYA_NEAR }));
   }
+  // ---------- oficios: se ganan con puntos ----------
+  // Cada oficio pide más puntos que el anterior: el salto crece OFICIO_STEP cada vez (oficioAt).
+  // También el valor de las jugadas cambia: lo que da puntos para el siguiente se cuenta del marcador entero.
+  function oficioNext() {
+    if (g.oficios >= MAX_OFICIOS) return null;
+    return { from: oficioAt(g.oficios - 1), to: oficioAt(g.oficios), have: score() };
+  }
   function earnBuildings() {
     const earned = [];
-    while (score() >= g.nextBuildingAt) {
-      if (g.oficios >= MAX_OFICIOS) { g.lastBuildingAt = g.nextBuildingAt; g.nextBuildingAt = Infinity; break; }
+    while (g.oficios < MAX_OFICIOS && score() >= oficioAt(g.oficios)) {
       g.oficios++;
       // al principio solo los que ya tienen con qué sumar en la isla; la taquería, cuando ya hay otro edificio
       const have = new Set([...g.tiles.values()].flatMap(t => t.edges));
@@ -517,14 +682,30 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
       const type = options[Math.floor(rand() * options.length)];
       g.buildingHand.push(type);
       earned.push(type);
-      const gap = g.nextBuildingAt - g.lastBuildingAt;
-      g.lastBuildingAt = g.nextBuildingAt;
-      g.nextBuildingAt += Math.round((gap + 50) / 10) * 10;
     }
     return earned;
   }
   // se acaba cuando no quedan losetas, ni edificios, ni evoluciones por decidir
-  function checkOver() { g.over = g.hand.every(t => !t) && g.buildingHand.length === 0 && g.rinconHand.length === 0 && choices().length === 0; }
+  // Retos: cuánto lleva cada uno; paga los cumplidos (una vez) y pierde los de «antes de la loseta N» que ya no
+  // llegaron, y al final los que faltaron. Lo recién cumplido o perdido queda en g.retosJust (lo enseña la interfaz).
+  // Se cambia el arreglo entero (no los objetos): deshacer guarda la referencia.
+  function checkRetos() {
+    const just = [];
+    g.retos = g.retos.map(r => {
+      if (r.done || r.failed) return r;
+      const R0 = RETO_BY_ID[r.id], have = R0 ? R0.have(g) : 0;
+      if (have >= r.need) { g.tilePoints += RETO_POINTS; const n = { ...r, have, done: true }; just.push(n); return n; }
+      if ((R0?.before && g.placed >= R0.before) || g.over) { const n = { ...r, have, failed: true }; just.push(n); return n; }
+      return have === r.have ? r : { ...r, have };
+    });
+    g.retosJust = just;
+  }
+  function checkOver() {
+    checkRetos();
+    g.over = g.hand.every(t => !t) && g.buildingHand.length === 0 && g.rinconHand.length === 0 && choices().length === 0;
+    // al terminar, los que faltaron se pierden
+    if (g.over) { const j = g.retosJust; checkRetos(); g.retosJust = [...j, ...g.retosJust]; }
+  }
 
   // Devuelve lo que pasó, para que el dibujo y la interfaz lo animen.
   function placeTile(handIndex, q, r, rot) {
@@ -582,7 +763,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   function previewBuilding(type, q, r) {
     const t = tileAt(q, r);
-    if (!t || t.building || t.rincon) return null;
+    if (!t || t.building || t.rincon || t.fixed) return null;
     const before = buildingPoints();
     t.building = type;
     const after = buildingPoints();
@@ -591,7 +772,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   }
   function placeBuilding(index, q, r) {
     const type = g.buildingHand[index], t = tileAt(q, r);
-    if (!type || !t || t.building || t.rincon) return null;
+    if (!type || !t || t.building || t.rincon || t.fixed) return null;
     snapshot();
     const before = new Map([...g.tiles.values()].filter(t => t.building || t.rincon).map(t => [key(t.q, t.r), buildingScore(t)]));
     t.building = type;
@@ -605,5 +786,6 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   }
 
   const stars = () => starsFor(state, score());
-  return Object.assign(g, { tileAt, neighbors, candidates, preview, placeTile, previewBuilding, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, ignore, placeRincon, stars, goals: R.stars, rules: R });
+  const retosDone = () => g.retos.filter(r => r.done).length;
+  return Object.assign(g, { tileAt, neighbors, candidates, preview, placeTile, previewBuilding, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, ignore, placeRincon, stars, goals: R.stars, rules: R });
 }

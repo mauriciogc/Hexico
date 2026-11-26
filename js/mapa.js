@@ -1,5 +1,5 @@
 // Pantalla de entrada: el mapa de México en hexágonos (un estado por loseta). Tocas un estado y sale su
-// tarjeta; los abiertos se juegan. La primera vez, antes de la primera isla, sale una introducción corta.
+// tarjeta; los abiertos se juegan. La primera isla de CDMX trae el tutorial (js/tutorial.js).
 // La isla (Three.js) se carga hasta que se juega por primera vez; mientras se ve el mapa, su contenedor
 // queda oculto y no se dibuja.
 import { ESTADOS } from './estados.js';
@@ -96,6 +96,7 @@ export function createMap(root, gameEl) {
       ${open ? `<div class="mp-goal">${stars(p?.stars || 0, 'big')}<span>${p?.best ? `Récord: <b>${p.best}</b>` : 'Gana hasta tres estrellas'}</span></div>
         <button class="mp-btn" data-play>${loading ? 'Cargando…' : midGame ? 'Seguir jugando' : 'Jugar'}</button>
         ${midGame ? '<button class="mp-btn alt" data-new>Isla nueva</button>' : ''}
+        ${ESPECIALES[k] ? '<button class="mp-btn alt" data-col>Colección</button>' : ''}
 `
       : `<div class="mp-soon">Se abre al ganar estrellas en los estados vecinos.</div>`}`;
     card.classList.remove('in'); void card.offsetWidth; card.classList.add('in');
@@ -103,12 +104,13 @@ export function createMap(root, gameEl) {
     card.querySelector('[data-close]').onclick = () => pick(null);
     card.querySelector('[data-play]')?.addEventListener('click', () => play(k, false));
     card.querySelector('[data-new]')?.addEventListener('click', () => play(k, true));
+    // la misma Colección que dentro de la isla (se abre sobre el mapa)
+    card.querySelector('[data-col]')?.addEventListener('click', () => import('./especiales-panel.js').then(m => m.openEspeciales(root, k)));
   }
 
   // ---------- jugar ----------
   async function play(k, fresh) {
     if (loading) return;
-    if (!store.get('intro')) { await intro(); store.set('intro', '1'); }
     if (!island) {
       loading = true; pick(k);
       gameEl.hidden = false; // con tamaño antes de crear el mundo
@@ -147,7 +149,7 @@ export function createMap(root, gameEl) {
       <section class="set-sec"><h4 class="set-h">Sonido</h4>
         <button class="opt" data-snd><div><b>Efectos</b><span>Golpes de loseta, campanitas y fanfarrias.</span></div><i class="sw ${sfx.muted ? '' : 'on'}"></i></button></section>
       <section class="set-sec"><h4 class="set-h">Ayuda</h4>
-        <button class="opt" data-intro><div><b>Cómo se juega</b><span>Vuelve a ver las cuatro tarjetas del principio.</span></div><i class="go"></i></button></section>`;
+        <button class="opt" data-intro><div><b>Repetir el tutorial</b><span>Empieza una isla nueva de CDMX con la guía paso a paso.</span></div><i class="go"></i></button></section>`;
     let askDel = null;
     const slotsPane = () => `
       <p class="set-note">Cada partida es un avance completo: sus estrellas, su colección y sus islas. Sirve, por ejemplo, para que cada quien juegue la suya.</p>
@@ -171,7 +173,7 @@ export function createMap(root, gameEl) {
       const t = e.target;
       if (t.closest('[data-go]')) go('slots');
       if (t.closest('[data-snd]')) { sfx.setMuted(!sfx.muted); sh.body.querySelector('.p-main').innerHTML = main(); }
-      if (t.closest('[data-intro]')) { sh.close(); intro(); }
+      if (t.closest('[data-intro]')) { sh.close(); store.del('tutorial'); store.del('tutorial-paso'); play('CDMX', true); }
       const u = t.closest('[data-use]'); if (u) { store.useSlot(+u.dataset.use); location.reload(); }
       const d = t.closest('[data-del]'); if (d) { askDel = +d.dataset.del; redrawSlots(); }
       if (t.closest('[data-del-no]')) { askDel = null; redrawSlots(); }
@@ -180,40 +182,6 @@ export function createMap(root, gameEl) {
     });
   }
   const showSlots = () => showSettings('slots');
-
-  // ---------- introducción (primera vez) ----------
-  const H = (x, y, fill, extra = '') => `<polygon points="${hex(x, y, 20)}" fill="${fill}" ${extra}/>`;
-  const STEPS = [
-    ['Arma la isla', 'Toca un lugar junto a la isla para ver la loseta y tócalo otra vez para ponerla. Puedes girarla antes.',
-      `${H(60, 50, '#bcd98a')}${H(95, 50, '#9cc283')}${H(77, 80, '#e6c35a')}${H(112, 80, '#fffaf0', 'class="ghost"')}`],
-    ['Junta orillas iguales', 'Cada orilla que coincide con su vecina da <b>+10</b>. Si todas coinciden es <b>¡Perfecta!</b> y te da dos losetas más.',
-      `${H(65, 62, '#9cc283')}${H(100, 62, '#9cc283')}<path d="M82.5 50v24" class="match"/><text x="82" y="36" class="plus">+10</text>`],
-    ['Haz que evolucione', 'Cuando una loseta o un grupo cumple su forma, <b>brilla</b>. Tú decides: un campo junto al pueblo se vuelve milpa; un pueblo de 5 losetas, villa; de 10 o más, ciudad.',
-      `${H(65, 62, '#e6c35a')}${H(100, 62, '#e8dcc4')}<polygon points="${hex(65, 62, 24)}" class="glow"/><text x="65" y="30" class="plus">Milpa</text>`],
-    ['Gana estrellas', 'Con los puntos ganas oficios que suman por lo que tienen alrededor. Junta puntos para llevarte hasta tres estrellas.',
-      `<g transform="translate(36 34) scale(1.5)" class="st3">${[0, 1, 2].map(i => `<path transform="translate(${i * 22} ${i === 1 ? -4 : 0})" d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z"/>`).join('')}</g>`],
-  ];
-  function intro() {
-    return new Promise(done => {
-      const bg = h('div', 'mp-intro'), box = h('div', 'mp-ibox');
-      bg.appendChild(box); root.appendChild(bg);
-      requestAnimationFrame(() => bg.classList.add('on'));
-      let i = 0;
-      const close = () => { bg.classList.remove('on'); setTimeout(() => bg.remove(), 300); done(); };
-      const show = () => {
-        const [t, txt, pic] = STEPS[i];
-        box.innerHTML = `<svg viewBox="0 0 165 110" class="pic">${pic}</svg>
-          <h2>${t}</h2><p>${txt}</p>
-          <div class="dots">${STEPS.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>
-          <button class="mp-btn" data-next>${i < STEPS.length - 1 ? 'Siguiente' : '¡A jugar!'}</button>
-          ${i < STEPS.length - 1 ? '<button class="mp-skip" data-skip>Saltar</button>' : ''}`;
-        box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
-        box.querySelector('[data-next]').onclick = () => { if (++i < STEPS.length) show(); else close(); };
-        box.querySelector('[data-skip]')?.addEventListener('click', close);
-      };
-      show();
-    });
-  }
 
   drawMap();
   // la isla pesa: se va bajando en segundo plano mientras ves el mapa

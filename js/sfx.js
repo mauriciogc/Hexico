@@ -63,6 +63,8 @@ export const sfx = {
     if (kind === 'city') { [0, 4, 2, 5].forEach((n, i) => tone(NOTES[n], i * .08, .45, { vol: .1, type: 'triangle' })); tone(NOTES[0] / 2, 0, .6, { vol: .08 }); }
     else { noise(0, .35, { vol: .18, freq: 900, q: .6 }); [2, 4, 6].forEach((n, i) => tone(NOTES[n], .05 + i * .07, .35, { vol: .08, type: 'sine', slide: 1.05 })); }
   },
+  // candado que se rompe: chasquido y notas que suben
+  crack() { noise(0, .09, { vol: .2, freq: 3200, q: 1.5 }); tone(520, 0, .08, { vol: .07, type: 'square', slide: .6 }); [0, 2, 4, 6].forEach((n, i) => tone(NOTES[n] * 2, .1 + i * .06, .3, { vol: .07, type: 'triangle' })); },
   bump() { tone(1320, 0, .12, { vol: .05, type: 'sine' }); },
   over() { [4, 2, 0, 2, 4, 5].forEach((n, i) => tone(NOTES[n] / 2, i * .14, .5, { vol: .12, type: 'triangle' })); },
 };

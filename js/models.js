@@ -466,6 +466,12 @@ export function terrainAt(tile, x, z, s = 1) {
     const band = (.17 + .08 * Math.sin(along * 9 + tile.seed % 7) + .05 * Math.sin(along * 23 + k0)) * taper;
     if (dRim < band) return nb;
   }
+  // río de la forma de la isla: un cauce que une sus dos orillas de agua pasando por el centro
+  if (tile.river) {
+    const [a, b] = tile.river.map(k => EDGE_N_ALL[k].map(v => v * s * SQ3 / 2));
+    const seg = (p) => { const L = p[0] * p[0] + p[1] * p[1], u = Math.max(0, Math.min(1, (x * p[0] + z * p[1]) / L)); return Math.hypot(x - p[0] * u, z - p[1] * u); };
+    if (Math.min(seg(a), seg(b)) < s * (.17 + .04 * organicNoise(x * 3, z * 3, tile.seed % 13))) return 'water';
+  }
   const fade = Math.max(0, Math.min(1, (1 - hexDist(x, z, s)) / .5));
   const a2 = Math.atan2(z, x) + organicNoise(x, z, (tile.seed % 1000) * .01) * .85 * fade;
   return tile.edges[Math.floor(((a2 / (Math.PI / 3)) % 6 + 6) % 6)];
@@ -505,7 +511,7 @@ export function buildTileOrganic(tile, style, { hasBuilding = false, bare = fals
   // así embona con la loseta vecina
   const hills = [0, 1, 2, 3, 4, 5].filter(k => tile.edges[k] === 'hill');
   const hp = hills.reduce((a, k) => { const m = [(cs[k][0] + cs[k + 1][0]) * .5, (cs[k][1] + cs[k + 1][1]) * .5]; return [a[0] + m[0] * .5 / hills.length, a[1] + m[1] * .5 / hills.length]; }, [0, 0]);
-  const hAmp = hills.length ? (.08 + .055 * hills.length) * (U === 'minero' ? 1.6 : 1) : 0, hR = .55 + .08 * hills.length;
+  const hAmp = hills.length ? (.08 + .055 * hills.length) * (U === 'minero' ? 1.6 : tile.peak ? 2.3 : 1) : 0, hR = .55 + .08 * hills.length;
   // volcán: cono alto con cráter
   const VA = .9;
   const volcano = (x, z) => {
@@ -753,7 +759,8 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
   // cerro: piedras, matas secas, algún oyamel y arbustos
   if (count('hill')) {
     pickIn('hill', Math.round(count('hill') * 1.2), (x, z) => b.shape('ico0', V(x, gy(x, z) + .015, z), V(.05 + rand() * .05, .035 + rand() * .03, .045 + rand() * .03), C(rand() < .5 ? '#a39a8e' : '#8f857a'), { rot: new THREE.Euler(rand(), rand(), rand()), jitter: .12, rand }));
-    pickIn('hill', Math.round(count('hill') * .45), (x, z) => fir(b, x, gy(x, z) - .01, z, .7 + rand() * .3, rand));
+    // el cerro de la forma de la isla (peak): alto y con oyameles en las faldas
+    pickIn('hill', Math.round(count('hill') * (tile.peak ? 1.5 : .45)), (x, z) => fir(b, x, gy(x, z) - .01, z, .7 + rand() * .3, rand));
     pickIn('hill', Math.round(count('hill') * .6), (x, z) => b.shape('oct1', V(x, gy(x, z) + .025, z), V(.05, .04, .05), C('#7d9a58'), { sway: .3, jitter: .15, rand }));
     pickIn('hill', Math.round(count('hill') * 1.6), (x, z) => { const y = gy(x, z) - .005; for (let j = 0; j < 3; j++) b.shape('cone4', V(x + (j - 1) * .014, y, z + (j % 2) * .01), V(.011, .04 + rand() * .02, .011), C('#b5a56a'), { rot: new THREE.Euler((j - 1) * .4, 0, (j - 1) * .35), sway: .6 }); });
   }
@@ -908,16 +915,21 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
       if (terr(mx, mz) === 'hill') mineMouth(b, mx, gy(mx, mz), mz, 1.3, rot);
       placed.push([p[0], p[1], .14], [mx, mz, .1]); n++;
     }
-    for (let i = 0, n = 0; i < want * 8 && n < want; i++) {
+    // si no cabe ninguna con la regla normal (poco pueblo en la loseta), se busca con menos exigencia:
+    // toda loseta con pueblo lleva al menos una casita
+    let houses = 0;
+    for (let i = 0, n = 0; (i < want * 8 && n < want) || (houses === 0 && i < want * 8 + 160); i++) {
       const p = spot(); if (!p) continue;
-      const [x, z] = p, rad = city ? .125 : villa ? .13 : .135;
+      const late = i >= want * 8;
+      const [x, z] = p, rad = (city ? .125 : villa ? .13 : .135) * (late ? .6 : 1);
       const tt = terr(x, z);
-      if ((tt !== 'town' && !(mine && tt === 'hill')) || hexDist(x, z, s) > .84 || !free(x, z, rad)) continue;
+      if ((tt !== 'town' && !(mine && tt === 'hill')) || hexDist(x, z, s) > (late ? .9 : .84) || !free(x, z, rad)) continue;
+      houses++;
       const rot = Math.round(rand() * 3) * Math.PI / 2 + (rand() - .5) * .3;
       if (mine) { house(b, x, gy(x, z) - .05, z, (.11 + rand() * .03) * HS, (.1 + rand() * .03) * HS, (.13 + rand() * .04) * HS, WALLS[Math.floor(rand() * WALLS.length)], rot, rand); placed.push([x, z, rad * .85]); n++; continue; }
       if (city) cityBlock(b, x, T, z, (.14 + rand() * .05) * 1.35, .3 + rand() ** 1.6 * .85, CITY[Math.floor(rand() * CITY.length)], rot, rand);
       else if (villa) house2(b, x, T, z, (.13 + rand() * .04) * HS, (.11 + rand() * .03) * HS, (.14 + rand() * .05) * HS, WALLS[Math.floor(rand() * WALLS.length)], rot, rand);
-      else house(b, x, T, z, (.13 + rand() * .05) * HS, (.11 + rand() * .04) * HS, (.08 + rand() * .05) * HS, WALLS[Math.floor(rand() * WALLS.length)], rot, rand);
+      else house(b, x, T, z, (.13 + rand() * .05) * HS, (.11 + rand() * .04) * HS, (.08 + rand() * .05) * HS, WALLS[Math.floor(rand() * WALLS.length)], rot, rand, houses === 1 ? 'gable' : true);
       placed.push([x, z, rad]); n++;
     }
   }

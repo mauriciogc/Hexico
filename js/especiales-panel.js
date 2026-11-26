@@ -5,24 +5,47 @@
 // También aquí: la presentación de una pieza recién abierta (revealPiece / showReveal).
 import { ESPECIALES, basicos, unlocked, oficiosVistos } from './especiales.js';
 import { enqueue } from './cola.js';
-import { BUILDINGS, PIECES } from './engine.js';
+import { BUILDINGS, PIECES, EVOLUTIONS, DIRS, STATE_RULES } from './engine.js';
 import { openSheet } from './sheet.js';
 import { LOCK } from './iconos.js';
+import { sfx } from './sfx.js';
 import * as store from './store.js';
 import { GENERIC } from './buildings.js';
 // descripción de cada oficio (la del catálogo de genéricos, sin la «Propuesta» de puntos)
 const ODESC = Object.fromEntries(GENERIC.flatMap(([, , list]) => list.map(([id, , t]) => [id, t.split(' Propuesta')[0]])));
 
-let models = null;
-async function loadModels(world) {
-  if (models) return models;
+// modelos del estado, hechos con el contexto del visor (así la Colección se abre también desde el mapa, sin isla)
+async function loadModels() {
   const [{ cdmxModels }, { otrosModels }] = await Promise.all([import('./cdmx.js'), import('./bld-otros.js')]);
-  models = { ...otrosModels(world.modelCtx), ...cdmxModels(world.modelCtx) };
-  return models;
+  return ctx => ({ ...otrosModels(ctx), ...cdmxModels(ctx) });
 }
 
-const ONE = { o: 'Oficio', r: 'Rincón', j: 'Joya' };
-const GROUP = { o: 'Oficios', r: 'Rincones', j: 'Joyas' };
+const ONE = { o: 'Oficio', r: 'Rincón', j: 'Joya', e: 'Evolución' };
+const GROUP = { o: 'Oficios', r: 'Rincones', j: 'Joyas', e: 'Evoluciones' };
+// Evoluciones como receta en el visor: la loseta (o el grupo) antes y después, alternando.
+// Siete losetas: la de en medio (la que se mide) y su anillo, con los terrenos que pide cada evolución.
+const CROP_UP = { milpa: 'milpa', hortaliza: 'hortaliza', nopal: 'nopal' };
+function evoRecipe(kind) {
+  const E = EVOLUTIONS[kind], F = E.from;
+  let ring, grows;
+  if (E.touch) ring = [E.touch, 'grass', 'forest', 'grass', 'grass', 'forest'];
+  else if (E.around) ring = [...Array(6)].map((_, i) => i < E.around[1] ? E.around[0] : F);
+  else { ring = Array(6).fill(F); if (E.near) ring[3] = E.near[0]; grows = true; }
+  const tiles = [{ q: 0, r: 0, t: F }, ...DIRS.map(([q, r], i) => ({ q, r, t: ring[i] }))];
+  const stage = after => ({ radius: 3.7, tiles: tiles.map((x, i) => {
+    const up = after && (i === 0 || (grows && x.t === F));
+    return { q: x.q, r: x.r, seed: 610 + i * 53, edges: Array(6).fill(x.t), center: i === 0, crop: up && CROP_UP[kind] ? CROP_UP[kind] : undefined, upgrade: up && !CROP_UP[kind] ? kind : undefined };
+  }) });
+  return { stages: [stage(false), stage(true)] };
+}
+const TNAME = { grass: 'pradera', forest: 'bosque', field: 'campo', water: 'canal', town: 'pueblo', hill: 'cerro' };
+// la fórmula en palabras: «campo + pueblo», «canal + 2 de campo», «5 a 9 de pueblo»
+function evoFormula(E) {
+  if (E.touch) return `${TNAME[E.from]} + ${TNAME[E.touch]}`;
+  if (E.around) return `${TNAME[E.from]} + ${E.around[1]} de ${TNAME[E.around[0]]}`;
+  const n = E.size[1] > 99 ? `${E.size[0]} o más` : `${E.size[0]} a ${E.size[1]}`;
+  return `${n} losetas de ${TNAME[E.from]} unidas${E.near ? ` + junto a ${E.near.filter(t => t !== 'hill').map(t => TNAME[t]).join(' o ')}` : ''}`;
+}
 // los rincones de calle se ven «en isla» conectados con otros (como en dev)
 const LINKED = new Set(['calle', 'tianguis', 'avenida', 'glorieta', 'vecindad', 'pulqueria', 'jardin', 'mercadoFlores', 'metro']);
 const NEAR = { trajinera: ['water', 'water', 'water', 'water', 'field', 'field'], xochimilco: ['water', 'water', 'field', 'water', 'water', 'field'], lagoChapultepec: ['forest', 'water', 'forest', 'grass', 'forest', 'water'], munecas: ['water', 'water', 'water', 'field', 'water', 'water'] };
@@ -33,25 +56,37 @@ export async function revealPiece(host, world, state, kind, id) {
   const got = kind === 'jg', fresh = kind === 'jn'; if (got || fresh) kind = 'j';
   const E = ESPECIALES[state], x = (kind === 'r' ? E.medianos : E.pro).find(m => m.id === id);
   if (!x) return;
-  const m = await loadModels(world), fn = m[x.model];
+  const m = (await loadModels())(world.modelCtx), fn = m[x.model];
   const src = fn ? world.thumbModel(x.model, () => fn(7), 384) : '';
-  const how = got ? 'La conectaste por primera vez. Ya es parte de tu isla y suma sus puntos.' : kind === 'r' ? 'Sale al cumplir encargos.' : fresh ? 'En tu próxima isla aparece escondida cerca: conéctala.' : 'Aparece escondida cerca de tus islas: conéctala.';
-  return showReveal(host, { tag: got ? '¡Logro desbloqueado!' : fresh ? '¡Abriste una joya!' : kind === 'r' ? '¡Nuevo rincón!' : '¡Nueva joya!', tier: kind, name: x.name, img: src, text: x.desc || '', how });
+  const how = got ? 'La conectaste por primera vez. Ya es parte de tu isla y suma sus puntos.' : kind === 'r' ? 'Ya puede salir al cumplir encargos.' : 'Todavía no es tuya: aparecerá escondida cerca de tu próxima isla. Conéctala y te da 5 losetas más.';
+  // desbloquear no es encontrar: lo recién abierto (rincón o joya) sale con candado, el candado se rompe y la
+  // pieza se pinta; la joya conectada ('jg') sale directo
+  return showReveal(host, { tag: got ? '¡Logro desbloqueado!' : kind === 'r' ? '¡Nuevo rincón desbloqueado!' : '¡Nueva joya desbloqueada!', tier: kind, name: x.name, img: src, text: x.desc || '', how, locked: !got });
 }
 // tarjeta de presentación (también para la primera evolución: antes → después). Detrás, ondas de hexágono.
 export function showReveal(host, opts) { return enqueue(() => revealNow(host, opts)); }
-function revealNow(host, { tag, tier = 'r', name, img = '', before = '', text = '', how = '' }) {
+// candado en dos piezas (arco y cuerpo) para que se rompa
+const LOCK_BREAK = `<div class="rv-lock"><svg class="sh" viewBox="0 0 48 48"><path d="M16 24v-7a8 8 0 0 1 16 0v7" fill="none" stroke="#4a3a2a" stroke-width="5" stroke-linecap="round"/></svg>
+  <svg class="bd" viewBox="0 0 48 48"><rect x="9" y="22" width="30" height="21" rx="5" fill="#4a3a2a"/><circle cx="24" cy="31" r="3.2" fill="#fffaf0"/><path d="M24 33v4" stroke="#fffaf0" stroke-width="2.6" stroke-linecap="round"/></svg>
+  <i></i><i></i><i></i><i></i><i></i><i></i></div>`;
+function revealNow(host, { tag, tier = 'r', name, img = '', before = '', text = '', how = '', locked = false }) {
   return new Promise(done => {
     const el = document.createElement('div');
     el.className = 'reveal';
     el.innerHTML = `<div class="rv-hexes"><i></i><i></i><i></i></div><div class="rv-card${before ? ' wide' : ''}">
-        <div class="rv-img${before ? ' pair' : ''}">${before ? `<img class="b" src="${before}" alt=""><svg class="arrow" viewBox="0 0 24 24"><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ''}${img ? `<img class="a" src="${img}" alt="">` : ''}</div>
+        <div class="rv-img${before ? ' pair' : ''}${locked && img ? ' locked' : ''}">${locked && img ? LOCK_BREAK : ''}${before ? `<img class="b" src="${before}" alt=""><svg class="arrow" viewBox="0 0 24 24"><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ''}${img ? `<img class="a" src="${img}" alt="">` : ''}</div>
         <span class="tier t-${tier}">${tag}</span>
         <h3>${name}</h3>${text ? `<p>${text}</p>` : ''}${how ? `<p class="how">${how}</p>` : ''}
         <button class="hud-btn wide">¡Qué bien!</button></div>`;
     host.appendChild(el);
     requestAnimationFrame(() => el.classList.add('on'));
-    const close = () => { removeEventListener('keydown', key, true); el.classList.remove('on'); setTimeout(() => { el.remove(); done(); }, 300); };
+    // el candado: tiembla, se rompe y la pieza se pinta
+    const lk = el.querySelector('.rv-img.locked'), timers = [];
+    if (lk) {
+      timers.push(setTimeout(() => lk.classList.add('shake'), 750));
+      timers.push(setTimeout(() => { lk.classList.add('open'); sfx.crack(); }, 1350));
+    }
+    const close = () => { timers.forEach(clearTimeout); removeEventListener('keydown', key, true); el.classList.remove('on'); setTimeout(() => { el.remove(); done(); }, 300); };
     const key = e => { if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); close(); } };
     addEventListener('keydown', key, true);
     el.querySelector('button').onclick = close;
@@ -63,7 +98,8 @@ const CHEV = '<svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" fill="none" strok
 const PANEL = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 5v14" stroke="currentColor" stroke-width="2"/></svg>';
 const PANEL_R = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 5v14" stroke="currentColor" stroke-width="2"/></svg>';
 
-export function openEspeciales(host, world, state) {
+// host: donde se abre la hoja (la interfaz de la isla o el mapa). Ya no necesita el mundo de la isla.
+export function openEspeciales(host, state) {
   const E = ESPECIALES[state];
   if (!E) return;
   const u = unlocked(state), seen = oficiosVistos(state);
@@ -73,20 +109,29 @@ export function openEspeciales(host, world, state) {
     ...basicos(state).map(x => ({ ...x, tier: 'o', open: seen.has(x.id), desc: ODESC[x.id], rule: x.text, view: { building: x.id, edges: Array(6).fill(terrOf(x.id)) } })),
     ...E.medianos.map(x => ({ ...x, tier: 'r', open: u.has(x.id), rule: PIECES[x.id]?.text, how: x.text, view: { model: x.model, links: LINKED.has(x.id), near: NEAR[x.id] } })),
     ...E.pro.map(x => ({ ...x, tier: 'j', open: u.has(x.id), rule: PIECES[x.id]?.text, how: x.text, view: { model: x.model, near: NEAR[x.id] } })),
+    // evoluciones: no se ganan ni se guardan, se forman en cada isla; van aparte, como referencia
+    ...(STATE_RULES[state]?.evolutions || Object.keys(EVOLUTIONS)).map(k => EVOLUTIONS[k] && ({ id: k, name: EVOLUTIONS[k].name, tier: 'e', open: true, E: EVOLUTIONS[k], view: evoRecipe(k) })).filter(Boolean),
   ];
+  const pieces = items.filter(x => x.tier !== 'e');
   const nOpen = t => items.filter(x => x.tier === t && x.open).length, nAll = t => items.filter(x => x.tier === t).length;
-  const prefs = store.getJSON('coleccion-vista', { fold: [], nav: true, info: true });
+  // de inicio, solo el primer grupo abierto (lo que el jugador ya guardó se respeta)
+  const prefs = store.getJSON('coleccion-vista', { fold: ['r', 'j', 'e'], nav: true, info: true });
+  // las evoluciones son referencia: siempre empiezan plegadas (aunque la última vez se hayan dejado abiertas)
+  if (!prefs.fold.includes('e')) prefs.fold.push('e');
+  const sec = t => `<section class="cat-sec t-${t}${prefs.fold.includes(t) ? ' fold' : ''}" data-t="${t}">
+          <button class="cat-h" aria-expanded="${!prefs.fold.includes(t)}"><span class="nm">${GROUP[t]}</span>${t === 'e' ? `<span class="ct">${nAll(t)}</span>${CHEV}` : `<span class="ct"><b>${nOpen(t)}</b> / ${nAll(t)}</span>${CHEV}<i class="pr"><i style="width:${nOpen(t) / nAll(t) * 100}%"></i></i>`}</button>
+          <ul>${items.map((x, i) => x.tier !== t ? '' : `<li><button class="cat-it ${x.open ? 'open' : 'lock'}" data-i="${i}"><i></i><span>${x.name}</span>${x.open ? '' : `<em>${LOCK}</em>`}</button></li>`).join('')}</ul></section>`;
   const sh = openSheet(host, {
     title: `Colección de ${state}`, size: 'full',
-    sub: `${items.filter(x => x.open).length} de ${items.length} piezas abiertas`,
+    sub: `${pieces.filter(x => x.open).length} de ${pieces.length} piezas abiertas`,
     body: `<div class="cat2${prefs.nav ? '' : ' no-nav'}${prefs.info ? '' : ' no-info'}">
-      <nav class="cat-nav">${['o', 'r', 'j'].map(t => `<section class="cat-sec t-${t}${prefs.fold.includes(t) ? ' fold' : ''}" data-t="${t}">
-          <button class="cat-h" aria-expanded="${!prefs.fold.includes(t)}"><span class="nm">${GROUP[t]}</span><span class="ct"><b>${nOpen(t)}</b> / ${nAll(t)}</span>${CHEV}<i class="pr"><i style="width:${nOpen(t) / nAll(t) * 100}%"></i></i></button>
-          <ul>${items.map((x, i) => x.tier !== t ? '' : `<li><button class="cat-it ${x.open ? 'open' : 'lock'}" data-i="${i}"><i></i><span>${x.name}</span>${x.open ? '' : `<em>${LOCK}</em>`}</button></li>`).join('')}</ul></section>`).join('')}</nav>
+      <nav class="cat-nav"><h6 class="cat-kind">Se ganan y se guardan</h6>${['o', 'r', 'j'].map(sec).join('')}
+        <h6 class="cat-kind">Se forman en cada isla</h6>${sec('e')}</nav>
       <section class="cat-stage">
         <button class="cat-tg nav" data-tg="nav" title="Ocultar o ver la lista">${PANEL}</button>
         <button class="cat-tg info" data-tg="info" title="Ocultar o ver la ficha">${PANEL_R}</button>
         <span class="cat-lock">${LOCK}</span>
+        <span class="cat-step"></span>
         <div class="cat-mode"><button data-m="sola" class="on">Sola</button><button data-m="isla">En isla</button></div>
         <button class="cat-arrow prev hx" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button class="cat-arrow next hx" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -95,10 +140,11 @@ export function openEspeciales(host, world, state) {
     onClose: () => viewer?.stop(),
   });
   const root = sh.body.querySelector('.cat2'), stage = sh.body.querySelector('.cat-stage'), info = sh.body.querySelector('.cat-info');
-  let viewer = null, cur = Math.max(0, items.findIndex(x => x.open)), mode = 'sola';
-  const ready = Promise.all([import('./visor.js'), loadModels(world)]).then(([V, M]) => {
+  let viewer = null, cur = Math.max(0, items.findIndex(x => x.open && x.tier !== 'e')), mode = 'sola';
+  const step = stage.querySelector('.cat-step');
+  const ready = Promise.all([import('./visor.js'), loadModels()]).then(([V, M]) => {
     if (!sh.el.isConnected) return;
-    viewer = V.createViewer(stage, () => M);
+    viewer = V.createViewer(stage, M);
     render();
   });
   const save = () => store.setJSON('coleccion-vista', prefs);
@@ -108,14 +154,30 @@ export function openEspeciales(host, world, state) {
     // si su sección está plegada, se abre para que se vea cuál es
     const sec = sh.body.querySelector(`.cat-sec[data-t="${x.tier}"]`);
     if (sec.classList.contains('fold')) toggleSec(x.tier, false);
-    sh.body.querySelector('.cat-it.sel')?.scrollIntoView({ block: 'nearest' });
+    // a la vista dentro de la lista (scrollIntoView movería también la página de atrás)
+    const it = sh.body.querySelector('.cat-it.sel'), nav = sh.body.querySelector('.cat-nav');
+    if (it) { const a = it.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.top < b.top) nav.scrollTop -= b.top - a.top + 8; else if (a.bottom > b.bottom) nav.scrollTop += a.bottom - b.bottom + 8; }
     stage.classList.toggle('lock', !x.open);
+    stage.classList.toggle('is-recipe', x.tier === 'e');
     sh.body.querySelectorAll('.cat-mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
     const pct = x.tier === 'j' ? Math.min(100, starsTotal / x.stars * 100) : 0;
     const how = x.tier === 'o' ? (x.open ? 'Sale en tus islas al juntar puntos: cada tantos puntos te llega un oficio a la mano.' : 'Todavía no te sale. Junta puntos en una isla: cada tantos puntos te llega un oficio.')
       : !x.open ? x.how
       : x.tier === 'r' ? 'Ya puede salir: cumple un encargo (la loseta con globito) y te llega a la mano. Se pone en un hueco, como loseta.'
       : 'Ya puede salir: cuando tu isla crece, aparece escondida cerca (primero su contorno, luego la pieza en blanco). Pon una loseta junto a ella y es tuya.';
+    if (x.tier === 'e') {
+      const E = x.E;
+      info.innerHTML = `<div class="ci-head"><span class="tier t-e">Evolución</span><span class="state">Se forma en la isla</span></div>
+      <h3>${x.name}</h3>
+      <p class="desc">${E.text}</p>
+      <div class="ci-box"><h5>Qué necesita</h5><p>${evoFormula(E)}</p></div>
+      <div class="ci-box"><h5>Suma</h5><p>+${E.points}${E.size ? ' por cada loseta del grupo' : ''}${E.grows ? '. Si el grupo crece, lo nuevo también evoluciona solo.' : ''}</p></div>
+      <div class="ci-box"><h5>En la isla</h5><p>Cuando se cumple, la loseta brilla y tú decides si evoluciona (o la ignoras). No se guarda en la colección: en cada isla la vuelves a formar.</p></div>
+      <div class="ci-foot">${cur + 1} de ${items.length}</div>`;
+      viewer?.show(x.view, 'sola', i => { step.textContent = i ? 'Después' : 'Antes'; });
+      return;
+    }
+    step.textContent = '';
     info.innerHTML = `<div class="ci-head"><span class="tier t-${x.tier}">${ONE[x.tier]}</span><span class="state ${x.open ? 'ok' : ''}">${x.open ? 'Abierto' : `${LOCK}Cerrado`}</span></div>
       <h3>${x.name}</h3>
       ${x.desc ? `<p class="desc">${x.desc}</p>` : ''}

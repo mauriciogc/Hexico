@@ -1,9 +1,10 @@
 // Interfaz encima del 3D. Dos pieles con el mismo HTML: .ui-toy y .ui-pastel (css/islas.css).
-import { BUILDINGS, EVOLUTIONS, QUEST_TERRAINS, QUEST_TILES, QUEST_POINTS } from './engine.js';
+import { BUILDINGS, EVOLUTIONS, QUEST_TERRAINS, QUEST_TILES, QUEST_POINTS, RETO_POINTS, retoText, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES } from './especiales.js';
-import { TERRAIN_ICON, REDO, CHECK } from './iconos.js';
+import { TERRAIN_ICON, REDO, CHECK, LOCK } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { enqueue } from './cola.js';
+import * as box from './store.js';
 
 // estrella dibujada aquí (nada de íconos de sistema)
 export const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z"/></svg>';
@@ -20,7 +21,70 @@ export function createHud(root, style, world, cb) {
   // llenarse una estrella sale «×2», «×3» encima. Los números de cada meta van en el título (al pasar el ratón).
   const score = h('div', 'hud-score sc3', `
     <div class="sc-pts"><div class="num">0</div><span class="pend"></span></div>
-    <div class="sc-rings"><span class="rg of"><span class="rg-in"><img alt=""></span></span><span class="rg st">${STAR}<b class="xn"></b></span></div>`);
+    <div class="sc-rings"><span class="rg of"><span class="rg-in"><img alt=""></span></span><span class="rg st">${STAR}<b class="xn"></b></span><span class="rg rt"><b class="rt-n"></b></span></div>`);
+  // Los tres círculos se tocan: abren una tarjetita debajo con cuánto llevas y cuánto falta (oficio, estrella)
+  // o los retos de la isla. El tercer círculo son los retos (cumplidos de 3). Al empezar cada isla la tarjeta de
+  // retos se abre sola un momento; la primera vez, con explicación, y espera a que la cierres.
+  const pop = h('div', 'sc-pop');
+  score.appendChild(pop);
+  let tutorialOn = false, formaNow = null, popKind = null, retosNow = [], scoreNow = 0, ofiNow = null, retoSig = '', popTimer = 0, popFirst = false;
+  const bar = k => `<div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, k)) * 100)}%"></i></div>`;
+  function drawPop() {
+    if (!popKind) return;
+    let html = '';
+    if (popKind === 'of') {
+      html = ofiNow ? `<b>Siguiente oficio</b>${bar((scoreNow - ofiNow.from) / (ofiNow.to - ofiNow.from))}<span>Llevas <em>${scoreNow}</em> de <em>${ofiNow.to}</em> · faltan <em>${Math.max(0, ofiNow.to - scoreNow)}</em> puntos</span><small>Los oficios se ganan con puntos y suman por lo que tienen alrededor.</small>`
+        : `<b>Oficios</b><span>Ya tienes todos los oficios de esta isla.</span>`;
+    } else if (popKind === 'st') {
+      const g = goalsNow || [], got = g.filter(x => scoreNow >= x).length, to = g[got], from = g[got - 1] || 0;
+      html = to ? `<b>${['Primera', 'Segunda', 'Tercera'][got]} estrella</b>${bar((scoreNow - from) / (to - from))}<span>Llevas <em>${scoreNow}</em> de <em>${to}</em> · faltan <em>${to - scoreNow}</em> puntos</span><small>Metas: ${g.join(' · ')}</small>`
+        : `<b>¡Tres estrellas!</b><span>Ya tienes todas las de esta isla.</span>`;
+    } else {
+      // la forma de la isla (lago, río, cerro…) va arriba: se lee al empezar, cuando la tarjeta se abre sola
+      html = `${formaNow ? `<div class="rt-forma"><b>${formaNow.name}</b><small>${formaNow.text}</small></div>` : ''}<b>Retos de la isla</b>${popFirst ? `<small>Cada isla trae 3. Cada uno que cumplas da <em>+${RETO_POINTS}</em> y una estrella más para tu colección, que abre joyas.</small>` : ''}
+        <div class="rts">${retosNow.map(r => `<div class="${r.done ? 'done' : ''}${r.failed ? ' lost' : ''}"><i>${r.done ? CHECK : STAR}</i><span>${retoText(r)}</span>${r.done || r.failed || r.need <= 1 ? '' : `<em>${Math.min(r.have, r.need)}/${r.need}</em>`}</div>`).join('')}</div>
+        ${popFirst ? '<button class="hud-btn wide">Entendido</button>' : ''}`;
+    }
+    pop.innerHTML = html;
+    pop.className = 'sc-pop on p-' + popKind + (popFirst ? ' first' : '');
+    const b = pop.querySelector('button'); if (b) b.onclick = () => closePop();
+  }
+  function openPop(kind, first = false) {
+    clearTimeout(popTimer);
+    if (popKind === kind && !first) { closePop(); return; }
+    popKind = kind; popFirst = first;
+    score.querySelectorAll('.rg').forEach(r => r.classList.toggle('open', r.classList.contains(kind)));
+    drawPop();
+  }
+  function closePop() {
+    if (popFirst) box.set('retos-visto', '1');
+    clearTimeout(popTimer); popKind = null; popFirst = false; pop.classList.remove('on');
+    score.querySelectorAll('.rg').forEach(r => r.classList.remove('open'));
+  }
+  for (const k of ['of', 'st', 'rt']) score.querySelector('.rg.' + k).addEventListener('click', e => { e.stopPropagation(); openPop(k); });
+  // tocar fuera la cierra (la de la primera vez solo con su botón)
+  addEventListener('pointerdown', e => { if (popKind && !popFirst && !tutorialOn && !score.contains(e.target)) closePop(); }, true);
+  const rtRing = score.querySelector('.rg.rt'), rtN = rtRing.querySelector('.rt-n');
+  function setRetos(list) {
+    const sig = JSON.stringify(list);
+    if (sig === retoSig) return;
+    const first = !retoSig; retoSig = sig; retosNow = list;
+    const done = list.filter(r => r.done).length;
+    rtN.textContent = `${done}/${list.length}`;
+    rtRing.style.setProperty('--k', (list.length ? done / list.length : 0) * 100 + '%');
+    rtRing.classList.toggle('on', done > 0);
+    rtRing.title = 'Retos de la isla';
+    if (first && list.length && !tutorialOn) {
+      // al empezar la isla: la primera vez con explicación (espera); después, un momento y se cierra sola
+      if (!box.get('retos-visto')) setTimeout(() => openPop('rt', true), 900);
+      else { setTimeout(() => { openPop('rt'); popTimer = setTimeout(closePop, 4500); }, 900); }
+    } else drawPop();
+  }
+  // reto recién cumplido: letrero y su círculo brinca
+  function retoDone() {
+    banner(`¡Reto cumplido! <b>+${RETO_POINTS}</b>`, 'reto');
+    rtRing.classList.remove('got'); void rtRing.offsetWidth; rtRing.classList.add('got');
+  }
   ui.appendChild(score);
   const numEl = score.querySelector('.num'), pendEl = score.querySelector('.pend');
   const ofRing = score.querySelector('.rg.of'), stRing = score.querySelector('.rg.st'), xnEl = stRing.querySelector('.xn');
@@ -31,7 +95,8 @@ export function createHud(root, style, world, cb) {
   const pile = deck.querySelector('.pile');
   // botones de arriba: forma de loseta (hexágono alargado)
   const espB = h('button', 'hud-btn pill', 'Colección');
-  const help = h('button', 'hud-btn small', '?');
+  const help = h('button', 'hud-btn small hx', '?');
+  help.title = 'Ayuda: cómo se juega, combinaciones y controles';
   const exitB = h('button', 'hud-btn pill', 'Mapa');
   const viewB = h('button', 'hud-btn pill', 'Vista');
   viewB.onclick = () => showView();
@@ -42,6 +107,8 @@ export function createHud(root, style, world, cb) {
   exitB.onclick = () => cb.exit();
   // etiquetas de evolución, encima de cada loseta lista
   const evoLayer = h('div', 'hud-evos'); ui.appendChild(evoLayer);
+  // lo que abriría la jugada (milpa, rancho…): etiqueta dorada encima de la loseta fantasma
+  const preLayer = h('div', 'hud-evos hud-pre'); ui.appendChild(preLayer);
   const deckNum = deck.querySelector('b');
 
   const hand = h('div', 'hud-hand'); ui.appendChild(hand);
@@ -92,7 +159,7 @@ export function createHud(root, style, world, cb) {
         if (!t) c.innerHTML = '<svg class="hole" viewBox="0 0 100 100"><polygon points="25,12 75,12 98,50 75,88 25,88 2,50" fill="none" stroke="#c9b38f" stroke-width="3" stroke-dasharray="7 6"/></svg>';
         // encargo: globito con el ícono del terreno y la meta (como en la isla)
         if (t) c.innerHTML = `<img src="${world.thumbTile(t)}" alt="">${t.quest ? `<span class="qbub t-${t.quest.t}">${TERRAIN_ICON[t.quest.t]}<b>${t.quest.n}</b></span>` : ''}`;
-        if (t?.quest) c.title = `Encargo: que su grupo de ${QUEST_TERRAINS[t.quest.t].toLowerCase()} junte ${t.quest.n} orillas (+${QUEST_TILES} losetas)`;
+        if (t?.quest) c.title = `Encargo: que su grupo de ${QUEST_TERRAINS[t.quest.t].toLowerCase()} junte ${t.quest.n} uniones de su terreno (+${QUEST_TILES} losetas)`;
         c.onclick = () => t && cb.select('tile', i);
         c.dataset.kind = 'tile'; c.dataset.i = i;
         gT.appendChild(c);
@@ -157,8 +224,9 @@ export function createHud(root, style, world, cb) {
   let shown = 0, target = 0, lastGoalReady = false;
   let goalSig = '', gotN = 0;
   let goalsNow = null;
-  function setScore(s, prevAt, nextAt, deckN, goals) {
-    target = s;
+  function setScore(s, ofi, deckN, goals) {
+    target = s; scoreNow = s; ofiNow = ofi;
+    if (popKind === 'of' || popKind === 'st') queueMicrotask(drawPop);
     if (goals) {
       goalsNow = goals;
       const got = goals.filter(g => s >= g).length, from = goals[got - 1] || 0, to = goals[got];
@@ -178,10 +246,11 @@ export function createHud(root, style, world, cb) {
     const oimg = ofRing.querySelector('img');
     // un acercamiento al oficio sobre su loseta (como en la tarjeta de oficio ganado)
     if (!oimg.getAttribute('src')) oimg.src = world.viewBuilding('tiendita', Array(6).fill('town'), 360);
-    const ko = Math.max(0, Math.min(1, (s - prevAt) / (nextAt - prevAt)));
-    ofRing.style.setProperty('--k', (isFinite(ko) ? ko : 1) * 100 + '%');
-    ofRing.classList.toggle('done', !isFinite(nextAt));
-    ofRing.title = isFinite(nextAt) ? `Siguiente oficio: faltan ${Math.max(0, nextAt - s)} puntos` : 'Ya tienes todos los oficios de esta isla';
+    // siguiente oficio: puntos desde el anterior hasta el que sigue
+    const ko = ofi ? Math.max(0, Math.min(1, (s - ofi.from) / (ofi.to - ofi.from))) : 1;
+    ofRing.style.setProperty('--k', ko * 100 + '%');
+    ofRing.classList.toggle('done', !ofi);
+    ofRing.title = ofi ? `Siguiente oficio: faltan ${Math.max(0, ofi.to - s)} puntos` : 'Ya tienes todos los oficios de esta isla';
     if (+deckNum.textContent !== deckN) {
       deckNum.textContent = deckN; deck.classList.remove('bump'); void deck.offsetWidth; deck.classList.add('bump');
       // alto del montón: una capita por cada 5 losetas (máximo 6)
@@ -226,14 +295,14 @@ export function createHud(root, style, world, cb) {
     const have = pre ? pre.have : q.have, open = pre ? pre.open : q.open;
     e.classList.toggle('warn', open === 1);
     e.classList.toggle('pre', !!pre);
-    e.title = open === 1 ? 'Le queda una sola salida: si la tapas, el encargo se pierde' : `Faltan ${Math.max(0, q.n - have)} orillas · ${open} salidas`;
-    // cuántas orillas faltan (baja con cada orilla de su terreno que se suma); en vista previa, lo que quedaría (resaltado, sin tachar el de antes)
+    e.title = open === 1 ? 'Le queda una sola salida: si la tapas, el encargo se pierde' : `Faltan ${Math.max(0, q.n - have)} uniones · ${open} salidas`;
+    // cuántas uniones faltan (cada orilla que se une con el grupo resta una); en vista previa, lo que quedaría (resaltado, sin tachar el de antes)
     const left = Math.max(0, q.n - have);
     e.classList.toggle('fail', pre?.state === 'fail');
     e.classList.toggle('done', pre?.state === 'done');
     e.classList.toggle('moves', !!pre && pre.have > q.have);
     e.innerHTML = `${TERRAIN_ICON[q.t]}<b>${pre?.state === 'done' ? CHECK : left}</b>`;
-    e.setAttribute('aria-label', `Encargo de ${QUEST_TERRAINS[q.t].toLowerCase()}: faltan ${left} orillas`);
+    e.setAttribute('aria-label', `Encargo de ${QUEST_TERRAINS[q.t].toLowerCase()}: faltan ${left} uniones`);
   }
   function questFailed(q, delay = 0) {
     setTimeout(() => { popup(q.q, q.r, `${TERRAIN_ICON[q.t]}<span>cerrado</span>`, 'qfail qdone', 0, .9); flash('Se cerró un encargo sin llegar'); }, delay);
@@ -252,7 +321,7 @@ export function createHud(root, style, world, cb) {
   // Se acomodan de abajo hacia arriba.
   function layoutTags() {
     const items = [];
-    for (const e of evoLayer.children) { const p = world.project(+e.dataset.q, +e.dataset.r, .55); const w = e.offsetWidth + 6, h = e.offsetHeight + 4; items.push({ e, x: p.x - w / 2, y: p.y - h, w, h }); }
+    for (const e of [...preLayer.children, ...evoLayer.children]) { const p = world.project(+e.dataset.q, +e.dataset.r, .55); const w = e.offsetWidth + 6, h = e.offsetHeight + 4; items.push({ e, x: p.x - w / 2, y: p.y - h, w, h }); }
     for (const e of questLayer.children) { const p = world.project(+e.dataset.q, +e.dataset.r, .15); const w = e.offsetWidth + 6, h = e.offsetHeight + 4; items.push({ e, x: p.x - w / 2, y: p.y, w, h }); }
     items.sort((a, b) => b.y - a.y);
     const placed = [], gap = 4;
@@ -306,7 +375,7 @@ export function createHud(root, style, world, cb) {
   }
   let tipShown = false;
   function tipEvolve() {
-    if (tipShown) return; tipShown = true;
+    if (tipShown || tutorialOn) return; tipShown = true;
     hint.textContent = 'Las losetas que brillan pueden evolucionar: toca su etiqueta';
     hint.classList.remove('gone');
     setTimeout(() => hint.classList.add('gone'), 6000);
@@ -335,6 +404,18 @@ export function createHud(root, style, world, cb) {
       e.classList.toggle('hot', !!q);
       if (q) drawQuest(e, e._base, q); else if (was && e._base) drawQuest(e, e._base);
     }
+    // la jugada abre una evolución: etiqueta dorada sobre el lugar (la mezcla se ve en dorado en la orilla)
+    const evs = (p && cell && p.evos) || [], psig = cell ? cell.join() + '|' + evs.map(e => e.kind + e.points).join() : '';
+    if (preLayer.dataset.sig !== psig) {
+      preLayer.dataset.sig = psig; preLayer.innerHTML = '';
+      if (evs.length) {
+        const e = h('div', 'evo pre', evs.map(o => `<span class="it">${UP}<span>${o.name}</span><b>+${o.points}</b></span>`).join(''));
+        // sobre la loseta que evolucionaría (la milpa es el campo vecino, no la loseta que pones)
+        const at = evs[0].center || { q: cell[0], r: cell[1] };
+        Object.assign(e.dataset, { q: at.q, r: at.r });
+        preLayer.appendChild(e);
+      }
+    }
     if (!p || !cell) { chip.classList.remove('on'); chipCell = null; okBtn.classList.remove('on'); hint.classList.remove('hush'); pendEl.classList.remove('on'); return; }
     // lo que sumaría: junto al marcador, y adelantado en la barra de estrellas
     // nunca «+null» ni «+NaN»: sin número, cuenta como cero
@@ -349,6 +430,7 @@ export function createHud(root, style, world, cb) {
       if (p.name) html += `<span class="nm">${p.name}</span>`;
       if (p.perfect) html += `<span class="perf">¡Perfecta!</span>`;
       if (p.joya) html += `<span class="nm joy">Conectas: ${p.joyaName}</span>`;
+
       // encargos: cuánto avanza cada uno, o si se cumple, se cierra o le queda una salida
     }
     chip.innerHTML = html;
@@ -466,18 +548,53 @@ export function createHud(root, style, world, cb) {
   let helpBuildings = Object.keys(BUILDINGS), helpEvos = Object.keys(EVOLUTIONS);
   const HEXI = c => `<svg class="hexi" viewBox="0 0 24 24"><polygon points="6,3 18,3 23,12 18,21 6,21 1,12" fill="${c}" stroke="#4a3a2a" stroke-width="1.5"/></svg>`;
   // Ayuda: subventana con pestañas (lo esencial primero, sin muro de texto)
+  // Combinaciones: cada evolución del estado como fórmula de losetas (terreno + terreno → resultado), separadas
+  // en mezclas (terrenos distintos juntos: no marcan raya, pero evolucionan) y grupos de iguales.
+  const TCOL = { grass: '#cfe29f', forest: '#7fae6a', field: '#f2d27a', water: '#9fd3e6', town: '#e9dcc4', hill: '#c9b38f' };
+  const TNAME = { grass: 'pradera', forest: 'bosque', field: 'campo', water: 'canal', town: 'pueblo', hill: 'cerro' };
+  const tchip = (t, n = '') => `<span class="tc">${HEXI(TCOL[t] || '#ddd')}<span>${n ? `<b>${n}</b> ` : ''}${TNAME[t] || t}</span></span>`;
+  function comboHelp() {
+    const row = k => {
+      const E = EVOLUTIONS[k];
+      let f;
+      if (E.touch) f = `${tchip(E.from)}<i>+</i>${tchip(E.touch)}`;
+      else if (E.around) f = `${tchip(E.from)}<i>+</i>${tchip(E.around[0], E.around[1] + '×')}`;
+      else if (E.near) f = `${tchip(E.from, E.size[0] + '–' + E.size[1])}<i>+</i>${E.near.filter(t => TNAME[t] && t !== 'hill').map(t => tchip(t)).join('<i>o</i>')}`;
+      else f = tchip(E.from, E.size[0] + '+');
+      const img = world.viewEvolution(E.from, k, 160).after;
+      return `<li><img src="${img}" alt=""><div><b>${E.name} <em>+${E.points}${E.size ? ' c/u' : ''}</em></b><div class="fx">${f}</div><span>${E.text}</span></div></li>`;
+    };
+    const mix = helpEvos.filter(k => EVOLUTIONS[k].touch || EVOLUTIONS[k].around || EVOLUTIONS[k].near);
+    const same = helpEvos.filter(k => !mix.includes(k));
+    return `<p class="note lead">Juntar orillas iguales da puntos. Pero también conviene <b>mezclar</b>: estas combinaciones hacen que una loseta evolucione (brilla y tú decides). Al poner una loseta, la orilla que hace una mezcla útil se marca en <b>dorado</b>.</p>
+      <h4>Mezclas</h4><ul class="rows combos">${mix.map(row).join('')}</ul>
+      <h4>Grupos de iguales</h4><ul class="rows combos">${same.map(row).join('')}</ul>`;
+  }
   function showHelp() {
     const tabs = {
       reglas: ['Cómo se juega', `
         <ol class="steps">
           <li>${HEXI('#cfe29f')}<div><b>Pon losetas</b><span>Toca un lugar junto a la isla para verla y otra vez para ponerla. Gírala antes si quieres.</span></div></li>
-          <li>${HEXI('#9cc283')}<div><b>Junta orillas iguales</b><span>Cada orilla que coincide da <b>+10</b>. Si todas coinciden es <b>perfecta</b>: +40 y dos losetas más.</span></div></li>
-          <li>${HEXI('#f2d27a')}<div><b>Evoluciona</b><span>Cuando un grupo cumple su forma, la loseta brilla: tú decides si evoluciona o la ignoras.</span></div></li>
-          <li>${HEXI('#e9c9a8')}<div><b>Cumple encargos</b><span>Algunas losetas traen un globito con ícono y número: cada orilla de ese terreno que le sumes baja el número; llévalo a cero. Da +${QUEST_TILES} losetas, +${QUEST_POINTS} y un rincón. Si tapas todas sus salidas, se pierde.</span></div></li>
-          <li>${HEXI('#f6e3a6')}<div><b>Gana estrellas</b><span>Con puntos ganas oficios (hasta 10 por isla). Junta puntos para las tres estrellas antes de que se acaben las losetas.</span></div></li>
+          <li>${HEXI('#9cc283')}<div><b>Junta orillas iguales</b><span>Cada orilla que coincide da <b>+10</b> (se marca con una raya blanca). Si todas coinciden es <b>perfecta</b>: +40 y dos losetas más.</span></div></li>
+          <li>${HEXI('#f2d27a')}<div><b>Mezcla y evoluciona</b><span>No todo es igualar: algunas mezclas también sirven. Un campo junto a un pueblo se vuelve milpa; junto a un canal, hortalizas. Cuando una mezcla abre una evolución, su orilla se marca en <b>dorado</b>. Todas en «Combinaciones».</span></div></li>
+          <li>${HEXI('#e9c9a8')}<div><b>Cumple encargos</b><span>Algunas losetas traen un globito con ícono y número: cada orilla que unas a ese grupo baja el número en uno; llévalo a cero. Da +${QUEST_TILES} losetas, +${QUEST_POINTS} y un rincón. Cada encargo pide más que el anterior; si lo unes a un grupo que ya tiene uniones, esas cuentan. Si tapas todas sus salidas, se pierde.</span></div></li>
+          <li>${HEXI('#d9c6ef')}<div><b>Retos de la isla</b><span>Cada isla trae 3 retos (el tercer círculo del marcador). Cada uno que cumplas da <b>+${RETO_POINTS}</b> y una estrella más para tu colección, que abre joyas.</span></div></li>
+          <li>${HEXI('#f6e3a6')}<div><b>Gana estrellas</b><span>Con puntos ganas oficios (cada uno, en «Colección»). Junta puntos para las tres estrellas antes de que se acaben las losetas. Toca los círculos del marcador para ver cuánto te falta.</span></div></li>
         </ol>`],
-      evo: ['Evoluciones', `<ul class="rows">${helpEvos.map(k => `<li><div><b>${EVOLUTIONS[k].name}</b><span>${EVOLUTIONS[k].text}</span></div><em>+${EVOLUTIONS[k].points}${EVOLUTIONS[k].size ? ' c/u' : ''}</em></li>`).join('')}</ul>`],
-      oficios: ['Oficios', `<ul class="rows">${helpBuildings.map(b => `<li><img src="${world.thumbBuilding(b)}" alt=""><div><b>${BUILDINGS[b].name}</b><span>${BUILDINGS[b].text}</span></div></li>`).join('')}</ul>`],
+      combos: ['Combinaciones', comboHelp()],
+      // qué necesita cada cosa: lo que se forma en la isla y lo que se gana para la colección
+      gana: ['Premios', `
+        <h4>Se forma en cada isla</h4>
+        <ol class="steps">
+          <li>${HEXI('#f2d27a')}<div><b>Evoluciones</b><span>Necesitan cierta mezcla o un grupo grande de un terreno (están en «Combinaciones»). La loseta brilla y tú decides. Dan puntos en esa isla; en la siguiente se vuelven a formar.</span></div></li>
+        </ol>
+        <h4>Se gana y se guarda en tu colección</h4>
+        <ol class="steps">
+          <li>${HEXI('#9cc283')}<div><b>Oficios</b><span>Necesitan <b>puntos</b>: el primero a los ${oficioAt(0)}, luego a los ${oficioAt(1)}, ${oficioAt(2)}… (cada uno pide más). Llegan a tu mano; ponlos sobre una loseta y suman por los terrenos de alrededor. Hasta ${MAX_OFICIOS} por isla.</span></div></li>
+          <li>${HEXI('#e9c9a8')}<div><b>Rincones</b><span>Primero se <b>abren</b> logrando algo en una isla (cada uno dice qué en la Colección). Ya abiertos, te llega uno al <b>cumplir un encargo</b>, como loseta para un hueco. Hasta ${MAX_RINCONES} por isla.</span></div></li>
+          <li>${HEXI('#d9b8d0')}<div><b>Joyas</b><span>Se abren con <b>estrellas</b> acumuladas en el estado (de puntos y de retos). Ya abiertas, aparecen escondidas cerca de tu isla cuando crece: pon una loseta junto a ella y es tuya, con +${JOYA_TILES} losetas.</span></div></li>
+          <li>${HEXI('#f6e3a6')}<div><b>Estrellas</b><span>Hasta tres por puntos en cada isla, y una por cada reto cumplido. Se suman todas para abrir joyas.</span></div></li>
+        </ol>`],
       teclas: ['Controles', `
         <div class="keys">
           <span><kbd>R</kbd><kbd>E</kbd><kbd>Q</kbd></span><span>girar la loseta (o tocar otra vez su pieza)</span>
@@ -520,8 +637,13 @@ export function createHud(root, style, world, cb) {
       <h2 class="go-title">${titles[stats.stars] || titles[0]}</h2>
       <div class="go-score"><b>0</b><span>puntos</span></div>
       <div class="go-rec${stats.best ? ' new' : ''}">${stats.best ? '¡Nuevo récord!' : `Récord: ${stats.record ?? 0}`}${next && miss > 0 ? ` · te faltaron <b>${miss}</b> para la siguiente estrella` : ''}</div>
+      ${(stats.retos || []).length ? `<div class="go-retos">${stats.retos.map(r => `<div class="${r.done ? 'done' : 'lost'}"><i>${r.done ? CHECK : STAR}</i><span>${retoText(r)}</span></div>`).join('')}</div>` : ''}
       <div class="go-stats">${cells.map(([n, t]) => `<div><b>${n ?? 0}</b><span>${t}</span></div>`).join('')}</div>
+      ${stats.gained ? `<div class="go-gain">${STAR}<span>+${stats.gained} ${stats.gained === 1 ? 'estrella' : 'estrellas'} para tu colección${stats.retosN ? ` <em>(${stats.stars} por puntos, ${stats.retosN} por retos)</em>` : ''}</span></div>` : ''}
       ${joyas.length ? `<div class="go-new">Nueva joya: <b>${joyas.join(', ')}</b></div>` : ''}
+      ${stats.nextJoya ? `<div class="go-next"><span class="ph"><img src="${stats.nextJoya.img}" alt="">${LOCK}</span><div><span>Siguiente joya</span><b>${stats.nextJoya.name}</b>
+        <div class="bar"><i style="--k:${Math.round(100 * (stats.nextJoya.have - stats.nextJoya.prev) / (stats.nextJoya.need - stats.nextJoya.prev))}%"></i></div>
+        <em>${stats.nextJoya.need - stats.nextJoya.have === 1 ? 'Te falta 1 estrella' : `Te faltan ${stats.nextJoya.need - stats.nextJoya.have} estrellas`}</em></div></div>` : ''}
       <div class="go-btns">${onExit ? '<button class="hud-btn wide alt" data-exit>Volver al mapa</button>' : ''}<button class="hud-btn wide" data-new>Otra isla</button></div></div>`);
     const bg = m.parentElement;
     bg.classList.add('locked', 'go-bg');
@@ -536,12 +658,18 @@ export function createHud(root, style, world, cb) {
   }
 
   return {
-    setHand, setScore, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
+    setHand, setScore, setRetos, retoDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
     setUndo(on, redo = false) { undoBtn.classList.toggle('off', !on); redoBtn.classList.toggle('off', !redo); },
     // qué edificios y evoluciones explica la ayuda (los del estado)
     setRules(b, e) { helpBuildings = b; helpEvos = e; },
+    setForma(f) { formaNow = f || null; },
+    // tutorial: la tarjeta de retos no se abre sola ni se cierra al tocar fuera; el tutorial la abre y la cierra
+    setTutorial(on) { tutorialOn = on; if (on) hideHint(); },
+    openPop(kind) { if (popKind !== kind) openPop(kind); },
+    closePop,
     reset() {
       pendEl.classList.remove('on'); xnEl.textContent = '';
+      retoSig = ''; closePop();
       lastHand = ''; shown = 0; numEl.textContent = '0'; fx.innerHTML = ''; gotN = 0; lastGoalReady = false; evoSig = ''; evoLayer.innerHTML = ''; questSig = ''; questLayer.innerHTML = '';
       hint.textContent = 'Toca un lugar para ver la loseta · toca otra vez para ponerla'; hint.classList.remove('gone');
       ui.querySelectorAll('.modal-bg,.sheet-wrap').forEach(m => m.remove()); ui.classList.remove('ended');

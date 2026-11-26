@@ -965,3 +965,138 @@
 .hud-score.sc3 .rg.of img{width:auto}
 .hud-score.sc3 .rg-in img{width:290%;height:290%;transform:translate(-50%,-55%)}
 .hud-score.sc3 .rg-in img{width:250%;height:250%;transform:translate(-50%,-37%)}
+
+/* pieza recién desbloqueada: sale en blanco con candado; el candado tiembla, se rompe y la pieza se pinta */
+.rv-img.locked{position:relative}
+.rv-img.locked img.a{filter:brightness(0) invert(.97) drop-shadow(0 0 1.5px #c9b38f) drop-shadow(0 12px 14px rgb(122 101 69 / .25));transition:filter .6s ease-out}
+.rv-img.locked.open img.a{filter:drop-shadow(0 16px 16px rgb(122 101 69 / .35));animation:rvPop .5s var(--t) both}
+.rv-lock{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;z-index:2;pointer-events:none;animation:rvLockIn .45s .35s var(--t) both}
+.rv-lock svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 4px 0 rgb(255 250 240 / .9)) drop-shadow(0 8px 10px rgb(74 58 42 / .3))}
+.rv-img.shake .rv-lock{animation:rvLockShake .5s ease-in-out both}
+.rv-img.open .rv-lock .sh{animation:rvShackle .6s cubic-bezier(.2,.7,.4,1) both}
+.rv-img.open .rv-lock .bd{animation:rvBody .6s cubic-bezier(.5,0,.8,.6) both}
+.rv-lock i{position:absolute;left:50%;top:55%;width:10px;height:10px;margin:-5px;background:var(--gold,#e6b84a);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);opacity:0}
+.rv-img.open .rv-lock i{animation:rvSpark .55s ease-out both}
+.rv-lock i:nth-of-type(1){--x:-70px;--y:-40px}.rv-lock i:nth-of-type(2){--x:70px;--y:-46px}.rv-lock i:nth-of-type(3){--x:-80px;--y:30px}
+.rv-lock i:nth-of-type(4){--x:82px;--y:26px}.rv-lock i:nth-of-type(5){--x:-10px;--y:-82px}.rv-lock i:nth-of-type(6){--x:16px;--y:78px}
+@keyframes rvLockIn{from{transform:scale(1.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes rvLockShake{0%,100%{transform:none}15%{transform:rotate(-12deg)}35%{transform:rotate(10deg)}55%{transform:rotate(-8deg)}75%{transform:rotate(6deg) scale(1.08)}}
+@keyframes rvShackle{to{transform:translate(18px,-46px) rotate(38deg);opacity:0}}
+@keyframes rvBody{to{transform:translate(-8px,60px) rotate(-24deg);opacity:0}}
+@keyframes rvSpark{0%{transform:none;opacity:1}100%{transform:translate(var(--x),var(--y)) scale(.4);opacity:0}}
+@keyframes rvPop{0%{transform:scale(.94)}60%{transform:scale(1.06)}100%{transform:none}}
+
+/* tercer círculo: retos de la isla (cumplidos de 3) */
+.hud-score.sc3 .rg.rt{--c:var(--ok)}
+.hud-score.sc3 .rg .rt-n{position:relative;font-family:var(--display);font-weight:400;font-size:17px;color:var(--ink-3)}
+.hud-score.sc3 .rg.rt.on .rt-n{color:var(--ok)}
+.hud-score.sc3 .rg.rt.got{animation:rtPop .6s var(--t)}
+.hud-score.sc3 .rg{cursor:pointer}
+.hud-score.sc3 .rg.open{box-shadow:0 0 0 3px var(--ink)}
+@keyframes rtPop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:none}}
+/* tarjetita de los círculos */
+.sc-pop{position:absolute;left:4px;top:calc(100% + 4px);width:280px;padding:12px 14px 14px;border-radius:16px;background:var(--paper);box-shadow:var(--edge),var(--float);display:flex;flex-direction:column;gap:6px;pointer-events:auto;opacity:0;transform:translateY(-8px) scale(.96);transform-origin:20px 0;transition:opacity .18s,transform .25s var(--t);visibility:hidden}
+.sc-pop.on{opacity:1;transform:none;visibility:visible}
+.sc-pop::before{content:"";position:absolute;top:-7px;left:var(--ax,26px);width:14px;height:14px;background:var(--paper);transform:rotate(45deg);border-radius:3px}
+.sc-pop.p-st{--ax:90px}.sc-pop.p-rt{--ax:154px}
+.sc-pop>b{font-family:var(--display);font-weight:400;font-size:18px;color:var(--ink)}
+.sc-pop>span{font-size:14px;font-weight:500;color:var(--ink-2)}
+.sc-pop em{font-style:normal;font-family:var(--display);color:var(--ink)}
+.sc-pop small{font-size:12.5px;color:var(--ink-3);line-height:1.35}
+.sc-pop .bar{height:9px;border-radius:5px;background:var(--paper-3);overflow:hidden}
+.sc-pop .bar i{display:block;height:100%;border-radius:5px;background:var(--gold);transition:width .5s var(--out)}
+.sc-pop.p-of .bar i{background:var(--ok)}
+.sc-pop .rts{display:flex;flex-direction:column;gap:7px;margin-top:2px}
+.sc-pop .rts div{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--ink)}
+.sc-pop .rts span{flex:1}
+.sc-pop .rts i{width:22px;height:22px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--paper-3)}
+.sc-pop .rts i svg{width:13px;height:13px;fill:var(--paper)}
+.sc-pop .rts .done i{background:var(--ok);color:var(--paper)}
+.sc-pop .rts .done i svg{fill:none}
+.sc-pop .rts .done span{color:var(--ok)}
+.sc-pop .rts .lost{opacity:.45}
+.sc-pop .rts .lost span{text-decoration:line-through}
+.sc-pop .rts em{color:var(--ink-3)}
+.sc-pop .hud-btn.wide{margin-top:8px;height:40px}
+
+/* final de isla: retos, estrellas ganadas y la siguiente joya (para querer jugar otra) */
+.go-retos{display:flex;flex-direction:column;gap:5px;margin-top:14px;align-items:center}
+.go-retos div{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--ink)}
+.go-retos i{width:20px;height:20px;display:grid;place-items:center;border-radius:50%;background:var(--paper-3)}
+.go-retos i svg{width:12px;height:12px;fill:var(--paper)}
+.go-retos .done i{background:var(--ok);color:var(--paper)}
+.go-retos .done i svg{fill:none}
+.go-retos .lost{color:var(--ink-3)}
+.go-retos .lost span{text-decoration:line-through}
+.go-gain{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;font-family:var(--display);font-size:16px;color:var(--gold-ink)}
+.go-gain svg{width:22px;height:22px;fill:var(--gold)}
+.go-gain em{font-family:Baloo,sans-serif;font-style:normal;font-size:13px;color:var(--ink-3)}
+.go-next{display:flex;align-items:center;gap:12px;margin-top:12px;padding:8px 14px 10px 8px;border-radius:14px;background:var(--paper-2);text-align:left}
+.go-next .ph{position:relative;width:84px;height:84px;flex:none}
+.go-next .ph img{width:100%;height:100%;filter:grayscale(.85) opacity(.75)}
+.go-next .ph svg{position:absolute;right:2px;bottom:6px;width:26px;height:26px;padding:4px;border-radius:50%;background:var(--paper);box-shadow:var(--edge)}
+.go-next>div{flex:1;display:flex;flex-direction:column;gap:2px}
+.go-next span{font-size:12px;color:var(--ink-3)}
+.go-next b{font-family:var(--display);font-weight:400;font-size:18px;color:var(--ink)}
+.go-next .bar{height:8px;margin:4px 0 2px;border-radius:4px;background:var(--paper-3);overflow:hidden}
+.go-next .bar i{display:block;height:100%;width:var(--k);border-radius:4px;background:var(--gold);animation:barIn 1s 1.6s var(--out) both}
+.go-next em{font-style:normal;font-size:13px;font-weight:600;color:var(--ink-2)}
+@keyframes barIn{from{width:0}}
+
+/* vista previa: la jugada abre una evolución (la mezcla va en dorado en la orilla) */
+.hud-chip .evo{display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:13px;background:var(--gold,#e6b84a);color:var(--paper,#fffaf0);font-family:var(--display,Lilita),sans-serif;font-size:14px;box-shadow:0 0 0 2px var(--ink,#4a3a2a)}
+
+/* ayuda: combinaciones como fórmula de losetas */
+.tab-body .note.lead{margin:0 0 12px;font-size:14px;line-height:1.45;color:var(--ink-2)}
+.tab-body h4{margin:14px 0 6px;font-family:var(--display);font-weight:400;font-size:17px;color:var(--ink)}
+.rows.combos li{align-items:center;gap:12px}
+.rows.combos img{width:72px;height:72px;flex:none}
+.rows.combos b em{font-style:normal;margin-left:6px;color:var(--gold-ink)}
+.rows.combos .fx{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 3px}
+.rows.combos .fx i{font-style:normal;font-family:var(--display);color:var(--ink-3)}
+.rows.combos .tc{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 9px 0 4px;border-radius:13px;background:var(--paper-2);font-size:13px;font-weight:600;color:var(--ink)}
+.rows.combos .tc .hexi{width:18px;height:18px}
+.rows.combos .tc b{font-family:var(--display);font-weight:400}
+.rows.combos .tc b{display:inline;margin:0}
+
+/* vista previa: la evolución que abriría la jugada, encima de la loseta fantasma (como las etiquetas reales, sin botón) */
+.hud-pre .evo.pre{display:flex;gap:4px}
+.hud-pre .evo.pre .it{display:flex;align-items:center;gap:6px;height:var(--h-tag,30px);padding:0 12px 0 5px;border-radius:999px;background:var(--paper);font-family:var(--display);font-size:14px;color:var(--ink);box-shadow:0 0 0 2px var(--gold),var(--lift);white-space:nowrap;animation:preIn .3s var(--t) both}
+.hud-pre .evo.pre .it svg{width:20px;height:20px;padding:3px;border-radius:50%;background:var(--gold);color:var(--paper)}
+.hud-pre .evo.pre .it b{font-weight:400;color:var(--gold-ink)}
+@keyframes preIn{from{opacity:0;scale:.7}}
+
+/* la forma de la isla, arriba de los retos */
+.sc-pop .rt-forma{display:flex;flex-direction:column;gap:2px;padding-bottom:8px;margin-bottom:2px;border-bottom:1.5px dashed var(--line)}
+.sc-pop .rt-forma b{font-family:var(--display);font-weight:400;font-size:15px;color:var(--gold-ink,var(--ink));letter-spacing:.02em}
+
+/* ===================== 25 nov: Colección con evoluciones aparte ===================== */
+.cat-kind{margin:14px 12px 4px;font-family:var(--display);font-weight:400;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink-3)}
+.cat-kind:first-child{margin-top:6px}
+.cat-sec.t-e{--ct:#4a8a55}
+.cat-sec.t-e{margin-top:2px}
+.cat-step{position:absolute;left:50%;bottom:22px;z-index:2;transform:translateX(-50%);font-family:var(--display);font-size:20px;color:var(--ink-2);pointer-events:none}
+.cat-step:empty{display:none}
+.cat-stage.is-recipe .cat-mode{display:none}
+.sheet .tabs{gap:5px}.sheet .tabs .tab{padding:0 12px;font-size:14.5px}
+
+/* ===================== tutorial: globo que guía la primera isla (js/tutorial.js) ===================== */
+.tut{position:absolute;left:0;top:0;z-index:6;width:300px;padding:14px 16px 12px;border-radius:16px;background:var(--paper);box-shadow:0 0 0 2px var(--ink),var(--float);pointer-events:auto;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s;will-change:transform}
+.tut.on{opacity:1;visibility:visible;animation:tutIn .35s var(--t)}
+@keyframes tutIn{from{scale:.9}}
+.tut::after{content:"";position:absolute;width:14px;height:14px;background:var(--paper);box-shadow:2px 2px 0 0 var(--ink);display:none}
+.tut[data-side="down"]::after{display:block;left:calc(var(--ax,50%) - 7px);bottom:-7px;transform:rotate(45deg)}
+.tut[data-side="up"]::after,.tut[data-side="up-r"]::after{display:block;left:calc(var(--ax,50%) - 7px);top:-7px;transform:rotate(225deg)}
+.tut[data-side="left"]::after{display:block;left:-7px;top:calc(var(--ay,30px) - 7px);transform:rotate(135deg)}
+.tut-k{font-family:var(--display);font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink-3)}
+.tut h4{margin:2px 0 4px;font-family:var(--display);font-weight:400;font-size:20px;color:var(--ink)}
+.tut p{margin:0;font-size:14.5px;font-weight:500;line-height:1.4;color:var(--ink-2)}
+.tut p b{font-weight:700;color:var(--ink)}
+.tut kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:5px;background:var(--paper-2);box-shadow:inset 0 -1.5px 0 var(--line);font-family:var(--display);font-size:12px;color:var(--ink)}
+.tut-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.tut-row .hud-btn.wide{height:36px;padding:0 18px;font-size:15px}
+.tut-skip{margin-left:auto;border:none;background:none;padding:4px 0;font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--ink-3);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.tut-skip:hover{color:var(--ink-2)}
+/* lo que señala un paso de menú: anillo que late */
+.tut-focus{animation:tutRing 1.4s ease-in-out infinite}
+@keyframes tutRing{50%{filter:drop-shadow(0 0 0 var(--gold)) drop-shadow(0 0 8px var(--gold))}}
