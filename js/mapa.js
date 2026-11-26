@@ -198,11 +198,19 @@ export function createMap(root, gameEl) {
           <div class="nm"><b>${sl.name}</b><span>${sumText(sl.id)}</span></div>
           ${on ? '<em>Jugando ahora</em>' : `<button class="go-link" data-use="${sl.id}">Jugar esta</button>`}
           <div class="del">${askDel === sl.id ? `<span>Se pierde todo su avance.</span><button class="go-link" data-del-no>No</button><button class="go-link bad" data-del-yes="${sl.id}">Sí, borrar</button>` : `<button class="go-link quiet" data-del="${sl.id}">Borrar</button>`}</div></li>`; }).join('')}</ul>
-        <div class="set-act"><button class="mp-btn" data-new-slot>Empezar una partida nueva</button><span>La partida de ahora se queda guardada; puedes volver a ella aquí.</span></div>`],
-      sonido: ['Sonido', () => `<button class="opt big" data-snd><div><b>Efectos</b><span>Golpes de loseta, campanitas y fanfarrias.</span></div><i class="sw ${sfx.muted ? '' : 'on'}"></i></button>
-        <p class="set-note">La línea de contorno y los marcos de unión se cambian dentro de la isla, en «Vista».</p>`],
+        <div class="set-act"><button class="mp-btn" data-new-slot>Empezar una partida nueva</button><p>La partida de ahora se queda guardada; puedes volver a ella aquí.</p></div>`],
+      config: ['Configuración', () => {
+        // lo general (vale para todas las islas); dentro de la isla, «Vista» cambia lo mismo
+        const on = (k, def) => (localStorage.getItem(k) ?? def) === '1';
+        const sw = (attr, t, d, v) => `<button class="opt big" ${attr}><div><b>${t}</b><span>${d}</span></div><i class="sw ${v ? 'on' : ''}"></i></button>`;
+        return `<h4>Sonido</h4><div class="set-opts">${sw('data-snd', 'Efectos', 'Golpes de loseta, campanitas y fanfarrias.', !sfx.muted)}</div>
+          <h4>Vista</h4><div class="set-opts">${sw('data-v="islas-tinta"', 'Línea de contorno', 'La tinta alrededor de todo, estilo ilustración.', on('islas-tinta', '1'))}
+          ${sw('data-v="islas-marcos"', 'Marcos de unión', 'Al colocar, se marcan las losetas que quedarían unidas a la nueva.', on('islas-marcos', '1'))}
+          ${sw('data-v="islas-marcos-color"', 'Marcos por color', 'Cada marco con un tono oscuro de su terreno; apagado, todos blancos.', on('islas-marcos-color', '0'))}</div>
+          <p class="set-note">Esto vale para todas tus islas. Dentro de una isla también se cambia, en «Vista».</p>`;
+      }],
       tutorial: ['Tutorial', () => `<p class="set-lead">Una isla de práctica con la guía paso a paso: poner, girar, mezclar, evolucionar, encargos, rincones y joyas. No toca tus islas ni tu colección.</p>
-        <div class="set-act"><button class="mp-btn" data-intro>Jugar el tutorial</button><span>Lo puedes saltar cuando quieras.</span></div>`],
+        <div class="set-act"><button class="mp-btn" data-intro>Jugar el tutorial</button><p>Lo puedes saltar cuando quieras.</p></div>`],
     };
     const sh = openSheet(root, { title: 'Ajustes', size: 'full', body: `<div class="cat2 help set2">
       <nav class="cat-nav"><h6 class="cat-kind">Ajustes</h6><ul>${Object.entries(pages).map(([k, [t]]) => `<li><button class="cat-it" data-p="${k}"><span>${t}</span></button></li>`).join('')}</ul></nav>
@@ -219,6 +227,14 @@ export function createMap(root, gameEl) {
     page.addEventListener('click', e => {
       const t = e.target;
       if (t.closest('[data-snd]')) { sfx.setMuted(!sfx.muted); show(); }
+      const v = t.closest('[data-v]');
+      if (v) {
+        // se guarda para todas las islas; si hay una abierta detrás, se le aplica ya
+        const k = v.dataset.v, val = !((localStorage.getItem(k) ?? (k === 'islas-marcos-color' ? '0' : '1')) === '1'), W = island?._world;
+        localStorage.setItem(k, val ? '1' : '0');
+        if (W) { if (k === 'islas-tinta') W.setInk(val); if (k === 'islas-marcos') W.setLitOn(val); if (k === 'islas-marcos-color') W.setLitByTerrain(val); }
+        show();
+      }
       if (t.closest('[data-intro]')) { sh.close(); playTutorial(); }
       const c = t.closest('[data-col]'); if (c) import('./especiales-panel.js').then(m => m.openEspeciales(root, c.dataset.col));
       const u = t.closest('[data-use]'); if (u) { store.useSlot(+u.dataset.use); location.reload(); }
