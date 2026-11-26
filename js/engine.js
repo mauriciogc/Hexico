@@ -122,45 +122,70 @@ export const MAX_OFICIOS = 10, MAX_RINCONES = 5;
 export const OFICIO_FIRST = 150, OFICIO_STEP = 100;
 export const oficioAt = n => n < 0 ? 0 : (n + 1) * OFICIO_FIRST + OFICIO_STEP * n * (n + 1) / 2;
 
-// Retos de la isla: cada isla saca RETOS_N metas propias (una de evolución, una de grupo y una de juego), con su
-// propia semilla (no cambian el mazo). Cumplir una da RETO_POINTS y una estrella más para la colección del estado
-// (cuenta para abrir joyas). Así cada isla pide jugar distinto. «need» puede ser [mín, máx] (sale al azar).
-// have(g, h) dice cuánto lleva la isla; «before» = hay que lograrlo antes de esa loseta (si no, se pierde).
-export const RETO_POINTS = 40, RETOS_N = 3;
+// Retos de la isla, en TANDAS: cada isla saca una tanda de RETOS_N retos del banco (2 de evolución, 2 de grupo y
+// 1 de juego), con su propia semilla (no cambian el mazo). Cada reto cumplido da RETO_POINTS; al cumplir los
+// RETOS_N de la tanda se gana una ESTRELLA DE RETO (cuenta para abrir joyas) y sale otra tanda más difícil en la
+// misma isla. Lo que no se cumple se pierde al terminar la isla.
+// need: [mín, máx] (sale al azar) y step = cuánto sube por cada tanda ya hecha.
+// kind 'count' = se cuenta desde que empieza la tanda («Haz 2 milpas» en la tanda 2 pide 2 nuevas);
+// kind 'abs' = tamaño de lo que ya hay (si ya se tiene, pide más que lo que hay).
+export const RETO_POINTS = 40, RETOS_N = 5;
 const upCount = (g, kind) => [...g.tiles.values()].filter(t => t.upgrade === kind).length;
 // grupos que evolucionan juntos (villa, ciudad…): uno por grupo
 const upGroups = (g, kind) => { const seen = new Set(); let n = 0; for (const t of g.tiles.values()) if (t.upgrade === kind && !seen.has(key(t.q, t.r))) { n++; for (const c of g.area(t, EVOLUTIONS[kind].from).tiles) if (c.upgrade === kind) seen.add(key(c.q, c.r)); } return n; };
-const biggest = (g, terr) => { let best = 0; const seen = new Set(); for (const t of g.tiles.values()) if (!t.ghost && !seen.has(key(t.q, t.r)) && t.edges.includes(terr)) { const a = g.area(t, terr); a.tiles.forEach(c => seen.add(key(c.q, c.r))); best = Math.max(best, a.size); } return best; };
+// el grupo evolucionado más grande (villa, ciudad, nopalera) en losetas
+const upBiggest = (g, kind) => { let best = 0; const seen = new Set(); for (const t of g.tiles.values()) if (t.upgrade === kind && !seen.has(key(t.q, t.r))) { const a = g.area(t, EVOLUTIONS[kind].from); a.tiles.forEach(c => seen.add(key(c.q, c.r))); best = Math.max(best, a.size); } return best; };
+const groupsOf = (g, terr) => { const out = []; const seen = new Set(); for (const t of g.tiles.values()) if (!t.ghost && !t.fixed && !seen.has(key(t.q, t.r)) && t.edges.includes(terr)) { const a = g.area(t, terr); a.tiles.forEach(c => seen.add(key(c.q, c.r))); out.push(a.size); } return out; };
+const biggest = (g, terr) => Math.max(0, ...groupsOf(g, terr));
+const nGroups = (g, terr, min) => groupsOf(g, terr).filter(n => n >= min).length;
+const has = kind => o => o.evos.includes(kind);
 export const RETOS = {
   evo: [
-    { id: 'chinampas', need: 2, text: n => `Haz ${n} chinampas`, have: g => upCount(g, 'chinampa') },
-    { id: 'milpas', need: [2, 3], text: n => `Haz ${n} milpas`, have: g => upCount(g, 'milpa') },
-    { id: 'hortalizas', need: [2, 3], text: n => `Haz ${n} hortalizas`, have: g => upCount(g, 'hortaliza') },
-    { id: 'villas', need: 2, text: n => `Haz ${n} villas`, have: g => upGroups(g, 'villa') },
-        { id: 'ciudad', need: 1, text: () => 'Haz una ciudad', have: g => upGroups(g, 'city') },
-    { id: 'nopalera', need: 1, text: () => 'Haz una nopalera', have: g => upGroups(g, 'nopal') },
-    { id: 'rancho', need: 1, text: () => 'Haz un rancho', have: g => upGroups(g, 'rancho') },
-    { id: 'villaPronto', need: 1, before: 22, text: () => 'Haz una villa con tus primeras 22 losetas', have: g => upGroups(g, 'villa') },
+    { id: 'chinampas', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz una chinampa' : `Haz ${n} chinampas`, have: g => upCount(g, 'chinampa'), when: has('chinampa') },
+    { id: 'milpas', kind: 'count', need: [2, 3], step: 2, text: n => `Haz ${n} milpas`, have: g => upCount(g, 'milpa'), when: has('milpa') },
+    { id: 'hortalizas', kind: 'count', need: [1, 2], step: 2, text: n => `Haz ${n} hortalizas`, have: g => upCount(g, 'hortaliza'), when: has('hortaliza') },
+    { id: 'villas', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz una villa' : `Haz ${n} villas`, have: g => upGroups(g, 'villa'), when: has('villa') },
+    { id: 'ciudad', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz una ciudad' : `Haz ${n} ciudades`, have: g => upGroups(g, 'city'), when: has('city') },
+    { id: 'nopalera', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz una nopalera' : `Haz ${n} nopaleras`, have: g => upGroups(g, 'nopal'), when: has('nopal') },
+    { id: 'rancho', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz un rancho' : `Haz ${n} ranchos`, have: g => upGroups(g, 'rancho'), when: has('rancho') },
+    { id: 'evoluciones', kind: 'count', need: [5, 6], step: 4, text: n => `Evoluciona ${n} losetas`, have: g => g.evolved },
+    { id: 'villaGrande', kind: 'abs', need: [7, 8], step: 1, text: n => `Una villa de ${n} losetas`, have: g => upBiggest(g, 'villa'), when: has('villa') },
+    { id: 'ciudadGrande', kind: 'abs', need: [10, 11], step: 2, text: n => `Una ciudad de ${n} losetas`, have: g => upBiggest(g, 'city'), when: has('city') },
+    { id: 'nopalGrande', kind: 'abs', need: [8, 9], step: 2, text: n => `Una nopalera de ${n} losetas`, have: g => upBiggest(g, 'nopal'), when: has('nopal') },
+    { id: 'mezclas', kind: 'count', need: [3, 4], step: 2, text: n => `Haz ${n} mezclas (milpa, hortaliza o chinampa)`, have: g => upCount(g, 'milpa') + upCount(g, 'hortaliza') + upCount(g, 'chinampa'), when: has('milpa') },
   ],
   grupo: [
-    { id: 'bosque', need: [9, 12], text: n => `Un bosque de ${n} losetas`, have: g => biggest(g, 'forest') },
-    { id: 'pradera', need: [10, 13], text: n => `Una pradera de ${n} losetas`, have: g => biggest(g, 'grass') },
-    { id: 'canal', need: [7, 9], text: n => `Un canal de ${n} losetas`, have: g => biggest(g, 'water') },
-    { id: 'campo', need: [8, 11], text: n => `Un campo de ${n} losetas`, have: g => biggest(g, 'field') },
-    { id: 'pueblo', need: [8, 10], text: n => `Un pueblo de ${n} losetas`, have: g => biggest(g, 'town') },
+    { id: 'bosque', kind: 'abs', need: [7, 9], step: 3, text: n => `Un bosque de ${n} losetas`, have: g => biggest(g, 'forest') },
+    { id: 'pradera', kind: 'abs', need: [7, 9], step: 3, text: n => `Una pradera de ${n} losetas`, have: g => biggest(g, 'grass') },
+    { id: 'canal', kind: 'abs', need: [6, 7], step: 2, text: n => `Un canal de ${n} losetas`, have: g => biggest(g, 'water') },
+    { id: 'campo', kind: 'abs', need: [6, 8], step: 3, text: n => `Un campo de ${n} losetas`, have: g => biggest(g, 'field') },
+    { id: 'pueblo', kind: 'abs', need: [7, 9], step: 2, text: n => `Un pueblo de ${n} losetas`, have: g => biggest(g, 'town') },
+    { id: 'bosques', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} bosques de 4 losetas o más`, have: g => nGroups(g, 'forest', 4) },
+    { id: 'praderas', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} praderas de 4 losetas o más`, have: g => nGroups(g, 'grass', 4) },
+    { id: 'campos', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} campos de 3 losetas o más`, have: g => nGroups(g, 'field', 3) },
+    { id: 'canales', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} canales de 3 losetas o más`, have: g => nGroups(g, 'water', 3) },
+    { id: 'pueblos', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} pueblos de 4 losetas o más`, have: g => nGroups(g, 'town', 4) },
+    { id: 'bosqueCanal', kind: 'abs', need: [5, 5], step: 2, text: n => `Un bosque y un canal de ${n} losetas cada uno`, have: g => Math.min(biggest(g, 'forest'), biggest(g, 'water')) },
+    { id: 'campoPueblo', kind: 'abs', need: [5, 5], step: 2, text: n => `Un campo y un pueblo de ${n} losetas cada uno`, have: g => Math.min(biggest(g, 'field'), biggest(g, 'town')) },
   ],
   juego: [
-    { id: 'perfectas', need: [4, 6], text: n => `${n} losetas perfectas`, have: g => g.perfects },
-    { id: 'encargos', need: [2, 3], text: n => `Cumple ${n} encargos`, have: g => g.questCount },
-    { id: 'oficios', need: [4, 5], text: n => `Gana ${n} oficios`, have: g => g.oficios },
-    { id: 'perfectaPronto', need: 1, before: 12, text: () => 'Una perfecta con tus primeras 12 losetas', have: g => g.perfects },
-    { id: 'joya', need: 1, text: () => 'Conecta una joya', have: g => [...g.tiles.values()].filter(t => t.rincon && JOYAS[t.rincon]).length, when: o => o.joyas },
+    { id: 'perfectas', kind: 'count', need: [2, 3], step: 2, text: n => n === 1 ? 'Una loseta perfecta' : `${n} losetas perfectas`, have: g => g.perfects },
+    { id: 'encargos', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Cumple un encargo' : `Cumple ${n} encargos`, have: g => g.questCount },
+    { id: 'oficios', kind: 'count', need: [3, 4], step: 1, text: n => n === 1 ? 'Gana un oficio' : `Gana ${n} oficios`, have: g => g.oficios },
+    { id: 'tres', kind: 'count', need: [2, 3], step: 2, text: n => `${n} losetas que coincidan en 3 orillas o más`, have: g => g.good3 || 0 },
+    { id: 'huecos', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Rellena un hueco (loseta con 4 vecinas o más)' : `Rellena ${n} huecos (losetas con 4 vecinas o más)`, have: g => g.good4 || 0 },
+    { id: 'puntos', kind: 'abs', need: [7, 8], step: 6, mul: 100, text: n => `Llega a ${n} puntos`, have: g => g.score() },
+    { id: 'joya', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Conecta una joya' : `Conecta ${n} joyas`, have: g => [...g.tiles.values()].filter(t => t.rincon && JOYAS[t.rincon]).length, when: o => o.joyas },
+    { id: 'rincon', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Pon un rincón' : `Pon ${n} rincones`, have: g => [...g.tiles.values()].filter(t => t.rincon && RINCONES[t.rincon]).length, when: o => o.rincones },
   ],
 };
+// cuántos de cada clase lleva una tanda
+const TANDA = [['evo', 2], ['grupo', 2], ['juego', 1]];
 const RETO_BY_ID = Object.fromEntries(Object.values(RETOS).flat().map(r => [r.id, r]));
 export const retoText = r => RETO_BY_ID[r.id]?.text(r.need) || r.id;
-// los de «con tus primeras N losetas»: cuántas te quedan para lograrlo (null si no tiene límite)
-export const retoLeft = (r, placed) => RETO_BY_ID[r.id]?.before ? Math.max(0, RETO_BY_ID[r.id].before - placed) : null;
+// cuánto lleva un reto (desde que empezó su tanda, en los que se cuentan)
+export const retoHave = r => Math.max(0, (r.have || 0) - (r.base || 0));
+export const retoLeft = () => null; // ya no hay retos con límite de losetas
 
 // Cada estado: sus edificios sencillos, sus evoluciones y la meta de estrellas.
 export const STATE_RULES = {
@@ -301,22 +326,35 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     sinceQuest: 0,
     ignored: [],
     questN: 0, // lo que pidió el último encargo (el siguiente pide más)
-    retos: [], // [{ id, need, have, done, failed }]
+    retos: [], // la tanda de ahora: [{ id, need, base, have, done, failed }]
+    tanda: 0, // tandas completas (= estrellas de reto)
+    retosHechos: 0, // retos cumplidos en la isla (todas las tandas)
+    good3: 0, good4: 0, // losetas que coincidieron en 3+ orillas · losetas puestas en un hueco (4+ vecinas)
     scriptAt: 0, // tutorial: cuántas losetas del guion ya salieron
     joyaAt: opts.joyaAt ?? null, // tutorial: la joya sale ya (con estas losetas puestas), no a JOYA_AT
     over: false,
   };
   // Tutorial: opts.script = losetas preparadas ({ edges, quest }) que salen primero, en orden; después, el mazo normal
   const script = opts.script || [];
-  // los retos de esta isla (con su propia semilla: no cambian el mazo)
-  {
-    const rr = rng(seed * 31 + 7), ctx = { joyas: joyaPool.length > 0 };
-    for (const cat of ['evo', 'grupo', 'juego']) {
-      const list = RETOS[cat].filter(r => !r.when || r.when(ctx)), r = list[Math.floor(rr() * list.length)];
-      const need = Array.isArray(r.need) ? r.need[0] + Math.floor(rr() * (r.need[1] - r.need[0] + 1)) : r.need;
-      g.retos.push({ id: r.id, need, have: 0, done: false, failed: false });
+  // los retos de esta isla: una tanda de RETOS_N; al cumplirla, otra más difícil (con su propia semilla: no mueven el mazo)
+  const retoCtx = () => ({ joyas: joyaPool.length > 0, rincones: rinconPool.length > 0, evos: R.evolutions });
+  function newTanda() {
+    const t = g.tanda, rr = rng(seed * 31 + 7 + t * 101), prev = new Set(g.retos.map(r => r.id)), ctx = retoCtx(), out = [];
+    for (const [cat, n] of TANDA) {
+      let list = RETOS[cat].filter(r => (!r.when || r.when(ctx)) && !prev.has(r.id));
+      if (list.length < n) list = RETOS[cat].filter(r => !r.when || r.when(ctx));
+      for (let i = 0; i < n && list.length; i++) {
+        const r = list.splice(Math.floor(rr() * list.length), 1)[0];
+        let need = (r.need[0] + Math.floor(rr() * (r.need[1] - r.need[0] + 1)) + r.step * t) * (r.mul || 1);
+        const now = t && g.area ? RETO_BY_ID[r.id].have(g) : 0;
+        // los que se cuentan empiezan de cero; los de tamaño piden más de lo que ya hay
+        if (r.kind === 'abs' && now >= need) need = Math.ceil((now + r.step * (r.mul || 1)) / (r.mul || 1)) * (r.mul || 1);
+        out.push({ id: r.id, need, base: r.kind === 'count' ? now : 0, have: r.kind === 'count' ? now : now, done: false, failed: false });
+      }
     }
+    g.retos = out;
   }
+  newTanda();
   // las losetas de la forma (con su propio azar: no mueven el mazo)
   {
     const rf = rng(seed * 17 + 5);
@@ -354,7 +392,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   // ---------- deshacer: foto de la partida antes de cada jugada (loseta, edificio o evolución) ----------
   const history = [];
-  const SCALARS = ['rinconHand', 'oficios', 'rinconesGot', 'joyaSpots', 'joyaCount', 'deck', 'tilePoints', 'placed', 'perfects', 'evolved', 'questCount', 'sinceQuest', 'ignored', 'questN', 'retos', 'scriptAt', 'joyaAt', 'over'];
+  const SCALARS = ['rinconHand', 'oficios', 'rinconesGot', 'joyaSpots', 'joyaCount', 'deck', 'tilePoints', 'placed', 'perfects', 'evolved', 'questCount', 'sinceQuest', 'ignored', 'questN', 'retos', 'tanda', 'retosHechos', 'good3', 'good4', 'scriptAt', 'joyaAt', 'over'];
   // rehacer: lo deshecho se guarda aparte; cualquier jugada nueva lo borra
   const future = [];
   const capture = () => ({ tiles: [...g.tiles.values()].map(t => ({ ...t })), hand: g.hand.slice(), buildingHand: g.buildingHand.slice(), nextId, rand: rand.state(), ...Object.fromEntries(SCALARS.map(k => [k, g[k]])) });
@@ -398,6 +436,8 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     // guardados con una sola joya escondida
     g.forma = d.forma || 'llano'; // guardadas antes de las formas: empezaron en un llano
     if (d.joyaSpot && !d.joyaSpots) { g.joyaSpots = [d.joyaSpot]; g.joyaCount = 1; }
+    // guardadas con los 3 retos de antes: sale la tanda nueva
+    if (g.retos.length !== RETOS_N) { g.retos = []; g.tanda = 0; g.retosHechos = 0; newTanda(); checkRetos(); g.retosJust = []; g.tandaJust = 0; }
     if (d.joyaGot && !d.joyaSpots) g.joyaCount = 1;
     // encargos guardados cuando se medían en orillas: se pasan a losetas
     // (qv 2 los midió en losetas un rato: se regresan a orillas; sin qv ya venían en orillas)
@@ -707,25 +747,28 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     return earned;
   }
   // se acaba cuando no quedan losetas, ni edificios, ni evoluciones por decidir
-  // Retos: cuánto lleva cada uno; paga los cumplidos (una vez) y pierde los de «con tus primeras N losetas» que ya no
-  // llegaron, y al final los que faltaron. Lo recién cumplido o perdido queda en g.retosJust (lo enseña la interfaz).
+  // Retos: cuánto lleva cada uno y paga los cumplidos (una vez). Con la tanda completa: estrella de reto y tanda
+  // nueva; al terminar la isla, los que faltaron se pierden. Lo recién cumplido o perdido queda en g.retosJust y la
+  // tanda recién completada en g.tandaJust (lo enseña la interfaz).
   // Se cambia el arreglo entero (no los objetos): deshacer guarda la referencia.
   function checkRetos() {
     const just = [];
+    g.tandaJust = 0;
     g.retos = g.retos.map(r => {
       if (r.done || r.failed) return r;
       const R0 = RETO_BY_ID[r.id], have = R0 ? R0.have(g) : 0;
-      if (have >= r.need) { g.tilePoints += RETO_POINTS; const n = { ...r, have, done: true }; just.push(n); return n; }
-      if ((R0?.before && g.placed >= R0.before) || g.over) { const n = { ...r, have, failed: true }; just.push(n); return n; }
+      if (have - (r.base || 0) >= r.need) { g.tilePoints += RETO_POINTS; g.retosHechos++; const n = { ...r, have, done: true }; just.push(n); return n; }
+      if (g.over) { const n = { ...r, have, failed: true }; just.push(n); return n; }
       return have === r.have ? r : { ...r, have };
     });
+    if (g.retos.length && g.retos.every(r => r.done)) { g.tanda++; g.tandaJust = g.tanda; newTanda(); }
     g.retosJust = just;
   }
   function checkOver() {
     checkRetos();
     g.over = g.hand.every(t => !t) && g.buildingHand.length === 0 && g.rinconHand.length === 0 && choices().length === 0;
     // al terminar, los que faltaron se pierden
-    if (g.over) { const j = g.retosJust; checkRetos(); g.retosJust = [...j, ...g.retosJust]; }
+    if (g.over) { const j = g.retosJust, tj = g.tandaJust; checkRetos(); g.retosJust = [...j, ...g.retosJust]; g.tandaJust ||= tj; }
   }
 
   // Devuelve lo que pasó, para que el dibujo y la interfaz lo animen.
@@ -743,6 +786,8 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     g.placed++;
     let bonusTiles = 0;
     if (p.perfect) { g.perfects++; g.deck += PERFECT_TILES; bonusTiles = PERFECT_TILES; }
+    if (p.matches.length >= 3) g.good3++;
+    if (p.matches.length + p.mismatches.length >= 4) g.good4++;
     // edificios que subieron
     const bumps = [];
     for (const [k, v] of before) { const t = g.tiles.get(k), now = buildingScore(t); if (now !== v) bumps.push({ q: t.q, r: t.r, delta: now - v }); }
@@ -809,6 +854,6 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   }
 
   const stars = () => starsFor(state, score());
-  const retosDone = () => g.retos.filter(r => r.done).length;
+  const retosDone = () => g.retosHechos;
   return Object.assign(g, { tileAt, neighbors, candidates, preview, placeTile, previewBuilding, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, ignore, placeRincon, stars, goals: R.stars, rules: R });
 }

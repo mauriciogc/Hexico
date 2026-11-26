@@ -1,5 +1,5 @@
 // Interfaz encima del 3D. Dos pieles con el mismo HTML: .ui-toy y .ui-pastel (css/islas.css).
-import { BUILDINGS, EVOLUTIONS, QUEST_TERRAINS, QUEST_TILES, QUEST_POINTS, RETO_POINTS, retoText, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
+import { BUILDINGS, EVOLUTIONS, QUEST_TERRAINS, QUEST_TILES, QUEST_POINTS, RETO_POINTS, RETOS_N, retoText, retoHave, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES } from './especiales.js';
 import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE, GEAR, MSG_ICON } from './iconos.js';
 import { openSheet } from './sheet.js';
@@ -21,13 +21,13 @@ export function createHud(root, style, world, cb) {
   // llenarse una estrella sale «×2», «×3» encima. Los números de cada meta van en el título (al pasar el ratón).
   const score = h('div', 'hud-score sc3', `
     <div class="sc-pts"><div class="num">0</div><span class="pend"></span></div>
-    <div class="sc-rings"><span class="rg of"><span class="rg-in"><img alt=""></span></span><span class="rg st">${STAR}<b class="xn"></b></span><span class="rg rt"><b class="rt-n"></b></span></div>`);
+    <div class="sc-rings"><span class="rg of"><span class="rg-in"><img alt=""></span></span><span class="rg st">${STAR}<b class="xn"></b></span><span class="rg rt"><b class="rt-n"></b><b class="xn rx"></b></span></div>`);
   // Los tres círculos se tocan: abren una tarjetita debajo con cuánto llevas y cuánto falta (oficio, estrella)
   // o los retos de la isla. El tercer círculo son los retos (cumplidos de 3). Al empezar cada isla la tarjeta de
   // retos se abre sola un momento; la primera vez, con explicación, y espera a que la cierres.
   const pop = h('div', 'sc-pop');
   score.appendChild(pop);
-  let tutorialOn = false, formaNow = null, popKind = null, retosNow = [], scoreNow = 0, ofiNow = null, retoSig = '', popTimer = 0, popFirst = false;
+  let tutorialOn = false, formaNow = null, popKind = null, retosNow = [], tandaNow = 0, scoreNow = 0, ofiNow = null, retoSig = '', popTimer = 0, popFirst = false;
   const bar = k => `<div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, k)) * 100)}%"></i></div>`;
   function drawPop() {
     if (!popKind) return;
@@ -41,8 +41,8 @@ export function createHud(root, style, world, cb) {
         : `<b>¡Tres estrellas!</b><span>Ya tienes todas las de esta isla.</span>`;
     } else {
       // la forma de la isla (lago, río, cerro…) va arriba: se lee al empezar, cuando la tarjeta se abre sola
-      html = `${formaNow ? `<div class="rt-forma"><b>${formaNow.name}</b><small>${formaNow.text}</small></div>` : ''}<b>Retos de la isla</b>${popFirst ? `<small>Cada isla trae 3. Cada uno que cumplas da <em>+${RETO_POINTS}</em> y una estrella más para tu colección, que abre joyas.</small>` : ''}
-        <div class="rts">${retosNow.map(r => `<div class="${r.done ? 'done' : ''}${r.failed ? ' lost' : ''}"><i>${r.done ? CHECK : STAR}</i><span>${retoText(r)}</span>${r.done || r.failed ? '' : r.left != null ? `<em>quedan ${r.left}</em>` : r.need <= 1 ? '' : `<em>${Math.min(r.have, r.need)}/${r.need}</em>`}</div>`).join('')}</div>
+      html = `${formaNow ? `<div class="rt-forma"><b>${formaNow.name}</b><small>${formaNow.text}</small></div>` : ''}<b>Retos de la isla${tandaNow ? ` <span class="tanda">tanda ${tandaNow + 1}</span>` : ''}</b>${popFirst ? `<small>Cada reto da <em>+${RETO_POINTS}</em>. Cumple los ${RETOS_N} y ganas una <em>estrella de reto</em> para tu colección (abre joyas); luego sale otra tanda, más difícil.</small>` : ''}
+        <div class="rts">${retosNow.map(r => `<div class="${r.done ? 'done' : ''}${r.failed ? ' lost' : ''}"><i>${r.done ? CHECK : STAR}</i><span>${retoText(r)}</span>${r.done || r.failed || r.need <= 1 ? '' : `<em>${Math.min(retoHave(r), r.need)}/${r.need}</em>`}</div>`).join('')}</div>
         ${popFirst ? '<button class="hud-btn wide">Entendido</button>' : ''}`;
     }
     pop.innerHTML = html;
@@ -65,15 +65,17 @@ export function createHud(root, style, world, cb) {
   // tocar fuera la cierra (la de la primera vez solo con su botón)
   addEventListener('pointerdown', e => { if (popKind && !popFirst && !tutorialOn && !score.contains(e.target)) closePop(); }, true);
   const rtRing = score.querySelector('.rg.rt'), rtN = rtRing.querySelector('.rt-n');
-  function setRetos(list) {
-    const sig = JSON.stringify(list);
+  const rxEl = rtRing.querySelector('.rx');
+  function setRetos(list, tanda = 0) {
+    const sig = JSON.stringify(list) + tanda;
     if (sig === retoSig) return;
-    const first = !retoSig; retoSig = sig; retosNow = list;
+    const first = !retoSig; retoSig = sig; retosNow = list; tandaNow = tanda;
+    rxEl.textContent = tanda ? '×' + tanda : '';
     const done = list.filter(r => r.done).length;
     rtN.textContent = `${done}/${list.length}`;
     rtRing.style.setProperty('--k', (list.length ? done / list.length : 0) * 100 + '%');
     rtRing.classList.toggle('on', done > 0);
-    rtRing.title = 'Retos de la isla';
+    rtRing.title = tanda ? `Retos de la isla · ${tanda} ${tanda === 1 ? 'tanda completa' : 'tandas completas'}` : 'Retos de la isla';
     if (first && list.length && !tutorialOn) {
       // al empezar la isla: la primera vez con explicación (espera); después, un momento y se cierra sola
       if (!box.get('retos-visto')) setTimeout(() => openPop('rt', true), 900);
@@ -84,6 +86,11 @@ export function createHud(root, style, world, cb) {
   function retoDone() {
     banner(`¡Reto cumplido! <b>+${RETO_POINTS}</b>`, 'reto');
     rtRing.classList.remove('got'); void rtRing.offsetWidth; rtRing.classList.add('got');
+  }
+  // tanda completa: estrella de reto (verde) y sale otra tanda
+  function tandaDone(n) {
+    banner(`<span class="bstar">${STAR}</span>¡Tanda completa! <b>Estrella de reto</b>`, 'reto tanda');
+    if (!tutorialOn) setTimeout(() => { openPop('rt'); popTimer = setTimeout(closePop, 4500); }, 1400);
   }
   ui.appendChild(score);
   const numEl = score.querySelector('.num'), pendEl = score.querySelector('.pend');
@@ -654,7 +661,7 @@ export function createHud(root, style, world, cb) {
         ${row(P.oficio, `Oficios <em>hasta ${MAX_OFICIOS}</em>`, `${kchip('puntos')}<i>→</i>${kchip(ofs + '…', 'n')}`, 'Llegan a tu mano; ponlos sobre una loseta y suman por los terrenos de alrededor.')}
         ${row(P.rincon, `Rincones <em>hasta ${MAX_RINCONES}</em>`, `${kchip('abrir: un logro')}<i>→</i>${kchip('cumplir un encargo')}`, 'Cada uno dice en la Colección qué logro lo abre. Ya abierto, llega como loseta para un hueco.')}
         ${row(P.joya, `Joyas <em>+${JOYA_TILES} losetas</em>`, `${kchip('abrir: estrellas')}<i>→</i>${kchip('loseta junto a ella')}`, 'Aparecen escondidas cerca de la isla cuando crece; pon una loseta a su lado y es tuya.')}
-        ${row(null, 'Estrellas', `${kchip(goals ? goals + ' puntos' : 'puntos', 'n')}<i>+</i>${kchip('1 por reto')}`, 'Hasta tres por puntos en cada isla y una por cada reto. Todas suman para abrir joyas.')}
+        ${row(null, 'Estrellas', `${kchip(goals ? goals + ' puntos' : 'puntos', 'n')}<i>+</i>${kchip(`tanda de ${RETOS_N} retos`, 'rt')}`, `Hasta tres por puntos en cada isla, y una estrella de reto (verde) por cada tanda de ${RETOS_N} retos cumplida. Todas suman para abrir joyas.`)}
       </ul>`;
   }
   function showHelp() {
@@ -714,9 +721,10 @@ export function createHud(root, style, world, cb) {
       <h2 class="go-title">${titles[stats.stars] || titles[0]}</h2>
       <div class="go-score"><b>0</b><span>puntos</span></div>
       <div class="go-rec${stats.best ? ' new' : ''}">${stats.best ? '¡Nuevo récord!' : `Récord: ${stats.record ?? 0}`}${next && miss > 0 ? ` · te faltaron <b>${miss}</b> para la siguiente estrella` : ''}</div>
-      ${(stats.retos || []).length ? `<div class="go-retos">${stats.retos.map(r => `<div class="${r.done ? 'done' : 'lost'}"><i>${r.done ? CHECK : STAR}</i><span>${retoText(r)}</span></div>`).join('')}</div>` : ''}
+      ${(stats.retos || []).length ? `<div class="go-retos"><h5>Cumpliste <b>${stats.retosN}</b> ${stats.retosN === 1 ? 'reto' : 'retos'}${stats.tanda ? ` · ${stats.tanda} ${stats.tanda === 1 ? 'tanda completa' : 'tandas completas'}` : ''}</h5>
+        <div class="tbar">${stats.retos.map(r => `<i class="${r.done ? 'on' : ''}"></i>`).join('')}<span>tanda ${(stats.tanda || 0) + 1}: ${stats.retos.filter(r => r.done).length} de ${stats.retos.length}</span></div></div>` : ''}
       <div class="go-stats">${cells.map(([n, t]) => `<div><b>${n ?? 0}</b><span>${t}</span></div>`).join('')}</div>
-      ${stats.gained ? `<div class="go-gain">${STAR}<span>+${stats.gained} ${stats.gained === 1 ? 'estrella' : 'estrellas'} para tu colección${stats.retosN ? ` <em>(${stats.stars} por puntos, ${stats.retosN} por retos)</em>` : ''}</span></div>` : ''}
+      ${stats.gained ? `<div class="go-gain">${STAR}<span>+${stats.gained} ${stats.gained === 1 ? 'estrella' : 'estrellas'} para tu colección${stats.tanda ? ` <em>(${stats.stars} por puntos, ${stats.tanda} de reto)</em>` : ''}</span></div>` : ''}
       ${joyas.length ? `<div class="go-new">Nueva joya: <b>${joyas.join(', ')}</b></div>` : ''}
       ${stats.nextJoya ? `<div class="go-next"><span class="ph"><img src="${stats.nextJoya.img}" alt="">${LOCK}</span><div><span>Siguiente joya</span><b>${stats.nextJoya.name}</b>
         <div class="bar"><i style="--k:${Math.round(100 * (stats.nextJoya.have - stats.nextJoya.prev) / (stats.nextJoya.need - stats.nextJoya.prev))}%"></i></div>
@@ -735,7 +743,7 @@ export function createHud(root, style, world, cb) {
   }
 
   return {
-    log: logMsg, note, noteEvo, setHand, setScore, setRetos, retoDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
+    log: logMsg, note, noteEvo, setHand, setScore, setRetos, retoDone, tandaDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
     setUndo(on, redo = false) { undoBtn.classList.toggle('off', !on); redoBtn.classList.toggle('off', !redo); },
     // qué edificios y evoluciones explica la ayuda (los del estado)
     setRules(b, e, pics) { helpBuildings = b; helpEvos = e; if (pics) helpPics = pics; },

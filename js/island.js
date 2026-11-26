@@ -1,5 +1,5 @@
 // Une reglas (engine), mundo 3D (world) e interfaz (hud) en una isla jugable dentro de un contenedor.
-import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, retoLeft, QUEST_TERRAINS } from './engine.js';
+import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, QUEST_TERRAINS } from './engine.js';
 import { cdmxModels } from './cdmx.js';
 import { otrosModels } from './bld-otros.js';
 import { ESPECIALES } from './especiales.js';
@@ -180,7 +180,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     hud.setScore(game.score(), game.oficioNext(), game.deck, game.goals);
     hud.setUndo(game.canUndo(), game.canRedo());
     hud.setQuests(game.quests());
-    hud.setRetos(game.retos.map(r => ({ ...r, left: retoLeft(r, game.placed) })));
+    hud.setRetos(game.retos, game.tanda);
     // la joya escondida: contorno de lejos, pieza en blanco de cerca
     world.setJoyaSpots(game.joyaInfo(), id => makeRincon(id, 7));
     refreshReady();
@@ -338,7 +338,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     // retos de la isla: cumplidos (letrero y +puntos) o perdidos (los de «con tus primeras N losetas»)
     const just = game.retosJust || []; game.retosJust = [];
     just.filter(r => r.done).forEach((r, i) => setTimeout(() => { sfx.earn(); hud.retoDone(r); }, 1000 + i * 300));
-    if (!game.over && just.some(r => r.failed)) setTimeout(() => hud.flash('Se te pasó un reto'), 900);
+    if (game.tandaJust) { const n = game.tandaJust; game.tandaJust = 0; setTimeout(() => { sfx.perfect(); hud.tandaDone(n); }, 1300 + just.length * 300); }
     // se conectó una joya escondida: entra a la isla con su modelo y se presenta
     for (const j of res.joyas || []) {
       world.setJoyaSpots(game.joyaInfo(), id => makeRincon(id, 7));
@@ -378,9 +378,9 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     if (game.over && !TUTO) {
       sfx.over();
       savePostal();
-      const s = game.score(), stars = game.stars(), retosN = game.retosDone(), before = unlocked(state), was = saveProgress(state, s, stars, retosN);
+      const s = game.score(), stars = game.stars(), retosN = game.retosDone(), tanda = game.tanda, before = unlocked(state), was = saveProgress(state, s, stars, tanda);
       // la siguiente joya por abrir: cuántas estrellas llevas y cuántas pide
-      const total = was.starsTotal + stars + retosN, nj = (ESPECIALES[state]?.pro || []).filter(x => x.stars > total).sort((a, b) => a.stars - b.stars)[0];
+      const total = was.starsTotal + stars + tanda, nj = (ESPECIALES[state]?.pro || []).filter(x => x.stars > total).sort((a, b) => a.stars - b.stars)[0];
       const nextJoya = nj && { name: nj.name, need: nj.stars, have: total, prev: Math.max(0, ...(ESPECIALES[state].pro.filter(x => x.stars <= total).map(x => x.stars))), img: world.thumbModel('r-' + nj.id, makeRincon(nj.id, 7)) };
       const newPro = [...unlocked(state)].filter(id => !before.has(id));
       // joyas abiertas con las estrellas de esta isla: primero se presentan (una por una, en grande) y luego el final
@@ -391,7 +391,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
         }
         hud.gameOver({
           score: s, stars, goals: game.goals, best: was.newBest, record: Math.max(was.best, s), placed: game.placed, perfects: game.perfects,
-          evolved: game.evolved, quests: game.questCount, newPro, retos: game.retos, retosN, nextJoya, gained: stars + retosN, buildings: [...game.tiles.values()].filter(t => t.building).length,
+          evolved: game.evolved, quests: game.questCount, newPro, retos: game.retos, retosN, tanda, nextJoya, gained: stars + tanda, buildings: [...game.tiles.values()].filter(t => t.building).length,
         }, () => newGame(nextSeed()), opts.onExit);
       }, 1400 + res.earned.length * 100);
     }

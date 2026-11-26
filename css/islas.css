@@ -1149,3 +1149,15 @@
 .rows.combos .tc.ok{background:color-mix(in srgb,var(--ok) 18%,var(--paper))}
 .rows.combos .pic{display:grid;place-items:center;width:72px;height:72px;flex:none}
 .rows.combos .pic svg{width:46px;height:46px;fill:var(--gold,#e7b843);stroke:var(--ink);stroke-width:1.2;stroke-linejoin:round}
+/* Retos en tandas: estrella de reto en verde; ×N = tandas completas en la isla */
+.hud-score.sc3 .rg.rt .xn.rx{background:var(--ok)}
+.sc-pop .tanda{margin-left:6px;padding:1px 8px;border-radius:9px;background:color-mix(in srgb,var(--ok) 18%,var(--paper));font-size:12px;color:var(--ink-2);vertical-align:middle}
+.banner.tanda .bstar{display:inline-block;width:42px;height:42px;margin-right:10px;vertical-align:-6px}
+.banner.tanda .bstar svg{width:100%;height:100%;fill:var(--ok);stroke:var(--ink);stroke-width:1.2;stroke-linejoin:round}
+.rows.combos .tc.rt{background:color-mix(in srgb,var(--ok) 18%,var(--paper))}
+.go-retos h5{margin:0;font-size:15px;font-weight:600;color:var(--ink-2)}
+.go-retos h5 b{font-family:var(--display);font-weight:400;font-size:18px;color:var(--ok)}
+.go-retos .tbar{display:flex;align-items:center;gap:4px}
+.go-retos .tbar i{width:26px;height:8px;border-radius:4px;background:var(--paper-3)}
+.go-retos .tbar i.on{background:var(--ok)}
+.go-retos .tbar span{margin-left:8px;font-size:13px;font-weight:600;color:var(--ink-3)}
