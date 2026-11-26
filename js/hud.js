@@ -461,7 +461,7 @@ export function createHud(root, style, world, cb) {
     if (!isBuilding) {
       if (p.name) html += `<span class="nm">${p.name}</span>`;
       if (p.joya) html += `<span class="nm joy">Conectas: ${p.joyaName}</span>`;
-      for (const o of evs) html += o.grow ? `<span class="ev">${UP}<b>+${o.points}</b></span>` : `<span class="ev">${UP}<span>${o.name}</span><b>+${o.points}</b></span>`;
+      for (const o of evs) html += `<span class="ev">${UP}<span>${o.name}</span><b>+${o.points}</b></span>`;
 
       // encargos: cuánto avanza cada uno, o si se cumple, se cierra o le queda una salida
     }
