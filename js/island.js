@@ -189,8 +189,6 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       setTimeout(() => import('./especiales-panel.js').then(P => P.showReveal(container.querySelector('.hud'), { tag: '¡Nueva evolución!', tier: 'e', name: E.name, before: v.before, img: v.after, text: E.text })), 900);
     }
     animateEvolution(res, 0);
-    // algo grande (villa, ciudad, nopalera, rancho): su territorio se resalta un momento
-    if (res.tiles.length >= 3) setTimeout(() => world.flashArea(res.tiles), 300 + res.tiles.length * 160);
     hud.popup(res.center.q, res.center.r, `${EVOLUTIONS[res.kind].name} +${res.points}`, 'up', 200, 1);
     res.bumps.forEach((b, i) => { hud.popup(b.q, b.r, '+' + b.delta, 'bld small', 700 + i * 150, 1); setTimeout(() => sfx.bump(), 700 + i * 150); });
     afterPlace(res, false);
@@ -299,20 +297,11 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     }
   }
   const revealingJ = new Set(); // joyas cuya presentación de logro ya está en camino
-  // el grupo de un encargo cumplido o el más grande de un terreno (reto de grupo)
-  const flashQuest = q => { const t = game.tileAt(q.q, q.r); if (t) world.flashArea(game.area(t, q.t).tiles); };
-  const RETO_T = { bosque: 'forest', pradera: 'grass', canal: 'water', campo: 'field', pueblo: 'town' };
-  function flashBiggest(terr) {
-    let best = null;
-    for (const t of game.tiles.values()) if (!t.fixed && t.edges.filter(e => e === terr).length >= 3) { const a = game.area(t, terr); if (!best || a.size > best.size) best = a; }
-    if (best) world.flashArea(best.tiles);
-  }
   function afterPlace(res, resetGhost = true) {
     store();
-    (res.questsDone || []).forEach((q, i) => setTimeout(() => flashQuest(q), 800 + i * 1200));
     // retos de la isla: cumplidos (letrero y +puntos) o perdidos (los de «con tus primeras N losetas»)
     const just = game.retosJust || []; game.retosJust = [];
-    just.filter(r => r.done).forEach((r, i) => setTimeout(() => { sfx.earn(); hud.retoDone(r); if (RETO_T[r.id]) flashBiggest(RETO_T[r.id]); }, 1000 + i * 300));
+    just.filter(r => r.done).forEach((r, i) => setTimeout(() => { sfx.earn(); hud.retoDone(r); }, 1000 + i * 300));
     if (!game.over && just.some(r => r.failed)) setTimeout(() => hud.flash('Se te pasó un reto'), 900);
     // se conectó una joya escondida: entra a la isla con su modelo y se presenta
     for (const j of res.joyas || []) {

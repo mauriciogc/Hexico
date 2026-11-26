@@ -259,35 +259,28 @@ export function createWorld(container, style) {
     edgeGroup.add(m); edgeGlows.push(m);
   }
 
-  // Resaltar un territorio un momento (ciudad hecha, encargo cumplido, grupo de un reto): su contorno se
-  // dibuja con una raya dorada con tinta, encima de todo, y se desvanece.
-  const AREA_DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
-  function flashArea(cells, dur = 2.6) {
-    if (!cells?.length) return;
-    const set = new Set(cells.map(c => c.q + ',' + c.r)), grp = new THREE.Group();
-    const fillM = sqGold.clone(), inkM = sqInk.clone(), side = style.gap * .98;
-    const gFill = pill(side, .12), gInk = pill(side + .08, .22);
-    const rr = style.gap * Math.cos(Math.PI / 6);
-    for (const c of cells) {
+  // Vista previa: las losetas que quedarían unidas a la nueva por orillas iguales se «prenden» (una capa de luz
+  // sobre su piso); las que no conectan se quedan igual. Se reusan las capas.
+  const litGeo = new THREE.CircleGeometry(.97, 6).rotateX(-Math.PI / 2);
+  const litMat = new THREE.MeshBasicMaterial({ color: '#fff1c9', transparent: true, opacity: .3, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const litPool = [], litGroup = new THREE.Group(); litGroup.userData.noOutline = true; world.add(litGroup);
+  let litKey = '';
+  function setLinked(cells = []) {
+    const k = cells.map(c => c.q + ',' + c.r).join('|');
+    if (k === litKey) return;
+    litKey = k;
+    cells.forEach((c, i) => {
+      let m = litPool[i];
+      if (!m) { m = new THREE.Mesh(litGeo, litMat); m.renderOrder = 3; m.userData.noOutline = true; litGroup.add(m); litPool.push(m); }
       const { x, z } = hexToWorld(c.q, c.r);
-      AREA_DIRS.forEach(([dq, dr], k) => {
-        if (set.has((c.q + dq) + ',' + (c.r + dr))) return;
-        const a = (30 + 60 * k) * Math.PI / 180, m = new THREE.Group();
-        m.position.set(x + Math.cos(a) * rr, style.slab + .05, z + Math.sin(a) * rr);
-        m.rotation.y = -(a + Math.PI / 2);
-        const f = new THREE.Mesh(gFill, fillM), ink = new THREE.Mesh(gInk, inkM);
-        f.renderOrder = 53; ink.renderOrder = 52; f.userData.noOutline = ink.userData.noOutline = m.userData.noOutline = true;
-        m.add(ink, f); grp.add(m);
-      });
-    }
-    grp.userData.noOutline = true;
-    world.add(grp);
-    fillM.opacity = inkM.opacity = 0;
-    tween(dur, k => { const o = k < .12 ? k / .12 : k > .65 ? 1 - (k - .65) / .35 : 1; fillM.opacity = o; inkM.opacity = o * .9; meter.lastActive = time; },
-      () => { world.remove(grp); gFill.dispose(); gInk.dispose(); fillM.dispose(); inkM.dispose(); });
+      m.position.set(x, style.slab + .03, z); m.visible = true;
+    });
+    for (let i = cells.length; i < litPool.length; i++) litPool[i].visible = false;
+    meter.lastActive = time;
   }
 
   function setGhostTile(tile, rot, cell, prev) {
+    setLinked(tile && cell ? prev?.linked : []);
     clearGhostBuilding();
     if (!tile) { ghost.group.visible = false; edgeGroup.visible = false; ghost.cell = null; glowKey = ''; return; }
     // rincón conectable: la vista previa ya conecta sus calles con los rincones de junto (en ese lugar y giro)
@@ -892,7 +885,7 @@ export function createWorld(container, style) {
   return {
     // cerrar del todo (la isla del tutorial): para el bucle y suelta el contexto de WebGL
     destroy() { dead = true; ro.disconnect(); io.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
-    flashArea, addTile, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, modelCtx, viewBuilding, viewEvolution, postal, thumbBuilding,
+    addTile, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, modelCtx, viewBuilding, viewEvolution, postal, thumbBuilding,
     get theta() { return cam.theta; }, get zoom() { return cam.zoom; }, setGhostTile, setGhostBuilding, setMarkers, confetti, project, clear, onFrame,
     hexCorner: corner,
     on(name, fn) { handlers[name] = fn; },

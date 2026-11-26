@@ -1063,8 +1063,8 @@
 .ui-pastel .evo .pill button{height:100%;padding:0 8px 0 6px;background:none;box-shadow:none;animation:none;border-radius:999px}
 .ui-pastel .evo .pill button:hover{background:var(--paper-2)}
 .ui-pastel .evo .pill .or{font-style:normal;font-family:var(--body);font-weight:600;font-size:12px;color:var(--ink-3)}
-.evo,.quest{transition:opacity .15s}
-.evo.hush,.quest.hush{opacity:.18}
+.evo{transition:opacity .15s}
+.evo.hush{opacity:.18}
 .ui-pastel .quest.edge{scale:.72;opacity:.9}
 
 /* bandeja de mensajes */
@@ -1079,3 +1079,16 @@
 .msg-pop li{padding:7px 0;border-top:1px solid var(--line);font-size:14px;font-weight:500;line-height:1.35;color:var(--ink-2)}
 .msg-pop li.new{color:var(--ink);font-weight:700}
 .msg-pop p{margin:0;font-size:14px;color:var(--ink-3)}
+/* evolución con varias opciones: píldora chica «↑ N» y su lista */
+.ui-pastel .evo .pill .more{display:flex;align-items:center;gap:4px;padding:0 9px 0 0}
+.ui-pastel .evo .pill .more svg{flex:none;width:20px;height:20px;padding:3px;border-radius:50%;background:var(--gold);color:var(--paper)}
+.ui-pastel .evo .pill .more b{font-size:15px;color:var(--gold-ink)}
+.ui-pastel .evo{position:absolute}
+.ui-pastel .evo .evo-list{position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);display:none;flex-direction:column;min-width:170px;padding:4px;border-radius:14px;background:var(--paper);box-shadow:0 0 0 2px var(--gold),var(--float);pointer-events:auto;z-index:2}
+.ui-pastel .evo.open .evo-list{display:flex}
+.ui-pastel .evo.open{z-index:5}
+.ui-pastel .evo .evo-list button{display:flex;align-items:center;justify-content:space-between;gap:12px;height:34px;padding:0 10px;border:none;border-radius:10px;background:none;box-shadow:none;animation:none;font-family:var(--display);font-size:15px;color:var(--ink);cursor:pointer;width:auto}
+.ui-pastel .evo .evo-list button:hover{background:var(--paper-2)}
+.ui-pastel .evo .evo-list button b{font-weight:400;color:var(--gold-ink)}
+.ui-pastel .evo .evo-list button.x{justify-content:flex-start;gap:8px;margin-top:2px;border-top:1px solid var(--line);border-radius:0 0 10px 10px;color:var(--ink-2);font-size:14px;height:32px}
+.ui-pastel .evo .evo-list button.x svg{width:11px;height:11px}

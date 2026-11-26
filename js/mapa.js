@@ -28,7 +28,7 @@ export function createMap(root, gameEl) {
   root.innerHTML = `
     <header class="mp-head"><h1>Islas</h1><p>México por estados</p></header>
     <div class="mp-fabs ui-pastel">
-      <button class="hud-btn small hx" data-gear aria-label="Ajustes y partidas" title="Ajustes y partidas">${GEAR}</button>
+      <button class="hud-btn hx gear" data-gear aria-label="Ajustes y partidas" title="Ajustes y partidas">${GEAR}</button>
     </div>
     <div class="mp-board"><svg class="mp-svg" viewBox="22 14 566 436" aria-label="Mapa de México"></svg></div>
     <aside class="mp-card" aria-hidden="true"></aside>`;

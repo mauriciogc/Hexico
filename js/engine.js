@@ -598,7 +598,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     // para los encargos la loseta cuenta como puesta (con el suyo, si trae)
     const sim = g.tiles.get(key(q, r)); sim.ghost = false; if (quest) sim.quest = quest;
     const quests_ = questEffects(qBefore);
-    let evos = [], combos = [];
+    let evos = [], combos = [], linked = [];
     const grows = [];
     if (withEvo && !rincon) {
       g.tiles.delete(key(q, r));
@@ -610,6 +610,10 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
         for (const c of e.tiles) { const t = tileAt(c.q, c.r); saved.push([t, t.upgrade, t.center]); t.upgrade = e.kind; t.center = c.center; }
         grows.push({ kind: e.kind, name: EVOLUTIONS[e.kind].name + ' crece', points: e.points, center: { q, r }, grow: true });
       }
+      // las losetas que quedan unidas a esta por orillas iguales (se «prenden» en la vista previa)
+      const lk = new Map();
+      for (const k of matches) for (const t of area(sim, edges[k]).tiles) if (t !== sim) lk.set(key(t.q, t.r), { q: t.q, r: t.r });
+      linked = [...lk.values()];
       const tk = c => key(c.q, c.r);
       // nuevas: de una clase que antes no estaba lista en ninguna de esas losetas
       evos = choices().filter(e => !before.some(b => b.kind === e.kind && b.tiles.some(c => e.tiles.some(d => tk(c) === tk(d)))));
@@ -629,7 +633,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     // junto a la joya escondida: al ponerla, se conecta
     const joya = g.joyaSpots.find(j => hexDist({ q, r }, j) === 1)?.id || null;
     const gPoints = grows.reduce((a, e) => a + e.points, 0);
-    return { matches, mismatches, perfect, points, bDelta, quests: quests_, joya, evos: [...grows, ...evos.map(e => ({ kind: e.kind, name: EVOLUTIONS[e.kind].name, points: e.points, center: e.center }))], combos, total: points + bDelta + gPoints };
+    return { matches, mismatches, perfect, points, bDelta, quests: quests_, joya, evos: [...grows, ...evos.map(e => ({ kind: e.kind, name: EVOLUTIONS[e.kind].name, points: e.points, center: e.center }))], combos, linked, total: points + bDelta + gPoints };
   }
 
   // ---------- joya escondida ----------

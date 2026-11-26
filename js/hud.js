@@ -121,7 +121,10 @@ export function createHud(root, style, world, cb) {
     drawMsgs();
   }
   msgB.onclick = e => { e.stopPropagation(); const on = !msgPop.classList.contains('on'); msgPop.classList.toggle('on', on); if (on) unread = 0; drawMsgs(); };
-  addEventListener('pointerdown', e => { if (msgPop.classList.contains('on') && !msgPop.contains(e.target) && !msgB.contains(e.target)) msgPop.classList.remove('on'); }, true);
+  addEventListener('pointerdown', e => {
+    if (msgPop.classList.contains('on') && !msgPop.contains(e.target) && !msgB.contains(e.target)) msgPop.classList.remove('on');
+    for (const x of evoLayer.querySelectorAll('.evo.open')) if (!x.contains(e.target)) x.classList.remove('open');
+  }, true);
   drawMsgs();
   top.prepend(msgB);
   top.append(help); ui.appendChild(top); ui.appendChild(msgPop);
@@ -370,7 +373,7 @@ export function createHud(root, style, world, cb) {
       // dentro de la pantalla
       it.x = Math.max(6, Math.min(W - it.w - 6, it.x));
       placed.push(it);
-      const hush = !!ghostBox && it.e.parentNode !== preLayer && !it.edge && it.x < ghostBox.x + ghostBox.w && it.x + it.w > ghostBox.x && it.y < ghostBox.y + ghostBox.h && it.y + it.h > ghostBox.y;
+      const hush = !!ghostBox && it.e.parentNode === evoLayer && !it.e.classList.contains('open') && it.x < ghostBox.x + ghostBox.w && it.x + it.w > ghostBox.x && it.y < ghostBox.y + ghostBox.h && it.y + it.h > ghostBox.y;
       it.e.classList.toggle('hush', hush);
       it.e.style.transform = `translate(${Math.round(it.x)}px, ${Math.round(it.y)}px)`;
     }
@@ -394,21 +397,32 @@ export function createHud(root, style, world, cb) {
       const [q, r] = k.split(',');
       const e = h('div', 'evo');
       Object.assign(e.dataset, { k, q, r, sig: sigK });
-      // todas las opciones de la loseta en una sola píldora: «Milpa +15 o Hortalizas +15»
-      const pill = h('div', 'pill', UP);
-      byCell[k].forEach((o, n) => {
-        if (n) pill.appendChild(h('i', 'or', 'o'));
-        const b = h('button', '', `<span>${o.name}</span><b>+${o.points}</b>`);
+      // una opción: la píldora completa («Milpa +15») y la × aparte. Varias: una píldora chica «↑ N» que al
+      // tocarla abre la lista (así no crece aunque haya 3, 4 o 5 evoluciones posibles)
+      const opts = byCell[k], ignore = ev => { ev.stopPropagation(); opts.forEach(o => cb.ignore?.(o.id)); };
+      const X = '<svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+      if (opts.length === 1) {
+        const o = opts[0], pill = h('div', 'pill', UP), b = h('button', '', `<span>${o.name}</span><b>+${o.points}</b>`);
         b.title = EVOLUTIONS[o.kind].text;
         b.onclick = ev => { ev.stopPropagation(); cb.evolve(o.id); };
-        pill.appendChild(b);
-      });
-      e.appendChild(pill);
-      // ignorar: deja de brillar y de preguntar
-      const x = h('button', 'x', '<svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>');
-      x.title = 'Ignorar';
-      x.onclick = ev => { ev.stopPropagation(); byCell[k].forEach(o => cb.ignore?.(o.id)); };
-      e.appendChild(x);
+        pill.appendChild(b); e.appendChild(pill);
+        const x = h('button', 'x', X); x.title = 'Ignorar'; x.onclick = ignore; e.appendChild(x);
+      } else {
+        const pill = h('div', 'pill'), b = h('button', 'more', `${UP}<b>${opts.length}</b>`);
+        b.title = 'Puede evolucionar de ' + opts.length + ' formas';
+        b.setAttribute('aria-expanded', 'false');
+        b.onclick = ev => { ev.stopPropagation(); const on = !e.classList.contains('open'); e.classList.toggle('open', on); b.setAttribute('aria-expanded', String(on)); };
+        pill.appendChild(b); e.appendChild(pill);
+        const list = h('div', 'evo-list');
+        for (const o of opts) {
+          const it = h('button', '', `<span>${o.name}</span><b>+${o.points}</b>`);
+          it.title = EVOLUTIONS[o.kind].text;
+          it.onclick = ev => { ev.stopPropagation(); cb.evolve(o.id); };
+          list.appendChild(it);
+        }
+        const x = h('button', 'x wide', `${X}<span>Dejarla así</span>`); x.onclick = ignore; list.appendChild(x);
+        e.appendChild(list);
+      }
       evoLayer.appendChild(e);
     }
   }
