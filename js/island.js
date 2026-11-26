@@ -155,7 +155,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   }
   // piezas grandes: su modelo a la medida (cdmx-grandes.js). nb lee de la isla qué terreno tiene de frente cada
   // orilla de afuera (la pieza lo toma); sig() es la firma de eso, para redibujarla cuando cambie.
-  const GRANDE_OF = { zocalo: 'zocalo7', tianguis: 'tianguis3' };
+  const GRANDE_OF = { zocalo: 'zocalo7', tianguis: 'tianguis3', angel: 'angel7', bellas: 'bellas7', templo: 'templo7' };
   let grandes = null;
   const TERRS = new Set(['grass', 'forest', 'field', 'water', 'town']);
   // celda (q, r) del modelo girada n sextos (igual que el motor)

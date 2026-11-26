@@ -115,7 +115,7 @@ export const PIECES = { ...RINCONES, ...JOYAS };
 // una loseta, como antes (mientras se rehacen sus modelos).
 export const FLOWER = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 export const TRI = [[0, 0], [1, 0], [0, 1]];
-JOYAS.zocalo.cells = FLOWER;
+for (const id of ['zocalo', 'angel', 'bellas', 'templo']) JOYAS[id].cells = FLOWER;
 RINCONES.tianguis.cells = TRI;
 const NONE6 = A6('x'); // orillas de una pieza grande: ningún terreno (neutrales)
 // gira una celda n sextos (igual que rotateEdges: la dirección i pasa a i + n)
