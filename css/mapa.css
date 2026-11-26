@@ -131,14 +131,6 @@
 .mp-head p::before,.mp-head p::after{content:"";width:34px;height:2px;border-radius:1px;background:var(--line)}
 .mp-board{right:0;padding:132px 40px 36px;transition:right .45s var(--out)}
 .mapa.has-card .mp-board{right:400px}
-.mp-gear{position:absolute;right:24px;top:24px;z-index:3;width:52px;height:46px;border:none;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;isolation:isolate;filter:drop-shadow(0 5px 8px rgb(122 101 69 / .22));transition:right .45s var(--out),transform .2s var(--t)}
-.mp-gear::before,.mp-gear::after{content:"";position:absolute;inset:0;z-index:-1;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
-.mp-gear::before{background:var(--line)}
-.mp-gear::after{inset:1.5px;background:var(--paper)}
-.mp-gear svg{width:24px;height:24px;transition:transform .5s var(--out)}
-.mp-gear:hover svg{transform:rotate(45deg)}
-.mp-gear:active{transform:scale(.92)}
-.mapa.has-card .mp-gear{right:424px}
 /* la ficha: pegada a la derecha, sin esquinas redondas; entra y sale de lado */
 .mp-card{width:400px;padding:0 0 24px;border-radius:0;transform:translateX(105%);transition:transform .45s var(--out),box-shadow .45s;box-shadow:none;animation:none!important}
 .mapa.has-card .mp-card{transform:none;box-shadow:-1.5px 0 0 var(--line),-18px 0 44px rgb(122 101 69 / .18)}
@@ -215,3 +207,28 @@
 .slot2 .s-del button.bad{color:var(--paper);background:var(--bad);padding:4px 10px;text-decoration:none}
 .slot2 .mp-btn.sm{margin:0}
 .mapa .sheet-body .mp-btn{border-radius:0!important}
+
+/* ---------- islitas del Golfo (Ajustes, Tutorial) ---------- */
+.mp-svg .isl{cursor:pointer;outline:none}
+.mp-svg .isl .side{fill:#d8c6a2;stroke:#4a3a2a;stroke-width:1.5;stroke-linejoin:round}
+.mp-svg .isl .top{fill:#f3ead7;stroke:#4a3a2a;stroke-width:1.5;stroke-linejoin:round;transition:fill .15s}
+.mp-svg .isl:hover .top,.mp-svg .isl:focus-visible .top{fill:#fbf4e4}
+.mp-svg .isl .ico{color:#4a3a2a}
+.mp-svg .isl .q{font-family:Lilita;font-size:21px;fill:#4a3a2a;text-anchor:middle;pointer-events:none}
+.mp-svg .isl>text:last-child{font-family:Lilita;font-size:12px;fill:#6f909c;text-anchor:middle;pointer-events:none}
+.mp-svg .isl:focus-visible .top{stroke:var(--gold);stroke-width:3}
+/* ---------- ficha: Jugar grande; Isla nueva y Colección como texto ---------- */
+.mp-links{display:flex;justify-content:center;align-items:center;gap:12px;margin:14px 10px 0}
+.mp-links i{font-style:normal;color:var(--ink-3)}
+.mp-link{border:none;background:none;padding:6px 4px;font-family:var(--display);font-size:17px;color:var(--ink-2);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:5px;text-decoration-thickness:2px}
+.mp-link:hover{color:var(--ink);text-decoration-color:var(--ink-3)}
+.mp-link:focus-visible{outline:2.5px solid var(--gold);outline-offset:2px;border-radius:6px}
+/* ---------- bienvenida (primera vez) ---------- */
+.mp-welcome{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:rgb(74 58 42 / .28);animation:wIn .3s ease both}
+.mp-welcome.out{opacity:0;transition:opacity .3s}
+@keyframes wIn{from{opacity:0}}
+.mp-wcard{width:min(400px,90vw);padding:28px 28px 18px;background:var(--paper);box-shadow:0 0 0 2px var(--ink),0 24px 60px rgb(74 58 42 / .3);text-align:center;animation:wCard .4s var(--t) both}
+@keyframes wCard{from{transform:translateY(16px) scale(.96);opacity:0}}
+.mp-wcard h2{margin:0 0 6px;font-family:var(--display);font-weight:400;font-size:40px;color:var(--ink)}
+.mp-wcard p{margin:0 0 6px;font-size:17px;line-height:1.45;font-weight:500;color:var(--ink-2)}
+.mp-wcard .mp-btn{margin-top:18px}

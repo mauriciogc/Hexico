@@ -27,11 +27,9 @@ export function createMap(root, gameEl) {
   // Al tocar un estado sale su ficha de la derecha; tocarlo otra vez (o el mar, o Esc) la guarda.
   root.innerHTML = `
     <header class="mp-head"><h1>Islas</h1><p>México por estados</p></header>
-    <button class="mp-gear" data-gear aria-label="Ajustes y partidas" title="Ajustes y partidas">${GEAR}</button>
     <div class="mp-board"><svg class="mp-svg" viewBox="22 14 566 436" aria-label="Mapa de México"></svg></div>
     <aside class="mp-card" aria-hidden="true"></aside>`;
   const svg = root.querySelector('.mp-svg'), card = root.querySelector('.mp-card');
-  root.querySelector('[data-gear]').onclick = () => showSettings();
   let island = null, loading = false, selected = null;
 
   // ---------- mapa ----------
@@ -39,7 +37,7 @@ export function createMap(root, gameEl) {
   // Tierra de un solo color sobre el mar azul; los que se juegan, en verde con su punto. Sin estrellas en el
   // mapa (con 32 estados sería ruido): el avance va en la tarjeta. El escogido sube y lleva un aro de tinta.
   function drawMap() {
-    let html = `<text class="sea" x="452" y="190">Golfo de México</text><text class="sea" x="28" y="352">Océano Pacífico</text>`;
+    let html = `<text class="sea" x="452" y="142">Golfo de México</text><text class="sea" x="28" y="352">Océano Pacífico</text>`;
     // el escogido al final, para que su aro quede encima
     const order = [...ESTADOS].sort((a, b) => (a[0] === selected) - (b[0] === selected));
     for (const [k, , col, row] of order) {
@@ -52,12 +50,19 @@ export function createMap(root, gameEl) {
         <text x="${cx}" y="${cy + 4}">${k}</text>
       </g>`;
     }
+    // islitas en el Golfo, apartadas de los estados: Ajustes (engrane) y Tutorial
+    const isl = (key, cx, cy, label, icon) => `<g class="isl" data-isl="${key}" tabindex="0" role="button" aria-label="${label}">
+        <polygon points="${hex(cx, cy + 6, 21)}" class="side"/><polygon points="${hex(cx, cy, 21)}" class="top"/>
+        ${icon(cx, cy)}<text x="${cx}" y="${cy + 38}">${label}</text></g>`;
+    html += isl('ajustes', 478, 182, 'Ajustes', (x, y) => GEAR.replace('<svg ', `<svg x="${x - 10}" y="${y - 10}" width="20" height="20" class="ico" `));
+    html += isl('tutorial', 540, 182, 'Tutorial', (x, y) => `<text class="q" x="${x}" y="${y + 7}">?</text>`);
     svg.innerHTML = html;
   }
   // tocar el escogido otra vez, o fuera de los estados, guarda la ficha
-  root.querySelector('.mp-board').addEventListener('click', e => { const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); else if (selected) pick(null); });
+  const islita = k => k === 'ajustes' ? showSettings() : playTutorial();
+  root.querySelector('.mp-board').addEventListener('click', e => { const il = e.target.closest('.isl'); if (il) { islita(il.dataset.isl); return; } const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); else if (selected) pick(null); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !root.hidden && selected && !root.querySelector('.sheet-wrap,.mp-intro')) pick(null); });
-  svg.addEventListener('keydown', e => { if (e.key === 'Enter') { const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); } });
+  svg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.isl')) { islita(e.target.closest('.isl').dataset.isl); return; } if (e.key === 'Enter') { const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); } });
 
   // Portada: las 4 primeras joyas del estado juntas, como una islita (una sola imagen, vista fija), todas a color.
   // Estado cerrado: solo un candado.
@@ -96,8 +101,7 @@ export function createMap(root, gameEl) {
       <p>${s[5]}.</p>
       ${open ? `<div class="mp-goal">${stars(p?.stars || 0, 'big')}<span>${p?.best ? `Récord: <b>${p.best}</b>` : 'Gana hasta tres estrellas'}</span></div>
         <button class="mp-btn" data-play>${loading ? 'Cargando…' : midGame ? 'Seguir jugando' : 'Jugar'}</button>
-        ${midGame ? '<button class="mp-btn alt" data-new>Isla nueva</button>' : ''}
-        ${ESPECIALES[k] ? '<button class="mp-btn alt" data-col>Colección</button>' : ''}
+        <div class="mp-links">${midGame ? '<button class="mp-link" data-new>Isla nueva</button>' : ''}${midGame && ESPECIALES[k] ? '<i>·</i>' : ''}${ESPECIALES[k] ? '<button class="mp-link" data-col>Colección</button>' : ''}</div>
 `
       : `<div class="mp-soon">Se abre al ganar estrellas en los estados vecinos.</div>`}`;
     card.classList.remove('in'); void card.offsetWidth; card.classList.add('in');
@@ -212,6 +216,16 @@ export function createMap(root, gameEl) {
   const showSlots = () => showSettings('slots');
 
   drawMap();
+  // Primera vez: tarjeta corta de bienvenida → aprender a jugar (tutorial) o saltar
+  if (!store.get('tutorial') && !store.get('bienvenida')) {
+    const w = h('div', 'mp-welcome', `<div class="mp-wcard" role="dialog" aria-label="Bienvenida">
+        <h2>Islas</h2><p>Arma islas de losetas hexagonales y conoce México, estado por estado.</p>
+        <button class="mp-btn" data-learn>Aprender a jugar</button><button class="mp-skip" data-wskip>Ya sé jugar, saltar</button></div>`);
+    root.appendChild(w);
+    const close = () => { store.set('bienvenida', '1'); w.classList.add('out'); setTimeout(() => w.remove(), 300); };
+    w.querySelector('[data-learn]').onclick = () => { close(); playTutorial(); };
+    w.querySelector('[data-wskip]').onclick = () => { close(); store.set('tutorial', '1'); };
+  }
   // la isla pesa: se va bajando en segundo plano mientras ves el mapa
   setTimeout(() => import('./island.js'), 600);
   return { pick, drawMap };
