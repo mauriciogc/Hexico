@@ -66,7 +66,7 @@ export function grandesModels(ctx) {
   function zocaloOn(L, seed = 860, nb = null) {
     const g = new THREE.Group(), b = new Builder(), r = rnd(86);
     const own = L.outer;
-    if (own) L = { ...L, outer: (q, rr, k) => nb?.(q + DIRS[k][0], rr + DIRS[k][1]) || own(q, rr, k) };
+    if (own) L = { ...L, outer: (q, rr, k) => nb?.(q + DIRS[k][0], rr + DIRS[k][1], (k + 3) % 6) || own(q, rr, k) };
     if (L.outer) floorBlend(g, L.cells, L.outer, seed); else floor(g, L.cells, seed);
     const { cx, cz, P, k } = L;
     const cath = '#cbbfa8', cath2 = '#b8ab92', TZ = '#a65a48', CANT = '#e8dcc4', DARK = '#3a3028';

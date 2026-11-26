@@ -1,5 +1,6 @@
 // Une reglas (engine), mundo 3D (world) e interfaz (hud) en una isla jugable dentro de un contenedor.
-import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, QUEST_TERRAINS } from './engine.js';
+import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, QUEST_TERRAINS, isMulti, DIRS } from './engine.js';
+import { grandesModels } from './cdmx-grandes.js';
 import { cdmxModels } from './cdmx.js';
 import { otrosModels } from './bld-otros.js';
 import { ESPECIALES } from './especiales.js';
@@ -103,7 +104,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     hud.setForma(FORMAS[game.forma]);
     world.clear();
     // cada loseta con su giro original (así sus árboles y casas quedan igual que cuando se puso)
-    for (const t of game.tiles.values()) world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, make: t.rincon ? makeRincon(t.rincon, t.seed) : undefined }, false);
+    for (const t of game.tiles.values()) drawTile(t, false);
     if (resumed) for (const t of game.tiles.values()) {
       if (t.upgrade) world.setUpgrade(t.q, t.r, t.upgrade, t.center, false);
       if (t.building) world.setBuilding(t.q, t.r, t.building, false);
@@ -152,12 +153,33 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     if (conn.length === 1 && THROUGH_M.has(model)) conn.push((conn[0] + 3) % 6);
     return conn.sort((x, y) => x - y);
   }
-  const makeRincon = (id, seed) => {
+  // piezas grandes: su modelo a la medida (cdmx-grandes.js). nb lee de la isla qué terreno tiene de frente cada
+  // orilla de afuera (la pieza lo toma); sig() es la firma de eso, para redibujarla cuando cambie.
+  const GRANDE_OF = { zocalo: 'zocalo7' };
+  let grandes = null;
+  const TERRS = new Set(['grass', 'forest', 'field', 'water', 'town']);
+  function makeGrande(id, q, r) {
+    grandes ||= grandesModels(world.modelCtx);
+    const G = grandes[GRANDE_OF[id]];
+    const nbAt = (qL, rL, e) => { const n = game.tileAt(q + qL, r + rL); return n && !n.ghost && !n.fixed && TERRS.has(n.edges[e]) ? n.edges[e] : null; };
+    const make = () => G.make(nbAt);
+    make.model = 'grande'; make.multi = true;
+    make.sig = () => G.cells.flatMap(([a, b]) => DIRS.map(([dq, dr], k) => nbAt(a + dq, b + dr, (k + 3) % 6) || '-')).join('');
+    return make;
+  }
+  // con lugar (q, r): la pieza del tablero (grande si tiene huella); sin lugar: la de una loseta (miniaturas)
+  const makeRincon = (id, seed, q, r) => {
+    if (q !== undefined && isMulti(id) && GRANDE_OF[id]) return makeGrande(id, q, r);
     const model = rinconModel(id);
     const make = nb => { models ||= { ...otrosModels(world.modelCtx), ...cdmxModels(world.modelCtx) }; const fn = models[model]; return fn ? fn(seed, connFor(model, nb)) : world.modelCtx.tile(PIECES[id].edges, seed); };
     make.model = model;
     return make;
   };
+  // Dibuja una loseta del motor: las partes de una pieza grande no se dibujan (las dibuja su ancla)
+  function drawTile(t, animate = false) {
+    if (t.part) return world.addPart(t.q, t.r, t.part);
+    return world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, fixed: t.fixed && !t.multi, make: t.rincon ? makeRincon(t.rincon, t.seed, t.q, t.r) : undefined }, animate);
+  }
   // un rincón de la mano visto como loseta (para la vista previa y la miniatura)
   const rinconTile = (id, i) => ({ id: 'r-' + id + '-' + i, seed: 7, edges: PIECES[id].edges, joya: !RINCONES[id], rincon: id, make: makeRincon(id, 7) });
   const tileLike = () => sel?.kind === 'tile' || sel?.kind === 'rincon';
@@ -194,7 +216,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     hud.setQuests(game.quests());
     hud.setRetos(game.retos, game.tanda);
     // la joya escondida: contorno de lejos, pieza en blanco de cerca
-    world.setJoyaSpots(game.joyaInfo(), id => makeRincon(id, 7));
+    world.setJoyaSpots(game.joyaInfo(), (id, s) => makeRincon(id, 7, s.q, s.r));
     refreshReady();
     updateGhost();
     tut?.update();
@@ -353,8 +375,11 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     if (game.tandaJust) { const n = game.tandaJust; game.tandaJust = 0; setTimeout(() => { sfx.perfect(); hud.tandaDone(n); }, 1300 + just.length * 300); }
     // se conectó una joya escondida: entra a la isla con su modelo y se presenta
     for (const j of res.joyas || []) {
-      world.setJoyaSpots(game.joyaInfo(), id => makeRincon(id, 7));
-      world.addTile({ q: j.q, r: j.r, id: 'joya-' + j.id, seed: 7, edges0: PIECES[j.id].edges, rot: 0, make: makeRincon(j.id, 7) });
+      world.setJoyaSpots(game.joyaInfo(), (id, s) => makeRincon(id, 7, s.q, s.r));
+      // la pieza y, si es grande, sus demás celdas
+      const jt = game.tileAt(j.q, j.r);
+      if (jt?.multi) { for (const c of jt.cells) if (c.q !== j.q || c.r !== j.r) world.addPart(c.q, c.r, key(j.q, j.r)); drawTile(jt, true); }
+      else world.addTile({ q: j.q, r: j.r, id: 'joya-' + j.id, seed: 7, edges0: PIECES[j.id].edges, rot: 0, make: makeRincon(j.id, 7) });
       setTimeout(() => { world.confetti(j.q, j.r); sfx.perfect(); }, 350);
       hud.popup(j.q, j.r, '+' + j.points, 'bld big', 500, 1);
       // y sus losetas de regalo vuelan al montón
@@ -432,7 +457,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       if (t.building && w.building !== t.building) world.setBuilding(w.q, w.r, t.building, false);
     }
     for (const t of game.tiles.values()) if (!have.has(key(t.q, t.r))) {
-      world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, make: t.rincon ? makeRincon(t.rincon, t.seed) : undefined }, false);
+      drawTile(t, false);
       if (t.upgrade) world.setUpgrade(t.q, t.r, t.upgrade, t.center, false);
       if (t.building) world.setBuilding(t.q, t.r, t.building, false);
     }
@@ -570,7 +595,9 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
           if (!t) return;
           for (const k of game.candidates()) {
             const [q, r] = unkey(k);
-            for (let ro = 0; ro < 6; ro++) { const p = game.preview(q, r, rotateEdges(t.edges, ro)); if (!best || p.total > best.v) best = { v: p.total, sel: { kind: 'tile', index: i }, q, r, ro }; }
+            // pruebas: con api.towardJoya va directo hacia las joyas escondidas
+            const jd = api.towardJoya && game.joyaSpots.length ? Math.min(...game.joyaInfo().flatMap(j => j.cells).map(c => (Math.abs(c.q - q) + Math.abs(c.r - r) + Math.abs(c.q + c.r - q - r)) / 2)) * 40 : 0;
+            for (let ro = 0; ro < 6; ro++) { const p = game.preview(q, r, rotateEdges(t.edges, ro)), v = p.total - jd; if (!best || v > best.v) best = { v, sel: { kind: 'tile', index: i }, q, r, ro }; }
           }
         });
         if (game.buildingHand.length && (!best || s % 4 === 3)) {

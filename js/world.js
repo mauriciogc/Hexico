@@ -97,7 +97,8 @@ export function createWorld(container, style) {
   function neighborEdges(q, r, rot) {
     const world = DIRS.map(([dq, dr], k) => {
       const n = tiles.get(key(q + dq, r + dr));
-      return n ? rotateEdges(n.t.edges, n.rot)[(k + 3) % 6] : null;
+      // pieza grande (o parte de ella): neutral, la vecina se dibuja con lo suyo
+      return n && !n.t.part && !n.t.make?.multi ? rotateEdges(n.t.edges, n.rot)[(k + 3) % 6] : null;
     });
     return world.map((_, kl) => world[(kl + rot) % 6]);
   }
@@ -131,6 +132,26 @@ export function createWorld(container, style) {
 
   const tweens = [];
   const tween = (dur, fn, done) => tweens.push({ t: 0, dur, fn, done });
+  // Piezas grandes: su orilla toma el terreno de sus vecinas; make.sig() dice qué tiene alrededor y, si cambió,
+  // se redibuja (pocas por isla: se revisan todas).
+  function refreshMulti() {
+    for (const rec of tiles.values()) {
+      const m = rec.t.make; if (!m?.multi) continue;
+      const sig = m.sig?.() || ''; if (sig === rec.sig) continue;
+      rec.sig = sig; rec.inner.remove(rec.lm); rec.lm.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+      rec.lm = tileMeshes(rec.t, rec.inner, mats, false).lm;
+    }
+  }
+  // celda ocupada por una pieza grande que no es su ancla: no se dibuja nada (la dibuja el ancla)
+  function addPart(q, r, anchorKey) {
+    const group = new THREE.Group(); const { x, z } = hexToWorld(q, r); group.position.set(x, 0, z);
+    const inner = new THREE.Group(); group.add(inner); world.add(group);
+    const rec = { q, r, group, inner, lm: new THREE.Group(), wm: null, foam: null, t: { edges: Array(6).fill('x'), part: anchorKey }, rot: 0, building: null };
+    tiles.set(key(q, r), rec);
+    DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n && style.organic && !n.t.make && !n.t.part) rebuildTile(n); });
+    refreshMulti();
+    return rec;
+  }
 
   function addTile({ q, r, id, seed, edges0, rot, make, river, fixed }, animate = true) {
     const group = new THREE.Group();
@@ -142,11 +163,12 @@ export function createWorld(container, style) {
     let foam = null;
     if (style.sea) { foam = new THREE.Mesh(foamGeo, foamMat); foam.position.y = baseY - group.position.y + .01; group.add(foam); }
     world.add(group);
-    const rec = { q, r, group, inner, lm, wm, foam, t, rot, building: null };
+    const rec = { q, r, group, inner, lm, wm, foam, t, rot, building: null, sig: make?.multi ? make.sig?.() || '' : undefined };
     tiles.set(key(q, r), rec);
     // las vecinas se redibujan para que sus orillas embonen con la nueva
     // (y los rincones vecinos, para que sus calles se conecten)
-    DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n && (style.organic || n.t.make)) rebuildTile(n); });
+    DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n && !n.t.part && !n.t.make?.multi && (style.organic || n.t.make)) rebuildTile(n); });
+    refreshMulti();
     if (animate) {
       group.position.y = 1.7;
       inner.rotation.y += .35;
@@ -189,7 +211,8 @@ export function createWorld(container, style) {
     if (!rec) return;
     setReady(q, r, false);
     tiles.delete(k);
-    DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n && (style.organic || n.t.make)) rebuildTile(n); });
+    DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n && !n.t.part && !n.t.make?.multi && (style.organic || n.t.make)) rebuildTile(n); });
+    refreshMulti();
     const y0 = rec.group.position.y;
     tween(.25, kk => { rec.group.position.y = y0 + 1.2 * ease.in(kk); rec.group.scale.setScalar(1 - .7 * kk); }, () => {
       world.remove(rec.group);
@@ -389,18 +412,22 @@ export function createWorld(container, style) {
       if (joyaGs.has(k)) continue;
       const g = new THREE.Group(), { x, z } = hexToWorld(info.q, info.r);
       g.position.set(x, 0, z);
-      const make = info.near && makeFor?.(info.id);
+      const make = info.near && makeFor?.(info.id, info);
       if (make) {
         let m = null;
         try { m = make(modelCtx); } catch (e) { console.warn('joya', e); }
         setGround(null);
         if (m) { m.traverse(o => { if (o.isMesh) { o.material = joyaClay; o.castShadow = true; o.receiveShadow = true; } }); g.add(m); }
       } else {
-        const shade = new THREE.Mesh(joyaShadeGeo, joyaShadeMat); shade.position.set(.04, baseY + .03, .06); g.add(shade);
-        const ring = new THREE.Mesh(joyaRingGeo, joyaRingMat); ring.position.y = baseY + .06; g.add(ring);
+        // contorno de cada celda de su huella (las piezas grandes ocupan varias)
+        for (const c of info.cells || [{ q: info.q, r: info.r }]) {
+          const p = hexToWorld(c.q, c.r), ox = p.x - x, oz = p.z - z;
+          const shade = new THREE.Mesh(joyaShadeGeo, joyaShadeMat); shade.position.set(ox + .04, baseY + .03, oz + .06); g.add(shade);
+          const ring = new THREE.Mesh(joyaRingGeo, joyaRingMat); ring.position.set(ox, baseY + .06, oz); g.add(ring);
+        }
         g.userData.noOutline = true;
       }
-      g.userData.sig = `${info.id}|${info.near}`;
+      g.userData.sig = `${info.id}|${info.near}`; g.userData.ext = (info.cells?.length || 1) > 1 ? 3.2 : 1.5;
       world.add(g); joyaGs.set(k, g); changed = true;
     }
     if (changed) refreshFrame();
@@ -642,7 +669,7 @@ export function createWorld(container, style) {
     let ext = 1;
     for (const t of tiles.values()) { const { x, z } = hexToWorld(t.q, t.r); ext = Math.max(ext, Math.hypot(x - frame.cx, z - frame.cz)); }
     // las joyas escondidas también entran en el encuadre (si no, de lejos ni se ven)
-    for (const g of joyaGs.values()) ext = Math.max(ext, Math.hypot(g.position.x - frame.cx, g.position.z - frame.cz) + 1.5);
+    for (const g of joyaGs.values()) ext = Math.max(ext, Math.hypot(g.position.x - frame.cx, g.position.z - frame.cz) + (g.userData.ext || 1.5));
     frame.ext = ext;
     const sr = ext + 3;
     Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, near: .5, far: 60 });
@@ -899,7 +926,7 @@ export function createWorld(container, style) {
     destroy() { dead = true; ro.disconnect(); io.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
     get litOn() { return litOn; }, setLitOn(on) { litOn = on; localStorage.setItem('islas-marcos', on ? '1' : '0'); litKey = ''; },
     get litByTerrain() { return litByTerrain; }, setLitByTerrain(on) { litByTerrain = on; localStorage.setItem('islas-marcos-color', on ? '1' : '0'); litKey = ''; },
-    addTile, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, modelCtx, viewBuilding, viewEvolution, postal, thumbBuilding,
+    addTile, addPart, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, modelCtx, viewBuilding, viewEvolution, postal, thumbBuilding,
     get theta() { return cam.theta; }, get zoom() { return cam.zoom; }, setGhostTile, setGhostBuilding, setMarkers, confetti, project, clear, onFrame,
     hexCorner: corner,
     on(name, fn) { handlers[name] = fn; },
