@@ -18,76 +18,79 @@ export function grandesModels(ctx) {
   // piso de plaza en cada celda de la huella
   const floor = (g, cells, seed) => cells.forEach(([q, r], i) => { const t = tile(Array(6).fill('grass'), seed + i, PAVE, { hasBuilding: true, bare: true }); const p = hexToWorld(q, r); t.position.set(p.x, 0, p.z); g.add(t); });
 
-  // Zócalo en triángulo de 3: (0,0) arriba a la izquierda, (1,0) a la derecha, (0,1) abajo. El centro de la
-  // plancha es el vértice donde se juntan las tres (x .5, z .866).
-  const ZOCALO3 = [[0, 0], [1, 0], [0, 1]];
-  function zocalo3() {
+  // El Zócalo, armado sobre una huella: L = { cells, cx, cz (centro de la plancha), P (media plancha), k (tamaño
+  // de los edificios), templo: [x, z], trees: [[x, z]…] }. Alrededor de la plancha: Catedral y Sagrario al norte
+  // (−z), Palacio Nacional al oriente (+x), portales al poniente, Gobierno al sur y el Templo Mayor al noreste.
+  function zocaloOn(L, seed = 860) {
     const g = new THREE.Group(), b = new Builder(), r = rnd(86);
-    floor(g, ZOCALO3, 860);
-    const cx = .5, cz = .866;
+    floor(g, L.cells, seed);
+    const { cx, cz, P, k } = L;
     const cath = '#cbbfa8', cath2 = '#b8ab92', TZ = '#a65a48', CANT = '#e8dcc4', DARK = '#3a3028';
-    // la plancha: un cuadro grande de lajas con su orilla
-    const P = .52;
+    const box = (x, y, z, w, h, d, col, o) => b.shape('box', V(x, T + y * k, z), V(w * k, h * k, d * k), C(col), o);
+    // la plancha
     b.shape('box', V(cx, T - .004, cz), V(P * 2 + .06, .012, P * 2 + .06), C('#c9c0ab'));
     b.shape('box', V(cx, T, cz), V(P * 2, .01, P * 2), C('#ddd4c0'));
-    for (let k = -4; k <= 4; k++) { b.shape('box', V(cx + k * P / 4.5, T + .011, cz), V(.005, .002, P * 2), C('#c4bba6')); b.shape('box', V(cx, T + .011, cz + k * P / 4.5), V(P * 2, .002, .005), C('#c4bba6')); }
-
-    // la Catedral al norte, mirando a la plancha: nave larga, dos torres de tres cuerpos, portada y cúpula
-    const kz = cz - P - .2, kx = cx - .08;
-    b.shape('box', V(kx, T, kz - .06), V(.78, .3, .3), C(cath)); b.shape('box', V(kx, T + .3, kz - .06), V(.8, .02, .32), C(cath2));
-    b.shape('box', V(kx, T, kz + .1), V(.24, .4, .03), C(cath2));
-    b.shape('box', V(kx, T, kz + .118), V(.08, .16, .006), C('#4a3a2e'));
-    for (const dx of [-.07, .07]) b.shape('box', V(kx + dx, T + .2, kz + .118), V(.03, .08, .006), C('#4a3a2e'));
-    b.shape('prism3', V(kx, T + .44, kz + .1), V(.16, .05, .06), C(cath), { rot: E(-Math.PI / 2, 0, 0) });
+    const nl = Math.round(P * 9);
+    for (let i = -nl; i <= nl; i++) { b.shape('box', V(cx + i * P / nl, T + .011, cz), V(.005, .002, P * 2), C('#c4bba6')); b.shape('box', V(cx, T + .011, cz + i * P / nl), V(P * 2, .002, .005), C('#c4bba6')); }
+    // Catedral
+    const kz = cz - P - .2 * k, kx = cx - .08 * k;
+    box(kx, 0, kz - .06 * k, .78, .3, .3, cath); box(kx, .3, kz - .06 * k, .8, .02, .32, cath2);
+    box(kx, 0, kz + .1 * k, .24, .4, .03, cath2);
+    box(kx, 0, kz + .118 * k, .08, .16, .006, '#4a3a2e');
+    for (const dx of [-.07, .07]) box(kx + dx * k, .2, kz + .118 * k, .03, .08, .006, '#4a3a2e');
+    b.shape('prism3', V(kx, T + .44 * k, kz + .1 * k), V(.16 * k, .05 * k, .06 * k), C(cath), { rot: E(-Math.PI / 2, 0, 0) });
     for (const s of [-1, 1]) {
-      const x = kx + s * .3;
-      b.shape('box', V(x, T, kz + .07), V(.15, .4, .15), C(cath)); b.shape('box', V(x, T + .4, kz + .07), V(.165, .018, .165), C(cath2));
-      b.shape('box', V(x, T + .42, kz + .07), V(.12, .12, .12), C(cath));
-      for (const f of [-1, 1]) b.shape('box', V(x + f * .03, T + .45, kz + .132), V(.018, .06, .006), C(DARK));
-      b.shape('ico2', V(x, T + .54, kz + .07), V(.068, .1, .068), C('#b8a88e')); b.shape('cyl6', V(x, T + .63, kz + .07), V(.006, .06, .006), C('#5a4632'));
+      const x = kx + s * .3 * k, z = kz + .07 * k;
+      box(x, 0, z, .15, .4, .15, cath); box(x, .4, z, .165, .018, .165, cath2); box(x, .42, z, .12, .12, .12, cath);
+      for (const f of [-1, 1]) box(x + f * .03 * k, .45, z + .062 * k, .018, .06, .006, DARK);
+      b.shape('ico2', V(x, T + .54 * k, z), V(.068 * k, .1 * k, .068 * k), C('#b8a88e')); b.shape('cyl6', V(x, T + .63 * k, z), V(.006 * k, .06 * k, .006 * k), C('#5a4632'));
     }
-    b.shape('cyl12', V(kx, T + .3, kz - .12), V(.09, .07, .09), C(cath)); b.shape('ico2', V(kx, T + .37, kz - .12), V(.09, .1, .09), C('#c9b892')); b.shape('cone6', V(kx, T + .46, kz - .12), V(.022, .06, .022), C(cath));
-    // el Sagrario, rojizo, junto a la Catedral
-    const sx = kx + .55;
-    b.shape('box', V(sx, T, kz + .02), V(.26, .24, .22), C('#c8907a')); b.shape('box', V(sx, T, kz + .132), V(.14, .22, .006), C('#e8c8a8'));
-    for (let k = 0; k < 5; k++) b.shape('cone4', V(sx - .1 + k * .05, T + .24, kz + .12), V(.016, .05, .016), C('#c8907a'));
-
-    // el Palacio Nacional al oriente: largo, de tezontle, ventanas con marco de cantera y tres portadas
-    const px = cx + P + .17;
-    b.shape('box', V(px, T, cz), V(.22, .24, 1.1), C(TZ)); b.shape('box', V(px, T + .24, cz), V(.235, .025, 1.11), C(CANT));
-    for (let i = 0; i < 12; i++) for (const y of [T + .05, T + .15]) { const z = cz - .5 + i * .091; b.shape('box', V(px - .111, y - .005, z), V(.005, .07, .046), C(CANT)); b.shape('box', V(px - .114, y, z), V(.005, .05, .03), C('#3a3a3a')); }
-    for (const dz of [-.36, 0, .36]) { b.shape('box', V(px - .118, T, cz + dz), V(.012, .2, .1), C(CANT)); b.shape('box', V(px - .124, T, cz + dz), V(.005, .11, .055), C('#3a2a22')); }
-    b.shape('box', V(px, T + .26, cz), V(.09, .1, .09), C(CANT)); b.shape('box', V(px - .046, T + .29, cz), V(.005, .04, .03), C('#c8a040'));
-
-    // los portales al poniente (arquería) y el Gobierno al sur
-    const wx = cx - P - .14;
-    b.shape('box', V(wx, T, cz + .05), V(.18, .2, .86), C('#e0c8a8')); b.shape('box', V(wx, T + .2, cz + .05), V(.19, .02, .87), C(CANT));
-    for (let i = 0; i <= 8; i++) b.shape('box', V(wx + .094, T, cz - .35 + i * .1), V(.014, .1, .02), C(CANT));
-    b.shape('box', V(wx + .094, T + .1, cz + .05), V(.016, .025, .84), C(CANT));
-    const gz = cz + P + .14;
-    b.shape('box', V(cx - .12, T, gz), V(.74, .2, .18), C('#d8b8a0')); b.shape('box', V(cx - .12, T + .2, gz), V(.75, .02, .19), C(CANT));
-    for (let i = 0; i <= 8; i++) b.shape('box', V(cx - .46 + i * .085, T, gz - .094), V(.02, .1, .014), C(CANT));
-    b.shape('box', V(cx - .12, T + .1, gz - .094), V(.72, .025, .016), C(CANT));
-
-    // el Templo Mayor en la esquina libre (noreste): basamentos escalonados, excavados, con sus dos adoratorios
-    const tx = 1.55, tz = .3;
-    b.shape('box', V(tx, T - .03, tz), V(.5, .035, .42), C('#a8987c'));
-    for (let k = 0; k < 4; k++) b.shape('box', V(tx, T + k * .045 - .03, tz), V(.4 - k * .07, .045, .34 - k * .06), C(['#b9a688', '#c4b296', '#b3a084', '#c8b89c'][k]));
-    for (const s of [-1, 1]) { b.shape('box', V(tx + s * .05, T + .15, tz - .02), V(.07, .06, .07), C(s < 0 ? '#3e6e9a' : '#b84a3a')); }
-    b.shape('box', V(tx, T + .02, tz + .16), V(.06, .14, .04), C('#cbbba0'), { rot: E(-.6, 0, 0) });
-
-    // el asta con la bandera grande y gente en la plancha
-    b.shape('box', V(cx, T, cz), V(.12, .04, .12), C(CANT)); b.shape('cyl12', V(cx, T + .04, cz), V(.016, 1.15, .016), C('#e6e0d2'));
-    for (let i = 0; i < 30; i++) { const x = cx - .45 + r() * .9, z = cz - .45 + r() * .9; if (Math.hypot(x - cx, z - cz) < .1) continue; b.shape('cyl6', V(x, T, z), V(.012, .04, .012), C(['#3b6e8f', '#c8352e', '#fbf6ec', '#f6d36b', '#7fb8e0', '#e98a5b'][i % 6])); b.shape('oct1', V(x, T + .05, z), V(.011, .011, .011), C('#c9926a')); }
-    // jacarandas en las esquinas que quedan libres
-    for (const [x, z] of [[-.55, .25], [1.95, .95], [.95, 1.75], [-.5, 1.75], [1.55, 1.45]]) jacaranda(b, x, z, 1.1, r);
+    b.shape('cyl12', V(kx, T + .3 * k, kz - .12 * k), V(.09 * k, .07 * k, .09 * k), C(cath)); b.shape('ico2', V(kx, T + .37 * k, kz - .12 * k), V(.09 * k, .1 * k, .09 * k), C('#c9b892')); b.shape('cone6', V(kx, T + .46 * k, kz - .12 * k), V(.022 * k, .06 * k, .022 * k), C(cath));
+    // Sagrario
+    const sx = kx + .55 * k;
+    box(sx, 0, kz + .02 * k, .26, .24, .22, '#c8907a'); box(sx, 0, kz + .132 * k, .14, .22, .006, '#e8c8a8');
+    for (let i = 0; i < 5; i++) b.shape('cone4', V(sx + (-.1 + i * .05) * k, T + .24 * k, kz + .12 * k), V(.016 * k, .05 * k, .016 * k), C('#c8907a'));
+    // Palacio Nacional: tan largo como la plancha
+    const px = cx + P + .17 * k, PL = P * 2 + .1, nW = Math.round(PL / .09);
+    b.shape('box', V(px, T, cz), V(.22 * k, .24 * k, PL), C(TZ)); b.shape('box', V(px, T + .24 * k, cz), V(.235 * k, .025 * k, PL + .01), C(CANT));
+    for (let i = 0; i < nW; i++) for (const y of [.05, .15]) { const z = cz - PL / 2 + (i + .5) * PL / nW; b.shape('box', V(px - .111 * k, T + y * k - .005, z), V(.005, .07 * k, .046), C(CANT)); b.shape('box', V(px - .114 * k, T + y * k, z), V(.005, .05 * k, .03), C('#3a3a3a')); }
+    for (const f of [-.33, 0, .33]) { b.shape('box', V(px - .118 * k, T, cz + f * PL), V(.012, .2 * k, .1 * k), C(CANT)); b.shape('box', V(px - .124 * k, T, cz + f * PL), V(.005, .11 * k, .055 * k), C('#3a2a22')); }
+    box(px, .26, cz, .09, .1, .09, CANT); b.shape('box', V(px - .046 * k, T + .29 * k, cz), V(.005, .04 * k, .03 * k), C('#c8a040'));
+    // portales (poniente) y Gobierno (sur)
+    const wx = cx - P - .14 * k, WL = P * 1.65, nA = Math.round(WL / .1);
+    b.shape('box', V(wx, T, cz + .05), V(.18 * k, .2 * k, WL), C('#e0c8a8')); b.shape('box', V(wx, T + .2 * k, cz + .05), V(.19 * k, .02 * k, WL + .01), C(CANT));
+    for (let i = 0; i <= nA; i++) b.shape('box', V(wx + .094 * k, T, cz + .05 - WL / 2 + i * WL / nA), V(.014, .1 * k, .02), C(CANT));
+    b.shape('box', V(wx + .094 * k, T + .1 * k, cz + .05), V(.016, .025 * k, WL), C(CANT));
+    const gz = cz + P + .14 * k, GL = P * 1.42, nG = Math.round(GL / .085);
+    b.shape('box', V(cx - .12, T, gz), V(GL, .2 * k, .18 * k), C('#d8b8a0')); b.shape('box', V(cx - .12, T + .2 * k, gz), V(GL + .01, .02 * k, .19 * k), C(CANT));
+    for (let i = 0; i <= nG; i++) b.shape('box', V(cx - .12 - GL / 2 + i * GL / nG, T, gz - .094 * k), V(.02, .1 * k, .014), C(CANT));
+    b.shape('box', V(cx - .12, T + .1 * k, gz - .094 * k), V(GL, .025 * k, .016), C(CANT));
+    // Templo Mayor
+    const [tx, tz] = L.templo;
+    b.shape('box', V(tx, T - .03, tz), V(.5 * k, .035, .42 * k), C('#a8987c'));
+    for (let i = 0; i < 4; i++) b.shape('box', V(tx, T + i * .045 * k - .03, tz), V((.4 - i * .07) * k, .045 * k, (.34 - i * .06) * k), C(['#b9a688', '#c4b296', '#b3a084', '#c8b89c'][i]));
+    for (const s of [-1, 1]) b.shape('box', V(tx + s * .05 * k, T + .15 * k, tz - .02 * k), V(.07 * k, .06 * k, .07 * k), C(s < 0 ? '#3e6e9a' : '#b84a3a'));
+    b.shape('box', V(tx, T + .02, tz + .16 * k), V(.06 * k, .14 * k, .04 * k), C('#cbbba0'), { rot: E(-.6, 0, 0) });
+    // asta, bandera y gente
+    b.shape('box', V(cx, T, cz), V(.12 * k, .04, .12 * k), C(CANT)); b.shape('cyl12', V(cx, T + .04, cz), V(.016 * k, 1.15 * k, .016 * k), C('#e6e0d2'));
+    const nP = Math.round(P * P * 110);
+    for (let i = 0; i < nP; i++) { const x = cx - P * .88 + r() * P * 1.76, z = cz - P * .88 + r() * P * 1.76; if (Math.hypot(x - cx, z - cz) < .1 * k) continue; b.shape('cyl6', V(x, T, z), V(.012, .04, .012), C(['#3b6e8f', '#c8352e', '#fbf6ec', '#f6d36b', '#7fb8e0', '#e98a5b'][i % 6])); b.shape('oct1', V(x, T + .05, z), V(.011, .011, .011), C('#c9926a')); }
+    for (const [x, z] of L.trees) jacaranda(b, x, z, 1.1, r);
     g.add(mesh(b));
-    const fb = new Builder(); const W = .15, Hf = .24;
-    for (let k = 0; k < 3; k++) for (let j = 0; j < 2; j++) fb.shape('box', V(.02 + W / 2 + k * W, -Hf / 4 - j * Hf / 2, 0), V(W + .002, Hf / 2 + .002, .006), C(['#2f8a4e', '#ffffff', '#c8303a'][k]), { sway: .6 + k * .5 });
-    fb.shape('oct1', V(.02 + W * 1.5, -Hf / 2, .005), V(.026, .026, .005), C('#8a5a2a'));
-    const flag = mesh(fb); flag.position.set(cx, T + 1.17, cz); g.add(flag);
+    const fb = new Builder(); const W = .15 * k, Hf = .24 * k;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) fb.shape('box', V(.02 + W / 2 + i * W, -Hf / 4 - j * Hf / 2, 0), V(W + .002, Hf / 2 + .002, .006), C(['#2f8a4e', '#ffffff', '#c8303a'][i]), { sway: .6 + i * .5 });
+    fb.shape('oct1', V(.02 + W * 1.5, -Hf / 2, .005), V(.026 * k, .026 * k, .005), C('#8a5a2a'));
+    const flag = mesh(fb); flag.position.set(cx, T + 1.17 * k, cz); g.add(flag);
     g.userData.update = t => { flag.rotation.y = Math.sin(t * .4) * .5; };
     return g;
   }
-  return { zocalo3: { name: 'Zócalo', cells: ZOCALO3, make: zocalo3 } };
+  // las tres huellas: triángulo de 3, rombo de 4 y flor de 7
+  const Z3 = { cells: [[0, 0], [1, 0], [0, 1]], cx: .5, cz: .866, P: .52, k: 1, templo: [1.55, .3], trees: [[-.55, .25], [1.95, .95], [.95, 1.75], [-.5, 1.75], [1.55, 1.45]] };
+  const Z4 = { cells: [[0, 0], [1, 0], [0, 1], [1, 1]], cx: .75, cz: 1.299, P: .6, k: 1.15, templo: [1.92, .4], trees: [[-.5, -.15], [-.55, 2.0], [2.05, 2.55], [1.5, 3.05], [-.15, 2.5], [2.25, 1.25]] };
+  const Z7 = { cells: [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]], cx: 0, cz: .05, P: .95, k: 1.5, templo: [1.75, -1.05], trees: [[-1.85, -.9], [-1.95, .95], [1.95, 1.05], [-.2, 2.3], [.6, 2.2], [-.55, -2.2], [1.9, .1]] };
+  return {
+    zocalo3: { name: 'Zócalo · triángulo de 3', cells: Z3.cells, make: () => zocaloOn(Z3) },
+    zocalo4: { name: 'Zócalo · rombo de 4', cells: Z4.cells, make: () => zocaloOn(Z4) },
+    zocalo7: { name: 'Zócalo · flor de 7', cells: Z7.cells, make: () => zocaloOn(Z7) },
+  };
 }
