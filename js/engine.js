@@ -392,7 +392,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   // ---------- deshacer: foto de la partida antes de cada jugada (loseta, edificio o evolución) ----------
   const history = [];
-  const SCALARS = ['rinconHand', 'oficios', 'rinconesGot', 'joyaSpots', 'joyaCount', 'deck', 'tilePoints', 'placed', 'perfects', 'evolved', 'questCount', 'sinceQuest', 'ignored', 'questN', 'retos', 'tanda', 'retosHechos', 'good3', 'good4', 'scriptAt', 'joyaAt', 'over'];
+  const SCALARS = ['rinconHand', 'oficios', 'rinconesGot', 'joyaSpots', 'joyaCount', 'deck', 'tilePoints', 'placed', 'perfects', 'evolved', 'questCount', 'sinceQuest', 'ignored', 'questN', 'retos', 'tanda', 'retosHechos', 'good3', 'good4', 'evoPts', 'scriptAt', 'joyaAt', 'over'];
   // rehacer: lo deshecho se guarda aparte; cualquier jugada nueva lo borra
   const future = [];
   const capture = () => ({ tiles: [...g.tiles.values()].map(t => ({ ...t })), hand: g.hand.slice(), buildingHand: g.buildingHand.slice(), nextId, rand: rand.state(), ...Object.fromEntries(SCALARS.map(k => [k, g[k]])) });
@@ -610,7 +610,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     if (!auto) snapshot();
     const before = new Map([...g.tiles.values()].filter(t => t.building || t.rincon).map(t => [key(t.q, t.r), buildingScore(t)]));
     for (const c of ev.tiles) { const t = tileAt(c.q, c.r); t.upgrade = ev.kind; t.center = c.center; }
-    g.tilePoints += ev.points;
+    g.tilePoints += ev.points; g.evoPts = (g.evoPts || 0) + ev.points;
     g.evolved++;
     const bumps = [];
     for (const [k, v] of before) { const t = g.tiles.get(k), now = buildingScore(t); if (now !== v) bumps.push({ q: t.q, r: t.r, delta: now - v }); }
@@ -855,5 +855,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   const stars = () => starsFor(state, score());
   const retosDone = () => g.retosHechos;
-  return Object.assign(g, { tileAt, neighbors, candidates, preview, placeTile, previewBuilding, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, ignore, placeRincon, stars, goals: R.stars, rules: R });
+  // de dónde salieron los puntos (final de isla): losetas (orillas, perfectas, joyas), evoluciones, oficios y rincones, encargos y retos
+  const breakdown = () => { const evo = g.evoPts || 0, enc = g.questCount * QUEST_POINTS, ret = g.retosHechos * RETO_POINTS, bld = buildingPoints(); return { losetas: g.tilePoints - evo - enc - ret, evoluciones: evo, oficios: bld, encargos: enc, retos: ret }; };
+  return Object.assign(g, { tileAt, neighbors, candidates, preview, placeTile, previewBuilding, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, breakdown, ignore, placeRincon, stars, goals: R.stars, rules: R });
 }

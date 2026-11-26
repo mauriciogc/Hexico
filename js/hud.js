@@ -664,20 +664,41 @@ export function createHud(root, style, world, cb) {
         ${row(null, 'Estrellas', `${kchip(goals ? goals + ' puntos' : 'puntos', 'n')}<i>+</i>${kchip(`tanda de ${RETOS_N} retos`, 'rt')}`, `Hasta tres por puntos en cada isla, y una estrella de reto (verde) por cada tanda de ${RETOS_N} retos cumplida. Todas suman para abrir joyas.`)}
       </ul>`;
   }
+  // Controles: un teclado dibujado; las teclas que sirven van del color de lo que hacen y la leyenda de al lado,
+  // al pasar el ratón por un grupo, levanta sus teclas
+  function keysHelp() {
+    const AR = d => `<svg viewBox="0 0 24 24"><path d="${{ l: 'M15 5l-7 7 7 7', r: 'M9 5l7 7-7 7', u: 'M5 15l7-7 7 7', d: 'M5 9l7 7 7-7' }[d]}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const G = { gira: 'q e r', mano: '1 2 3 4 5 6 7 8 9 tab', lugar: 'left right up down enter space esc', undo: 'z x back', vista: 'a d w s c shift' };
+    const grp = k => Object.keys(G).find(g => G[g].split(' ').includes(k)) || '';
+    const key = (k, label = k.toUpperCase(), w = 1) => `<span class="k ${grp(k)}" style="--w:${w}">${label}</span>`;
+    const row = list => `<div class="kr">${list.map(x => Array.isArray(x) ? key(...x) : key(x)).join('')}</div>`;
+    const kb = `<div class="kb">
+      ${row([['esc', 'Esc', 1.25], '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', ['back', 'Borrar', 2]])}
+      ${row([['tab', 'Tab', 1.6], 'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', ['enter', 'Enter', 1.9]])}
+      ${row([['caps', 'Bloq', 1.9], 'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ñ', ['-', '', 1.6]])}
+      ${row([['shift', 'Mayús', 2.4], 'z', 'x', 'c', 'v', 'b', 'n', 'm', [',', ',', 1], ['.', '.', 1], ['shift2', 'Mayús', 2.1]])}
+      <div class="kr">${key('ctl', 'Ctrl', 1.5)}${key('alt', 'Alt', 1.3)}${key('space', 'espacio', 6.3)}${key('alt2', 'Alt', 1.3)}
+        <span class="arrows">${key('up', AR('u'))}<span>${key('left', AR('l'))}${key('down', AR('d'))}${key('right', AR('r'))}</span></span></div></div>`;
+    const leg = [
+      ['gira', 'Girar la loseta', 'Q, E o R. También tocando otra vez su pieza.'],
+      ['mano', 'Escoger de la mano', 'Del 1 al 9 cada pieza; Tab pasa a la siguiente.'],
+      ['lugar', 'Mover el lugar y poner', 'Flechas para moverte; Enter o espacio la pone; Esc cancela.'],
+      ['undo', 'Deshacer y rehacer', 'Z o Borrar deshace; X rehace.'],
+      ['vista', 'Mover la vista', 'A y D giran, W y S acercan, C centra la isla. Mayús + arrastrar mueve.'],
+    ];
+    const MOUSE = '<svg viewBox="0 0 40 52"><rect x="4" y="3" width="32" height="46" rx="16" fill="#fffaf0" stroke="#4a3a2a" stroke-width="2.4"/><path d="M20 3v17M4 20h32" stroke="#4a3a2a" stroke-width="2.4"/><rect x="17.5" y="9" width="5" height="8" rx="2.5" fill="#d9982f"/></svg>';
+    const PAD = '<svg viewBox="0 0 52 40"><rect x="3" y="3" width="46" height="34" rx="7" fill="#fffaf0" stroke="#4a3a2a" stroke-width="2.4"/><circle cx="21" cy="18" r="3.2" fill="#d9982f"/><circle cx="30" cy="18" r="3.2" fill="#d9982f"/></svg>';
+    return `<div class="keys2"><div class="kb-wrap">${kb}</div>
+      <ul class="kb-leg">${leg.map(([g, t, d]) => `<li data-g="${g}"><i class="sw ${g}"></i><div><b>${t}</b><span>${d}</span></div></li>`).join('')}</ul></div>
+      <div class="kb-ptr"><div>${MOUSE}<ul><li><b>Arrastrar</b> gira la vista</li><li><b>Clic derecho</b> y arrastrar la mueve</li><li><b>Rueda</b> acerca y aleja</li></ul></div>
+        <div>${PAD}<ul><li><b>Dos dedos</b> mueven la vista</li><li><b>Pellizcar</b> acerca y aleja</li><li><b>Clic y arrastrar</b> gira</li></ul></div></div>`;
+  }
   function showHelp() {
     const tabs = {
       combos: ['Combinaciones', comboHelp()],
       // qué necesita cada cosa: lo que se forma en la isla y lo que se gana para la colección
       gana: ['Premios', premioHelp()],
-      teclas: ['Controles', `
-        <div class="keys">
-          <span><kbd>R</kbd><kbd>E</kbd><kbd>Q</kbd></span><span>girar la loseta (o tocar otra vez su pieza)</span>
-          <span><kbd>Z</kbd><kbd>X</kbd></span><span>deshacer · rehacer</span>
-          <span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span><span>mover el lugar · <kbd>Enter</kbd> pone · <kbd>Esc</kbd> cancela</span>
-          <span><kbd>1</kbd>–<kbd>9</kbd><kbd>Tab</kbd></span><span>escoger de la mano</span>
-          <span><kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd></span><span>girar y acercar la vista · <kbd>C</kbd> la centra</span>
-        </div>
-        <p class="note">Trackpad: dos dedos mueven, pellizco acerca, clic y arrastrar gira. Ratón: arrastra para girar; clic derecho o Mayús para mover; rueda para acercar.</p>`],
+      teclas: ['Controles', keysHelp()],
     };
     // Ventana completa como la Colección: menú a la izquierda y la página con sus cuadros a la derecha
     const sh = openSheet(ui, { title: 'Ayuda', size: 'full', body: `<div class="cat2 help">
@@ -686,6 +707,8 @@ export function createHud(root, style, world, cb) {
     const page = sh.body.querySelector('.help-page');
     const show = k => {
       page.innerHTML = `<h3>${tabs[k][0]}</h3>${tabs[k][1]}`; page.scrollTop = 0;
+      const kb = page.querySelector('.kb');
+      page.querySelectorAll('.kb-leg li').forEach(li => { li.onmouseenter = () => kb.dataset.hl = li.dataset.g; li.onmouseleave = () => delete kb.dataset.hl; });
       sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', b.dataset.t === k));
     };
     sh.body.querySelectorAll('.cat-it').forEach(b => b.onclick = () => show(b.dataset.t));
@@ -714,27 +737,37 @@ export function createHud(root, style, world, cb) {
     const titles = ['Isla terminada', '¡Una estrella!', '¡Dos estrellas!', '¡Tres estrellas!'];
     const next = stats.goals[stats.stars], miss = next ? next - stats.score : 0;
     const joyas = (stats.newPro || []).map(id => Object.values(ESPECIALES).flatMap(E => E.pro).find(x => x.id === id)?.name).filter(Boolean);
-    const cells = [[stats.placed, 'losetas'], [stats.perfects, 'perfectas'], [stats.evolved, 'evoluciones'], [stats.quests, 'encargos'], [stats.buildings, 'oficios']];
+    const fmt = n => (n || 0).toLocaleString('es-MX');
+    const B = stats.breakdown || {}, parts = [['losetas', 'por losetas'], ['evoluciones', 'por evoluciones'], ['oficios', 'por oficios y rincones'], ['encargos', 'por encargos'], ['retos', 'por retos']].filter(([k]) => B[k] > 0);
+    const cells = [[stats.placed, 'losetas puestas'], [stats.perfects, 'perfectas'], [stats.evolved, 'evoluciones'], [stats.quests, 'encargos'], [stats.buildings, 'oficios puestos'], [stats.retosN, 'retos cumplidos']];
+    const tdone = (stats.retos || []).filter(r => r.done).length;
+    const IC_NEW = '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 3.5v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const IC_MAP = '<svg viewBox="0 0 24 24"><path d="M12 3.5l7.4 4.25v8.5L12 20.5l-7.4-4.25v-8.5z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 12l7.4-4.25M12 12v8.5M12 12L4.6 7.75" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
     ui.classList.add('ended');
-    const { m } = modal(`<div class="go">
-      <div class="go-stars">${stats.goals.map((g, i) => `<span class="${i < stats.stars ? 'on' : ''}" style="--d:${.9 + i * .35}s">${STAR}<b>${g}</b></span>`).join('')}</div>
+    const { m } = modal(`<div class="go go2">
+      <div class="go-rib${stats.best ? ' new' : ''}"><span>${stats.best ? '¡Nuevo récord!' : `Récord: ${fmt(stats.record)}`}</span></div>
+      <div class="go-stars">${stats.goals.map((g, i) => `<span class="${i < stats.stars ? 'on' : ''}" style="--d:${.9 + i * .35}s">${STAR}<b>${fmt(g)}</b></span>`).join('')}</div>
       <h2 class="go-title">${titles[stats.stars] || titles[0]}</h2>
-      <div class="go-score"><b>0</b><span>puntos</span></div>
-      <div class="go-rec${stats.best ? ' new' : ''}">${stats.best ? '¡Nuevo récord!' : `Récord: ${stats.record ?? 0}`}${next && miss > 0 ? ` · te faltaron <b>${miss}</b> para la siguiente estrella` : ''}</div>
-      ${(stats.retos || []).length ? `<div class="go-retos"><h5>Cumpliste <b>${stats.retosN}</b> ${stats.retosN === 1 ? 'reto' : 'retos'}${stats.tanda ? ` · ${stats.tanda} ${stats.tanda === 1 ? 'tanda completa' : 'tandas completas'}` : ''}</h5>
-        <div class="tbar">${stats.retos.map(r => `<i class="${r.done ? 'on' : ''}"></i>`).join('')}<span>tanda ${(stats.tanda || 0) + 1}: ${stats.retos.filter(r => r.done).length} de ${stats.retos.length}</span></div></div>` : ''}
-      <div class="go-stats">${cells.map(([n, t]) => `<div><b>${n ?? 0}</b><span>${t}</span></div>`).join('')}</div>
-      ${stats.gained ? `<div class="go-gain">${STAR}<span>+${stats.gained} ${stats.gained === 1 ? 'estrella' : 'estrellas'} para tu colección${stats.tanda ? ` <em>(${stats.stars} por puntos, ${stats.tanda} de reto)</em>` : ''}${stats.total ? `<small>Llevas <b>${stats.total}</b> en ${stats.state} · abren joyas</small>` : ''}</span></div>` : ''}
-      ${joyas.length ? `<div class="go-new">Nueva joya: <b>${joyas.join(', ')}</b></div>` : ''}
-      ${stats.nextJoya ? `<div class="go-next"><span class="ph"><img src="${stats.nextJoya.img}" alt="">${LOCK}</span><div><span>Siguiente joya</span><b>${stats.nextJoya.name}</b>
-        <div class="bar"><i style="--k:${Math.round(100 * (stats.nextJoya.have - stats.nextJoya.prev) / (stats.nextJoya.need - stats.nextJoya.prev))}%"></i></div>
-        <em>${stats.nextJoya.need - stats.nextJoya.have === 1 ? 'Te falta 1 estrella' : `Te faltan ${stats.nextJoya.need - stats.nextJoya.have} estrellas`}</em></div></div>` : ''}
-      <div class="go-btns">${onExit ? '<button class="hud-btn wide alt" data-exit>Volver al mapa</button>' : ''}<button class="hud-btn wide" data-new>Otra isla</button></div></div>`);
+      <div class="go-pts${parts.length ? '' : ' solo'}"><div class="go-score"><b>0</b><span>puntos</span></div>
+        ${parts.length ? `<svg class="brace" viewBox="0 0 14 100" preserveAspectRatio="none"><path d="M12 2C6 2 7 8 7 20v18c0 8-2 12-5 12 3 0 5 4 5 12v18c0 12-1 18 5 18" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
+        <ul class="go-parts">${parts.map(([k, t]) => `<li><b>${fmt(B[k])}</b> ${t}</li>`).join('')}</ul>` : ''}</div>
+      ${next && miss > 0 ? `<p class="go-miss">Te faltaron <b>${fmt(miss)}</b> para la siguiente estrella</p>` : ''}
+      <div class="go-box go-nums">${cells.map(([n, t]) => `<div><b>${fmt(n)}</b><span>${t}</span></div>`).join('')}</div>
+      <div class="go-box go-col">
+        ${stats.gained ? `<div class="go-gain"><span class="st">${STAR}</span><div><b>+${stats.gained} ${stats.gained === 1 ? 'estrella' : 'estrellas'} para tu colección</b><small>${stats.stars} de puntos${stats.tanda ? ` · ${stats.tanda} de reto` : ''}${stats.total ? ` · llevas ${stats.total} en ${stats.state}` : ''}</small></div></div>`
+          : `<div class="go-gain none"><div><b>Sin estrellas esta vez</b><small>La primera sale a los ${fmt(stats.goals[0])} puntos.</small></div></div>`}
+        ${(stats.retos || []).length ? `<div class="go-tanda"><span>Retos · tanda ${(stats.tanda || 0) + 1}</span><span class="tbar">${stats.retos.map(r => `<i class="${r.done ? 'on' : ''}"></i>`).join('')}</span><em>${tdone} de ${stats.retos.length}</em></div>` : ''}
+        ${joyas.length ? `<div class="go-new">Nueva joya: <b>${joyas.join(', ')}</b></div>` : ''}
+        ${stats.nextJoya ? `<div class="go-next"><span class="ph"><img src="${stats.nextJoya.img}" alt="">${LOCK}</span><div><span>Siguiente joya</span><b>${stats.nextJoya.name}</b>
+          <div class="bar"><i style="--k:${Math.round(100 * (stats.nextJoya.have - stats.nextJoya.prev) / Math.max(1, stats.nextJoya.need - stats.nextJoya.prev))}%"></i></div>
+          <em>${stats.nextJoya.need - stats.nextJoya.have === 1 ? 'Te falta 1 estrella' : `Te faltan ${stats.nextJoya.need - stats.nextJoya.have} estrellas`}</em></div></div>` : ''}
+      </div>
+      <div class="go-box go-btns2">${onExit ? `<button class="go-b alt" data-exit><span class="ic">${IC_MAP}</span>Volver al mapa</button>` : ''}<button class="go-b" data-new><span class="ic">${IC_NEW}</span>Otra isla</button></div></div>`);
     const bg = m.parentElement;
     bg.classList.add('locked', 'go-bg');
     const el = m.querySelector('.go-score b');
     const t0 = performance.now();
-    const tick = now => { const k = Math.min(1, (now - t0) / 1200); el.textContent = Math.round((stats.score || 0) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(tick); };
+    const tick = now => { const k = Math.min(1, (now - t0) / 1200); el.textContent = Math.round((stats.score || 0) * (1 - (1 - k) ** 3)).toLocaleString('es-MX'); if (k < 1) requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
     const leave = fn => { bg.remove(); ui.classList.remove('ended'); fn(); };
     m.querySelector('[data-new]').onclick = () => leave(onNew);

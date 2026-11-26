@@ -17,10 +17,13 @@ addEventListener('keydown', e => activeIsland?.key(e));
 // Progreso por estado (estrellas y récord), guardado en el navegador. Lo lee también el mapa de entrada.
 
 export const progress = () => box.getJSON('progreso', {});
-function saveProgress(state, score, stars, retos = 0) {
+function saveProgress(state, score, stars, retos = 0, game = null) {
   const p = progress(), o = { stars: 0, best: 0, played: 0, starsTotal: 0, ...p[state] };
   // starsTotal: todas las estrellas ganadas en el estado, las de puntos y las de retos (abren las joyas)
-  p[state] = { ...o, stars: Math.max(o.stars, stars), best: Math.max(o.best, score), played: o.played + 1, starsTotal: o.starsTotal + stars + retos };
+  // totals: lo de todas las islas sumado (tablero de la Colección)
+  const t = { ...(o.totals || {}) }, add = (k, n) => { t[k] = (t[k] || 0) + (n || 0); };
+  if (game) { add('tiles', game.placed); add('retos', game.retosHechos); add('tandas', retos); add('encargos', game.questCount); add('evoluciones', game.evolved); add('perfectas', game.perfects); add('tres', stars === 3 ? 1 : 0); }
+  p[state] = { ...o, stars: Math.max(o.stars, stars), best: Math.max(o.best, score), played: o.played + 1, starsTotal: o.starsTotal + stars + retos, totals: t };
   box.setJSON('progreso', p);
   return { ...o, newBest: score > o.best, newStars: stars > o.stars };
 }
@@ -378,7 +381,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     if (game.over && !TUTO) {
       sfx.over();
       savePostal();
-      const s = game.score(), stars = game.stars(), retosN = game.retosDone(), tanda = game.tanda, before = unlocked(state), was = saveProgress(state, s, stars, tanda);
+      const s = game.score(), stars = game.stars(), retosN = game.retosDone(), tanda = game.tanda, before = unlocked(state), was = saveProgress(state, s, stars, tanda, game);
       // la siguiente joya por abrir: cuántas estrellas llevas y cuántas pide
       const total = was.starsTotal + stars + tanda, nj = (ESPECIALES[state]?.pro || []).filter(x => x.stars > total).sort((a, b) => a.stars - b.stars)[0];
       const nextJoya = nj && { name: nj.name, need: nj.stars, have: total, prev: Math.max(0, ...(ESPECIALES[state].pro.filter(x => x.stars <= total).map(x => x.stars))), img: world.thumbModel('r-' + nj.id, makeRincon(nj.id, 7)) };
@@ -391,7 +394,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
         }
         hud.gameOver({
           score: s, stars, goals: game.goals, best: was.newBest, record: Math.max(was.best, s), placed: game.placed, perfects: game.perfects,
-          evolved: game.evolved, quests: game.questCount, newPro, retos: game.retos, retosN, tanda, nextJoya, gained: stars + tanda, total, state, buildings: [...game.tiles.values()].filter(t => t.building).length,
+          evolved: game.evolved, quests: game.questCount, newPro, retos: game.retos, retosN, tanda, nextJoya, gained: stars + tanda, total, state, breakdown: game.breakdown(), buildings: [...game.tiles.values()].filter(t => t.building).length,
         }, () => newGame(nextSeed()), opts.onExit);
       }, 1400 + res.earned.length * 100);
     }

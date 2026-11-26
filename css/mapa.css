@@ -221,3 +221,21 @@
 .mp-link{border:none;background:none;padding:6px 4px;font-family:var(--display);font-size:17px;color:var(--ink-2);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:5px;text-decoration-thickness:2px}
 .mp-link:hover{color:var(--ink);text-decoration-color:var(--ink-3)}
 .mp-link:focus-visible{outline:2.5px solid var(--gold);outline-offset:2px;border-radius:6px}
+/* ficha: el récord como lo importante (con las estrellas de esa isla) y la Colección como segundo botón grande */
+.mp-rec{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"lbl lbl" "num st" "pts st";align-items:end;column-gap:14px;margin:6px 26px 2px;padding:14px 0 12px;border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line)}
+.mp-rec .lbl{grid-area:lbl;font-size:14px;font-weight:600;color:var(--ink-3)}
+.mp-rec b{grid-area:num;font-family:var(--display);font-weight:400;font-size:46px;line-height:1;color:var(--gold-ink);font-variant-numeric:tabular-nums}
+.mp-rec .pts{grid-area:pts;font-size:14px;font-weight:600;color:var(--ink-2)}
+.mp-rec .mp-stars{grid-area:st;justify-self:end;align-self:center}
+.mp-rec .mp-stars i{width:28px;height:28px}
+.mp-rec.none{grid-template-areas:"lbl" "pts";row-gap:2px}
+.mp-rec.none .lbl{font-family:var(--display);font-weight:400;font-size:19px;color:var(--ink)}
+.mp-col{display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:8px;width:calc(100% - 52px);margin:10px 26px 0;padding:14px 18px 14px;border:none;border-radius:var(--r-btn);background:var(--paper-2);box-shadow:var(--edge);cursor:pointer;text-align:left;transition:transform .2s var(--t),background .15s}
+.mp-col:hover{background:color-mix(in srgb,var(--gold) 14%,var(--paper))}
+.mp-col:active{transform:scale(.97)}
+.mp-col:focus-visible{outline:2.5px solid var(--gold);outline-offset:2px}
+.mp-col .t{font-family:var(--display);font-size:20px;color:var(--ink)}
+.mp-col .n{font-size:14px;font-weight:600;color:var(--ink-2)}
+.mp-col .n b{font-family:var(--display);font-weight:400;font-size:17px;color:var(--ink)}
+.mp-col .bar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--paper-3);overflow:hidden}
+.mp-col .bar i{display:block;height:100%;border-radius:4px;background:var(--gold)}

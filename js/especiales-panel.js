@@ -3,7 +3,8 @@
 // o «en isla», y la ficha de la pieza a la derecha (qué es, qué suma, cómo se consigue). El menú y la ficha se
 // pueden ocultar para ver la pieza en grande. Lo bloqueado se ve apagado con candado.
 // También aquí: la presentación de una pieza recién abierta (revealPiece / showReveal).
-import { ESPECIALES, basicos, unlocked, oficiosVistos } from './especiales.js';
+import { ESPECIALES, basicos, unlocked, oficiosVistos, resumen } from './especiales.js';
+import { STAR } from './hud.js';
 import { enqueue } from './cola.js';
 import { BUILDINGS, PIECES, EVOLUTIONS, DIRS, STATE_RULES } from './engine.js';
 import { openSheet } from './sheet.js';
@@ -125,7 +126,7 @@ export function openEspeciales(host, state) {
     title: `Colección de ${state}`, size: 'full',
     sub: `${pieces.filter(x => x.open).length} de ${pieces.length} piezas abiertas`,
     body: `<div class="cat2${prefs.nav ? '' : ' no-nav'}${prefs.info ? '' : ' no-info'}">
-      <nav class="cat-nav"><h6 class="cat-kind">Se ganan y se guardan</h6>${['o', 'r', 'j'].map(sec).join('')}
+      <nav class="cat-nav"><button class="cat-sum" data-sum>Resumen</button><h6 class="cat-kind">Se ganan y se guardan</h6>${['o', 'r', 'j'].map(sec).join('')}
         <h6 class="cat-kind">Se forman en cada isla</h6>${sec('e')}</nav>
       <section class="cat-stage">
         <button class="cat-tg nav" data-tg="nav" title="Ocultar o ver la lista">${PANEL}</button>
@@ -136,7 +137,7 @@ export function openEspeciales(host, state) {
         <button class="cat-arrow prev hx" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button class="cat-arrow next hx" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </section>
-      <article class="cat-info"></article></div>`,
+      <article class="cat-info"></article><div class="cat-dash"></div></div>`,
     onClose: () => viewer?.stop(),
   });
   const root = sh.body.querySelector('.cat2'), stage = sh.body.querySelector('.cat-stage'), info = sh.body.querySelector('.cat-info');
@@ -150,7 +151,7 @@ export function openEspeciales(host, state) {
   const save = () => store.setJSON('coleccion-vista', { nav: prefs.nav, info: prefs.info });
   function render() {
     const x = items[cur];
-    sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', +b.dataset.i === cur));
+    sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', +b.dataset.i === cur && !root.classList.contains('dash')));
     // si su sección está plegada, se abre para que se vea cuál es
     const sec = sh.body.querySelector(`.cat-sec[data-t="${x.tier}"]`);
     if (sec.classList.contains('fold')) toggleSec(x.tier, false);
@@ -195,15 +196,38 @@ export function openEspeciales(host, state) {
     prefs.fold = prefs.fold.filter(x => x !== t).concat(fold ? [t] : []);
   }
   sh.body.querySelectorAll('.cat-h').forEach(b => b.onclick = () => toggleSec(b.parentElement.dataset.t));
-  sh.body.querySelectorAll('.cat-it').forEach(b => b.onclick = () => { cur = +b.dataset.i; render(); });
+  sh.body.querySelectorAll('.cat-it').forEach(b => b.onclick = () => { cur = +b.dataset.i; dash(false); render(); });
+  // Resumen: la entrada de la Colección (estrellas, lo abierto de cada tipo y lo de todas tus islas)
+  const dashEl = sh.body.querySelector('.cat-dash'), sumB = sh.body.querySelector('[data-sum]');
+  function dash(on) {
+    root.classList.toggle('dash', on); sumB.classList.toggle('sel', on);
+    if (on) sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.remove('sel'));
+    if (!on) return;
+    const R = resumen(state), nj = R.nextJoya, prev = Math.max(0, ...E.pro.filter(x => x.stars <= R.stars).map(x => x.stars));
+    const kind = (t, name, o, note) => `<button class="cd-kind t-${t}" data-go="${t}"><span class="nm">${name}</span><span class="ct"><b>${o.have}</b> de ${o.total}</span><i class="pr"><i style="width:${o.have / Math.max(1, o.total) * 100}%"></i></i><small>${note}</small></button>`;
+    const n = (v, label) => `<div><b>${(v || 0).toLocaleString('es-MX')}</b><span>${label}</span></div>`;
+    dashEl.innerHTML = `<div class="cd">
+      <header class="cd-stars"><span class="st">${STAR}</span><div><b>${R.stars}</b><span>${R.stars === 1 ? 'estrella juntada' : 'estrellas juntadas'} en ${state}</span><small>De puntos (hasta tres por isla) y de retos (una por tanda). Abren las joyas.</small></div>
+        ${nj ? `<div class="cd-next"><span>Siguiente joya: <b>${nj.name}</b></span><i class="pr"><i style="width:${Math.round(100 * (R.stars - prev) / Math.max(1, nj.stars - prev))}%"></i></i><small>${nj.stars - R.stars === 1 ? 'Te falta 1 estrella' : `Te faltan ${nj.stars - R.stars} estrellas`}</small></div>` : '<div class="cd-next"><span>Ya abriste todas las joyas.</span></div>'}</header>
+      <h4>Abiertas</h4>
+      <div class="cd-kinds">${kind('o', 'Oficios', R.oficios, 'Salen con puntos')}${kind('r', 'Rincones', R.rincones, 'Se abren con logros')}${kind('j', 'Joyas', R.joyas, 'Se abren con estrellas')}</div>
+      <h4>Tus islas en ${state}</h4>
+      <div class="cd-nums">${n(R.played, R.played === 1 ? 'isla jugada' : 'islas jugadas')}${n(R.best, 'puntos en tu mejor isla')}${n(R.tres, 'islas de tres estrellas')}${n(R.tiles, 'losetas puestas')}
+        ${n(R.retos, 'retos cumplidos')}${n(R.tandas, 'tandas completas')}${n(R.encargos, 'encargos cumplidos')}${n(R.evoluciones, 'evoluciones')}</div>
+      ${R.played && !R.tiles ? '<p class="cd-note">Las cuentas de losetas, retos y encargos empiezan a sumar desde tu siguiente isla.</p>' : ''}
+    </div>`;
+    dashEl.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const i = items.findIndex(x => x.tier === b.dataset.go && x.open); cur = i >= 0 ? i : items.findIndex(x => x.tier === b.dataset.go); dash(false); render(); });
+  }
+  sumB.onclick = () => dash(true);
   sh.body.querySelectorAll('.cat-mode button').forEach(b => b.onclick = () => { mode = b.dataset.m; render(); });
   sh.body.querySelectorAll('.cat-tg').forEach(b => b.onclick = () => { const k = b.dataset.tg; prefs[k] = !prefs[k]; root.classList.toggle('no-' + k, !prefs[k]); save(); });
-  sh.body.querySelector('.prev').onclick = () => { cur = (cur - 1 + items.length) % items.length; render(); };
-  sh.body.querySelector('.next').onclick = () => { cur = (cur + 1) % items.length; render(); };
+  sh.body.querySelector('.prev').onclick = () => { dash(false); cur = (cur - 1 + items.length) % items.length; render(); };
+  sh.body.querySelector('.next').onclick = () => { dash(false); cur = (cur + 1) % items.length; render(); };
   // flechas del teclado: anterior y siguiente
   const onKey = e => { if (!sh.el.isConnected) return removeEventListener('keydown', onKey, true); if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); sh.body.querySelector('.prev').click(); } if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); sh.body.querySelector('.next').click(); } };
   addEventListener('keydown', onKey, true);
   render();
+  dash(true);
   return ready;
 }
 

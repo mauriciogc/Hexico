@@ -7,7 +7,7 @@ import { ESTADOS } from './estados.js';
 import { STATE_RULES } from './engine.js';
 import { STAR } from './hud.js';
 import * as store from './store.js';
-import { ESPECIALES } from './especiales.js';
+import { ESPECIALES, resumen } from './especiales.js';
 import { LOCK, GEAR, CLOSE } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
@@ -93,12 +93,17 @@ export function createMap(root, gameEl) {
     card.innerHTML = `
       ${coverHTML(k, open)}
       <button class="mp-close" data-close aria-label="Cerrar">${CLOSE}</button>
-      <span class="mp-k">${k}</span>
       <h2>${s[1]}</h2>
       <p>${s[5]}.</p>
-      ${open ? `<div class="mp-goal">${stars(p?.stars || 0, 'big')}<span>${p?.best ? `Récord: <b>${p.best}</b>` : 'Gana hasta tres estrellas'}${p?.starsTotal ? `<br>Juntadas en ${k}: <b>${p.starsTotal}</b> ${p.starsTotal === 1 ? 'estrella' : 'estrellas'}` : ''}</span></div>
+      ${open ? `${(() => {
+        // récord: el número grande, y las estrellas que sacó esa isla junto a él (así se sabe de qué son)
+        const R = resumen(k);
+        return R.best ? `<div class="mp-rec"><span class="lbl">Tu mejor isla</span><b>${R.best.toLocaleString('es-MX')}</b><span class="pts">puntos</span>${stars(R.bestStars, 'rec')}</div>`
+          : `<div class="mp-rec none"><span class="lbl">Todavía no juegas aquí</span><span class="pts">Cada isla da hasta tres estrellas.</span></div>`;
+      })()}
         <button class="mp-btn" data-play>${loading ? 'Cargando…' : midGame ? 'Seguir jugando' : 'Jugar'}</button>
-        <div class="mp-links">${midGame ? '<button class="mp-link" data-new>Isla nueva</button>' : ''}${midGame && ESPECIALES[k] ? '<i>·</i>' : ''}${ESPECIALES[k] ? '<button class="mp-link" data-col>Colección</button>' : ''}</div>
+        ${ESPECIALES[k] ? (() => { const R = resumen(k); return `<button class="mp-col" data-col><span class="t">Colección</span><span class="n"><b>${R.have}</b> de ${R.total} piezas</span><span class="bar"><i style="width:${Math.round(100 * R.have / Math.max(1, R.total))}%"></i></span></button>`; })() : ''}
+        ${midGame ? '<div class="mp-links"><button class="mp-link" data-new>Empezar otra isla</button></div>' : ''}
 `
       : `<div class="mp-soon">Se abre al ganar estrellas en los estados vecinos.</div>`}`;
     card.classList.remove('in'); void card.offsetWidth; card.classList.add('in');

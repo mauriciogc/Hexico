@@ -91,3 +91,19 @@ export function markOficio(state, id) {
   have.add(id); all[state] = { ...p, oficios: [...have] }; store.setJSON('progreso', all);
   return true;
 }
+
+// Resumen del estado (ficha del mapa y tablero de la Colección): lo abierto de cada tipo, las estrellas
+// juntadas y los totales de todas las islas jugadas (los guarda saveProgress en island.js).
+export function resumen(state) {
+  const p = read()[state] || {}, E = ESPECIALES[state] || { medianos: [], pro: [] }, open = unlocked(state), ofs = oficiosVistos(state);
+  const of = basicos(state), next = E.pro.filter(x => x.stars > (p.starsTotal || 0)).sort((a, b) => a.stars - b.stars)[0];
+  const oficios = { have: of.filter(x => ofs.has(x.id)).length, total: of.length };
+  const rincones = { have: E.medianos.filter(x => open.has(x.id)).length, total: E.medianos.length };
+  const joyas = { have: E.pro.filter(x => open.has(x.id)).length, total: E.pro.length };
+  const t = p.totals || {};
+  return {
+    oficios, rincones, joyas, have: oficios.have + rincones.have + joyas.have, total: oficios.total + rincones.total + joyas.total,
+    stars: p.starsTotal || 0, best: p.best || 0, bestStars: p.stars || 0, played: p.played || 0, nextJoya: next,
+    tiles: t.tiles || 0, retos: t.retos || 0, tandas: t.tandas || 0, encargos: t.encargos || 0, evoluciones: t.evoluciones || 0, perfectas: t.perfectas || 0, tres: t.tres || 0,
+  };
+}
