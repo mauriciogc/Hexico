@@ -359,7 +359,8 @@ export function createHud(root, style, world, cb) {
       const p = world.project(+e.dataset.q, +e.dataset.r, .15), w = e.offsetWidth + 6, h = e.offsetHeight + 4;
       const out = p.x < 10 || p.x > W - 10 || p.y < 90 || p.y > H - 150;
       e.classList.toggle('edge', out);
-      items.push({ e, x: p.x - w / 2, y: out ? Math.max(90, Math.min(H - 150 - h, p.y)) : p.y, w, h, edge: out });
+      const x = Math.max(6, Math.min(W - w - 6, p.x - w / 2)), y = out ? Math.max(90, Math.min(H - 150 - h, p.y)) : p.y;
+      e.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     }
     items.sort((a, b) => b.y - a.y);
     const placed = [], gap = 4;
@@ -399,29 +400,22 @@ export function createHud(root, style, world, cb) {
       const e = h('div', 'evo');
       Object.assign(e.dataset, { k: g.key, q: g.center.q, r: g.center.r, sig: sigOf(g) });
       const ignore = ev => { ev.stopPropagation(); g.options.forEach(o => o.ids.forEach(id => cb.ignore?.(id))); };
-      // una opción: la píldora completa y la × aparte. Varias: «↑ N» que abre la lista
-      if (g.options.length === 1) {
-        const o = g.options[0], pill = h('div', 'pill', UP), b = h('button', '', label(o));
-        b.title = o.text;
-        b.onclick = ev => { ev.stopPropagation(); cb.evolve(o.ids); };
-        pill.appendChild(b); e.appendChild(pill);
-        const x = h('button', 'x', X); x.title = 'Dejarla así'; x.onclick = ignore; e.appendChild(x);
-      } else {
-        const pill = h('div', 'pill'), b = h('button', 'more', `${UP}<b>${g.options.length}</b>`);
-        b.title = 'Puede evolucionar de ' + g.options.length + ' formas';
-        b.setAttribute('aria-expanded', 'false');
-        b.onclick = ev => { ev.stopPropagation(); const on = !e.classList.contains('open'); e.classList.toggle('open', on); b.setAttribute('aria-expanded', String(on)); };
-        pill.appendChild(b); e.appendChild(pill);
-        const list = h('div', 'evo-list');
-        for (const o of g.options) {
-          const it = h('button', '', label(o));
-          it.title = o.text;
-          it.onclick = ev => { ev.stopPropagation(); cb.evolve(o.ids); };
-          list.appendChild(it);
-        }
-        const x = h('button', 'x wide', `${X}<span>Dejarla así</span>`); x.onclick = ignore; list.appendChild(x);
-        e.appendChild(list);
+      // siempre en ícono: «↑ N» (N = cuántas formas) con su × al lado; al tocarlo abre la lista
+      const n = g.options.reduce((a, o) => a + 1, 0);
+      const pill = h('div', 'pill'), b = h('button', 'more', `${UP}<b>${n}</b>`);
+      b.title = g.options.map(o => `${o.name}${o.n > 1 ? ' ×' + o.n : ''} +${o.points}`).join(' · ');
+      b.setAttribute('aria-expanded', 'false');
+      b.onclick = ev => { ev.stopPropagation(); const on = !e.classList.contains('open'); e.classList.toggle('open', on); b.setAttribute('aria-expanded', String(on)); };
+      pill.appendChild(b); e.appendChild(pill);
+      const x = h('button', 'x', X); x.title = 'Dejarla así'; x.onclick = ignore; e.appendChild(x);
+      const list = h('div', 'evo-list');
+      for (const o of g.options) {
+        const it = h('button', '', label(o));
+        it.title = o.text;
+        it.onclick = ev => { ev.stopPropagation(); cb.evolve(o.ids); };
+        list.appendChild(it);
       }
+      e.appendChild(list);
       evoLayer.appendChild(e);
     }
   }
@@ -458,13 +452,24 @@ export function createHud(root, style, world, cb) {
       if (q) drawQuest(e, e._base, q); else if (was && e._base) drawQuest(e, e._base);
     }
     // la jugada abre una evolución: etiqueta dorada sobre el lugar (la mezcla se ve en dorado en la orilla)
-    const evs = (p && cell && p.evos) || [], psig = cell ? cell.join() + '|' + evs.map(e => e.kind + e.points).join() : '';
+    // Lo que pasaría al poner: una etiqueta sobre el lugar (ya no hay cuadrito abajo). Perfecta, joya que se
+    // conecta, nombre del oficio o rincón, y las evoluciones (lo que crece solo va corto: «↑ +10»).
+    const evs = (p && cell && p.evos) || [], parts = [];
+    if (p && cell) {
+      if (isBuilding && p.name) parts.push(`<span class="it nm">${p.name}<small>${p.text}</small></span>`);
+      if (!isBuilding && p.name) parts.push(`<span class="it nm">${p.name}</span>`);
+      if (p.perfect) parts.push('<span class="it perf">¡Perfecta!</span>');
+      if (p.joya) parts.push(`<span class="it joy">Conectas: ${p.joyaName}</span>`);
+      for (const o of evs) parts.push(o.grow ? `<span class="it grow">${UP}<b>+${o.points}</b></span>` : `<span class="it">${UP}<span>${o.name}</span><b>+${o.points}</b></span>`);
+    }
+    const psig = cell ? cell.join() + '|' + parts.join('') : '';
     if (preLayer.dataset.sig !== psig) {
       preLayer.dataset.sig = psig; preLayer.innerHTML = '';
-      if (evs.length) {
-        const e = h('div', 'evo pre', evs.map(o => `<span class="it">${UP}<span>${o.name}</span><b>+${o.points}</b></span>`).join(''));
-        // sobre la loseta que evolucionaría (la milpa es el campo vecino, no la loseta que pones)
-        const at = evs[0].center || { q: cell[0], r: cell[1] };
+      if (parts.length) {
+        const e = h('div', 'evo pre', parts.join(''));
+        // sobre el lugar; si solo es una evolución de otra loseta (la milpa del campo vecino), sobre esa
+        const only = !p.name && !p.perfect && !p.joya && evs.length && !evs[0].grow;
+        const at = only && evs[0].center || { q: cell[0], r: cell[1] };
         Object.assign(e.dataset, { q: at.q, r: at.r });
         preLayer.appendChild(e);
       }
@@ -486,10 +491,7 @@ export function createHud(root, style, world, cb) {
 
       // encargos: cuánto avanza cada uno, o si se cumple, se cierra o le queda una salida
     }
-    chip.innerHTML = html;
-    // el cuadrito solo sale para lo que no se ve en otro lado: nombre del oficio o rincón, o perfecta
-    chip.classList.toggle('on', !!(p.name || p.perfect || p.joya));
-    okBtn.classList.add('on');
+    void html; chip.classList.remove('on');
   }
 
   // ---------- efectos ----------

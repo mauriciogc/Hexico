@@ -1095,3 +1095,16 @@
 /* deshacer y rehacer, junto a girar (abajo a la derecha) */
 .ui-pastel .hud-btn.undo{left:auto;right:calc(16px + var(--h-act) * 1.15 + 10px)}
 .ui-pastel .hud-btn.redo{left:auto;right:calc(16px + (var(--h-act) * 1.15 + 10px) * 2)}
+/* lista de evoluciones más compacta; encargos más chicos y ligeramente transparentes (pueden quedar encima) */
+.ui-pastel .evo .evo-list{min-width:0;padding:3px}
+.ui-pastel .evo .evo-list button{height:32px;padding:0 9px 0 7px;gap:10px;font-size:14px}
+.ui-pastel .quest{scale:.82;opacity:.88;transform-origin:center}
+.ui-pastel .quest.hot,.ui-pastel .quest.pre{opacity:1}
+/* etiqueta de la vista previa: perfecta, nombre, joya, «↑ +10» */
+.ui-pastel .evo.pre .it.perf,.ui-pastel .evo.pre .it.joy{padding:0 12px}
+.ui-pastel .evo.pre .it.perf{color:var(--ok);font-family:var(--display)}
+.ui-pastel .evo.pre .it.nm{font-family:var(--display);color:var(--ink);flex-direction:column;align-items:flex-start;justify-content:center;line-height:1.15;height:auto;min-height:var(--h-tag);padding:5px 12px}
+.ui-pastel .evo.pre .it.nm small{font-family:var(--body);font-size:12px;font-weight:600;color:var(--ink-2);white-space:normal;max-width:220px}
+.ui-pastel .evo.pre .it.joy{font-family:var(--display);color:var(--ink)}
+.hud-chip{display:none!important}
+.ui-pastel .evo.pre .it.grow{padding:0 10px 0 5px}
