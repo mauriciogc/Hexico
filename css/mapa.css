@@ -211,7 +211,9 @@
 /* ---------- Tutorial y Ajustes: botones flotantes arriba a la derecha ---------- */
 .mp-fabs{position:absolute;right:24px;top:24px;z-index:3;display:flex;gap:6px;align-items:center;transition:right .45s var(--out)}
 .mp-fabs .hud-btn{position:static}
-.mp-fabs .hud-btn.hx svg{width:20px;height:20px}
+/* el engrane, del mismo tamaño y forma que deshacer/rehacer del juego */
+.mp-fabs .hud-btn.hx{--hx:25%;width:calc(var(--h-act) * 1.15);height:var(--h-act)}
+.mp-fabs .hud-btn.hx svg{width:24px;height:24px}
 .mapa.has-card .mp-fabs{right:424px}
 
 /* ---------- ficha: Jugar grande; Isla nueva y Colección como texto ---------- */
