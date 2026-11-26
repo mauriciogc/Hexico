@@ -199,6 +199,7 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
     if (t.closest('.tut, .sheet-wrap, .reveal, .modal-bg, .earn2, .sc-pop')) return 'free';
     const b = t.closest('button, .rg');
     if (!b) return 'free';
+    if (b.classList.contains('msgs')) return 'free';
     if (b.closest('.hud-top')) return { Mapa: 'exit', Vista: 'view', 'Colección': 'col' }[b.textContent] || 'help';
     if (b.classList.contains('rg')) return 'rings';
     for (const [c, a] of [['undo', 'undo'], ['redo', 'redo'], ['rot', 'rotate'], ['ok', 'place']]) if (b.classList.contains(c) && b.classList.contains('hud-btn')) return a;

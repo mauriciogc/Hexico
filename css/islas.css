@@ -1066,3 +1066,16 @@
 .evo,.quest{transition:opacity .15s}
 .evo.hush,.quest.hush{opacity:.18}
 .ui-pastel .quest.edge{scale:.72;opacity:.9}
+
+/* bandeja de mensajes */
+.ui-pastel .hud-btn.msgs{position:relative}
+.ui-pastel .hud-btn.msgs svg{width:20px;height:20px}
+.hud-btn.msgs .badge{position:absolute;right:-3px;top:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:var(--paper);font-family:var(--display);font-size:11.5px;line-height:18px;text-align:center;display:none}
+.hud-btn.msgs.unread .badge{display:block}
+.msg-pop{position:absolute;right:16px;top:66px;z-index:7;width:300px;max-height:min(360px,60vh);overflow:auto;padding:12px 14px;border-radius:var(--r-panel,18px);background:var(--paper);box-shadow:var(--edge),var(--float);opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .15s,transform .2s var(--out),visibility .15s}
+.msg-pop.on{opacity:1;visibility:visible;transform:none}
+.msg-pop>b{display:block;margin-bottom:6px;font-family:var(--display);font-weight:400;font-size:17px;color:var(--ink)}
+.msg-pop ul{margin:0;padding:0;list-style:none}
+.msg-pop li{padding:7px 0;border-top:1px solid var(--line);font-size:14px;font-weight:500;line-height:1.35;color:var(--ink-2)}
+.msg-pop li.new{color:var(--ink);font-weight:700}
+.msg-pop p{margin:0;font-size:14px;color:var(--ink-3)}

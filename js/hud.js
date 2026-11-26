@@ -1,7 +1,7 @@
 // Interfaz encima del 3D. Dos pieles con el mismo HTML: .ui-toy y .ui-pastel (css/islas.css).
 import { BUILDINGS, EVOLUTIONS, QUEST_TERRAINS, QUEST_TILES, QUEST_POINTS, RETO_POINTS, retoText, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES } from './especiales.js';
-import { TERRAIN_ICON, REDO, CHECK, LOCK } from './iconos.js';
+import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { enqueue } from './cola.js';
 import * as box from './store.js';
@@ -103,7 +103,28 @@ export function createHud(root, style, world, cb) {
   if (cb.exit) top.append(exitB);
   top.append(viewB);
   if (cb.especiales) { top.append(espB); espB.onclick = () => { espB.classList.remove('news'); cb.especiales(); }; }
-  top.append(help); ui.appendChild(top);
+  // bandeja de mensajes: los avisos duran poco en pantalla; aquí se quedan (el más nuevo arriba)
+  const msgB = h('button', 'hud-btn small hx msgs', BUBBLE + '<span class="badge"></span>');
+  msgB.title = 'Mensajes de la isla'; msgB.setAttribute('aria-label', 'Mensajes de la isla');
+  const msgPop = h('div', 'msg-pop');
+  let msgs = [], unread = 0;
+  function drawMsgs() {
+    msgB.querySelector('.badge').textContent = unread > 9 ? '9+' : unread || '';
+    msgB.classList.toggle('unread', unread > 0);
+    msgPop.innerHTML = `<b>Mensajes</b>${msgs.length ? `<ul>${msgs.map((m, i) => `<li class="${i < unread ? 'new' : ''}">${m}</li>`).join('')}</ul>` : '<p>Todavía no hay mensajes en esta isla.</p>'}`;
+  }
+  function logMsg(html) {
+    const t = String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t || /^(Deshecho|Rehecho)$/.test(t)) return;
+    msgs = [t, ...msgs].slice(0, 40);
+    if (!msgPop.classList.contains('on')) unread++;
+    drawMsgs();
+  }
+  msgB.onclick = e => { e.stopPropagation(); const on = !msgPop.classList.contains('on'); msgPop.classList.toggle('on', on); if (on) unread = 0; drawMsgs(); };
+  addEventListener('pointerdown', e => { if (msgPop.classList.contains('on') && !msgPop.contains(e.target) && !msgB.contains(e.target)) msgPop.classList.remove('on'); }, true);
+  drawMsgs();
+  top.prepend(msgB);
+  top.append(help); ui.appendChild(top); ui.appendChild(msgPop);
   exitB.onclick = () => cb.exit();
   // etiquetas de evolución, encima de cada loseta lista
   const evoLayer = h('div', 'hud-evos'); ui.appendChild(evoLayer);
@@ -471,6 +492,7 @@ export function createHud(root, style, world, cb) {
   // letreros grandes en fila: uno a la vez (si llegan juntos, esperan su turno)
   // también pasan por la cola de presentaciones: nunca salen encima de una tarjeta
   function banner(text, cls = '') {
+    logMsg(text);
     enqueue(() => new Promise(done => { const e = h('div', 'banner ' + cls, text); fx.appendChild(e); setTimeout(done, 1300); setTimeout(() => e.remove(), 1800); }));
   }
   // Oficio ganado: sale en grande, parado sobre una loseta de su terreno, con ondas de hexágono detrás.
@@ -542,8 +564,10 @@ export function createHud(root, style, world, cb) {
   function hideHint() { hint.classList.add('gone'); }
   let toastT;
   function flash(text) {
+    logMsg(text);
     toast.textContent = text; toast.classList.remove('on'); void toast.offsetWidth; toast.classList.add('on');
-    clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), 1100);
+    // lo largo (avisos) se queda más; «Deshecho» se va rápido
+    clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), Math.min(3200, 900 + text.length * 45));
   }
 
   // ---------- ventanas ----------
@@ -687,6 +711,7 @@ export function createHud(root, style, world, cb) {
     openPop(kind) { if (popKind !== kind) openPop(kind); },
     closePop,
     reset() {
+      msgs = []; unread = 0; msgPop.classList.remove('on'); drawMsgs();
       pendEl.classList.remove('on'); xnEl.textContent = '';
       retoSig = ''; closePop();
       lastHand = ''; shown = 0; numEl.textContent = '0'; fx.innerHTML = ''; gotN = 0; lastGoalReady = false; evoSig = ''; evoLayer.innerHTML = ''; questSig = ''; questLayer.innerHTML = '';
