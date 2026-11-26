@@ -260,28 +260,33 @@ export function createWorld(container, style) {
   }
 
   // Vista previa: las losetas que quedarían unidas a la nueva por orillas iguales se marcan (marco blanco); las que no conectan se quedan igual. Se reusan las capas.
-  // marco blanco, como el dorado de «puede evolucionar» (el usuario prefirió marco a luz)
-  const litGeo = new THREE.RingGeometry(style.gap * .823, style.gap * .9, 6, 1).rotateX(-Math.PI / 2);
-  const litMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .64, depthWrite: false, toneMapped: false });
-  // marcos del color del terreno por el que se unen (Vista → «Marcos de unión por color»)
-  // tonos oscuros del terreno (no el color de la loseta), para que se distingan del piso
+  // marco blanco, como el dorado de «puede evolucionar» (el usuario prefirió marco a luz). Todos los marcos van en
+  // UNA pieza instanciada (un solo dibujo por cuadro, aunque se unan 30 losetas), con su color por marco.
+  const litGeo = new THREE.RingGeometry(style.gap * .854, style.gap * .9, 6, 1).rotateX(-Math.PI / 2);
+  const litMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .62, depthWrite: false, toneMapped: false });
+  // marcos del color del terreno por el que se unen (Vista → «Marcos de unión por color»): tonos oscuros
   const LIT_COLOR = { water: '#2c6c94', forest: '#15443a', grass: '#6e8c1c', field: '#9a6a16', town: '#9a4a2a' };
-  const litMats = Object.fromEntries(Object.entries(LIT_COLOR).map(([k, c]) => [k, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .6, depthWrite: false, toneMapped: false })]));
+  const litCol = Object.fromEntries(Object.entries(LIT_COLOR).map(([k, c]) => [k, new THREE.Color(c)])), litWhite = new THREE.Color('#ffffff');
   let litByTerrain = localStorage.getItem('islas-marcos-color') === '1';
-  const litPool = [], litGroup = new THREE.Group(); litGroup.userData.noOutline = true; world.add(litGroup);
+  const LIT_MAX = 160, litMesh = new THREE.InstancedMesh(litGeo, litMat, LIT_MAX), litM4 = new THREE.Matrix4();
+  litMesh.count = 0; litMesh.frustumCulled = false; litMesh.renderOrder = 3; litMesh.userData.noOutline = true;
+  litMesh.setColorAt(0, litWhite);
+  world.add(litMesh);
   let litKey = '';
   function setLinked(cells = []) {
     const k = litByTerrain + cells.map(c => c.q + ',' + c.r + c.t).join('|');
     if (k === litKey) return;
     litKey = k;
-    cells.forEach((c, i) => {
-      let m = litPool[i];
-      if (!m) { m = new THREE.Mesh(litGeo, litMat); m.renderOrder = 3; m.userData.noOutline = true; litGroup.add(m); litPool.push(m); }
-      const { x, z } = hexToWorld(c.q, c.r);
-      m.position.set(x, style.slab + .04, z); m.visible = true;
-      m.material = litByTerrain && litMats[c.t] || litMat;
-    });
-    for (let i = cells.length; i < litPool.length; i++) litPool[i].visible = false;
+    const n = Math.min(cells.length, LIT_MAX);
+    for (let i = 0; i < n; i++) {
+      const c = cells[i], { x, z } = hexToWorld(c.q, c.r);
+      litM4.makeTranslation(x, style.slab + .04, z);
+      litMesh.setMatrixAt(i, litM4);
+      litMesh.setColorAt(i, litByTerrain && litCol[c.t] || litWhite);
+    }
+    litMesh.count = n;
+    litMesh.instanceMatrix.needsUpdate = true;
+    if (litMesh.instanceColor) litMesh.instanceColor.needsUpdate = true;
     meter.lastActive = time;
   }
 
