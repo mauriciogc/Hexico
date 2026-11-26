@@ -108,12 +108,12 @@ export function createHud(root, style, world, cb) {
   const msgB = h('button', 'hud-btn hx msgs', BUBBLE + '<span class="badge"></span>');
   msgB.title = 'Mensajes de la isla'; msgB.setAttribute('aria-label', 'Mensajes de la isla');
   const msgPop = h('div', 'msg-pop');
-  let msgs = [], unread = 0;
+  let msgs = [], unread = 0, shownNew = 0; // shownNew: los que eran nuevos al abrir (se marcan con un punto)
   function drawMsgs() {
     msgB.querySelector('.badge').textContent = unread > 9 ? '9+' : unread || '';
     msgB.classList.toggle('unread', unread > 0);
     msgPop.innerHTML = `<header><b>Bitácora de la isla</b>${msgs.length ? `<span>${msgs.length}</span>` : ''}</header>${msgs.length
-      ? `<ul>${msgs.map((m, i) => `<li class="${i < unread ? 'new' : ''}">${msgIcon(m)}<span>${m}</span></li>`).join('')}</ul>`
+      ? `<ul>${msgs.map((m, i) => msgRow(m, i < shownNew) + (i === shownNew - 1 && shownNew < msgs.length ? '<li class="sep" aria-hidden="true">Antes</li>' : '')).join('')}</ul>`
       : `<p class="empty">${MSG_ICON.info}<span>Aquí se va guardando lo que pasa en tu isla: encargos, premios, evoluciones y avisos.</span></p>`}`;
   }
   // la losetita de cada mensaje: encargo con su terreno; premios, avisos, evoluciones… con su color
@@ -126,6 +126,11 @@ export function createHud(root, style, world, cb) {
       : /Encargo cumplido|Perfecta/.test(t) ? 'logro' : /crece|evolucionar|Milpa|Hortalizas|Nopalera|Villa|Ciudad|Rancho|Chinampa/.test(t) ? 'evo' : 'info';
     return MSG_ICON[k];
   }
+  // un renglón: losetita, el texto sin «¡!» y los puntos aparte a la derecha
+  function msgRow(m, isNew) {
+    const pts = m.match(/^(.*?)[\s:]*\+(\d+)$/), text = (pts ? pts[1] : m).replace(/^¡/, '').replace(/!(\s|$)/, '$1').trim();
+    return `<li class="${isNew ? 'new' : ''}">${msgIcon(m)}<span>${text}</span>${pts ? `<em>+${pts[2]}</em>` : ''}</li>`;
+  }
   function logMsg(html) {
     const t = String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     if (!t || /^(Deshecho|Rehecho)$/.test(t)) return;
@@ -133,7 +138,7 @@ export function createHud(root, style, world, cb) {
     if (!msgPop.classList.contains('on')) unread++;
     drawMsgs();
   }
-  msgB.onclick = e => { e.stopPropagation(); const on = !msgPop.classList.contains('on'); msgPop.classList.toggle('on', on); if (on) unread = 0; drawMsgs(); };
+  msgB.onclick = e => { e.stopPropagation(); const on = !msgPop.classList.contains('on'); msgPop.classList.toggle('on', on); shownNew = on ? unread : 0; if (on) unread = 0; drawMsgs(); };
   addEventListener('pointerdown', e => {
     if (msgPop.classList.contains('on') && !msgPop.contains(e.target) && !msgB.contains(e.target)) msgPop.classList.remove('on');
     for (const x of evoLayer.querySelectorAll('.evo.open')) if (!x.contains(e.target)) x.classList.remove('open');
@@ -357,7 +362,9 @@ export function createHud(root, style, world, cb) {
   // ---------- acomodo de etiquetas sobre la isla (evoluciones y encargos) ----------
   // Cada una quiere ir sobre su loseta; si choca con otra ya puesta, se sube lo justo para no encimarse.
   // Se acomodan de abajo hacia arriba.
-  let ghostAt = null;
+  let ghostAt = null, mouse = null;
+  root.addEventListener('pointermove', e => { const r = root.getBoundingClientRect(); mouse = { x: e.clientX - r.left, y: e.clientY - r.top }; });
+  root.addEventListener('pointerleave', () => { mouse = null; });
   function layoutTags() {
     const items = [], W = root.clientWidth, H = root.clientHeight;
     // la loseta fantasma (y sus rayitas) no se tapa: la etiqueta de evolución que cae encima se desvanece
@@ -381,6 +388,7 @@ export function createHud(root, style, world, cb) {
       it.x = Math.max(6, Math.min(W - it.w - 6, it.x));
       placed.push(it);
       it.e.style.transform = `translate(${Math.round(it.x)}px, ${Math.round(it.y)}px)`;
+      if (it.quest) it.e.classList.toggle('near', !!mouse && mouse.x > it.x - 50 && mouse.x < it.x + it.w + 50 && mouse.y > it.y - 50 && mouse.y < it.y + it.h + 50);
       if (!it.quest) it.e.classList.toggle('hush', !!ghostBox && it.e.parentNode === evoLayer && !it.e.classList.contains('open') && it.x < ghostBox.x + ghostBox.w && it.x + it.w > ghostBox.x && it.y < ghostBox.y + ghostBox.h && it.y + it.h > ghostBox.y);
     }
   }
@@ -736,7 +744,7 @@ export function createHud(root, style, world, cb) {
     openPop(kind) { if (popKind !== kind) openPop(kind); },
     closePop,
     reset() {
-      msgs = []; unread = 0; msgPop.classList.remove('on'); drawMsgs();
+      msgs = []; unread = 0; shownNew = 0; msgPop.classList.remove('on'); drawMsgs();
       pendEl.classList.remove('on'); xnEl.textContent = '';
       retoSig = ''; closePop();
       lastHand = ''; shown = 0; numEl.textContent = '0'; fx.innerHTML = ''; gotN = 0; lastGoalReady = false; evoSig = ''; evoLayer.innerHTML = ''; questSig = ''; questLayer.innerHTML = '';
