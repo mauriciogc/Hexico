@@ -133,6 +133,42 @@ export function grandesModels(ctx) {
     g.userData.update = t => { flag.rotation.y = Math.sin(t * .4) * .5; };
     return g;
   }
+  // Tianguis de 3 (triángulo): tres calles que salen de una placita al centro (donde se juntan las tres losetas)
+  // hacia cada loseta, con puestos de lonas rosas y azules a los lados, mercancía y gente. La orilla se adapta.
+  const T3 = [[0, 0], [1, 0], [0, 1]];
+  function tianguis3(nb) {
+    const g = new THREE.Group(), b = new Builder(), r = rnd(312);
+    const own = () => 'town', outer = (q, rr, k) => nb?.(q + DIRS[k][0], rr + DIRS[k][1], (k + 3) % 6) || own();
+    floorBlend(g, T3, outer, 3120);
+    const cx = .5, cz = .866, LONA = ['#e84a8a', '#2fa3d9', '#e84a8a', '#f2c230', '#2fa3d9'], GOODS = ['#e9542f', '#f2c230', '#4caf50', '#f07a3a', '#c9a27a', '#8e5bb5'];
+    const busy = [{ x: cx, z: cz, r: .2 }];
+    // placita al centro con una jacaranda
+    b.shape('cyl12', V(cx, T - .002, cz), V(.24, .012, .24), C('#d8cdb5'));
+    jacaranda(b, cx, cz, 1.25, r);
+    T3.forEach(([q, rr], i) => {
+      const c = hexToWorld(q, rr), dx = c.x - cx, dz = c.z - cz, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, px = -uz, pz = ux;
+      const len = L + .55, ang = Math.atan2(ux, uz);
+      // la calle
+      b.shape('box', V(cx + ux * len / 2, T - .001, cz + uz * len / 2), V(.2, .012, len), C('#cfc6b2'), { rot: E(0, ang, 0) });
+      // puestos a los dos lados, de la placita hacia afuera
+      for (let d = .3; d < len - .08; d += .16) for (const sd of [-1, 1]) {
+        const x = cx + ux * d + px * sd * .17, z = cz + uz * d + pz * sd * .17, lc = LONA[(i * 3 + Math.round(d * 10) + (sd > 0 ? 1 : 0)) % LONA.length];
+        b.shape('box', V(x, T, z), V(.11, .045, .1), C('#b88a5a'), { rot: E(0, ang, 0) });
+        for (let k = 0; k < 3; k++) b.shape('box', V(x + ux * (k - 1) * .03, T + .045, z + uz * (k - 1) * .03), V(.025, .018, .03), C(GOODS[(k + i + Math.round(d * 7)) % GOODS.length]), { rot: E(0, ang, 0) });
+        // la lona, inclinada hacia la calle
+        b.shape('box', V(x - px * sd * .01, T + .11, z - pz * sd * .01), V(.14, .008, .13), C(lc), { rot: E(0, ang, sd * .22) });
+        for (const e of [-1, 1]) b.shape('cyl6', V(x + px * sd * .05 + ux * e * .05, T, z + pz * sd * .05 + uz * e * .05), V(.005, .11, .005), C('#8a7a6a'));
+        busy.push({ x, z, r: .1 });
+      }
+      // gente caminando por la calle
+      for (let k = 0; k < 6; k++) { const d = .25 + r() * (len - .35), o = (r() - .5) * .1, x = cx + ux * d + px * o, z = cz + uz * d + pz * o; b.shape('cyl6', V(x, T, z), V(.012, .04, .012), C(['#3b6e8f', '#c8352e', '#fbf6ec', '#f6d36b', '#7fb8e0', '#e98a5b'][(k + i) % 6])); b.shape('oct1', V(x, T + .05, z), V(.011, .011, .011), C('#c9926a')); }
+      busy.push({ x: cx + ux * len * .5, z: cz + uz * len * .5, r: .12 });
+    });
+    // lo que queda: casitas o lo que traiga cada orilla
+    barrio(b, T3, busy, r, outer, { n: 2, inset: .6 });
+    g.add(mesh(b));
+    return g;
+  }
   // las tres huellas: triángulo de 3, rombo de 4 y flor de 7
   const Z3 = { cells: [[0, 0], [1, 0], [0, 1]], cx: .5, cz: .866, P: .52, k: 1, templo: [1.55, .3], trees: [[-.55, .25], [1.95, .95], [.95, 1.75], [-.5, 1.75], [1.55, 1.45]] };
   const Z4 = { cells: [[0, 0], [1, 0], [0, 1], [1, 1]], cx: .75, cz: 1.299, P: .6, k: 1.15, templo: [1.92, .4], trees: [[-.5, -.15], [-.55, 2.0], [2.05, 2.55], [1.5, 3.05], [-.15, 2.5], [2.25, 1.25]] };
@@ -141,5 +177,6 @@ export function grandesModels(ctx) {
     zocalo3: { name: 'Zócalo · triángulo de 3', cells: Z3.cells, make: () => zocaloOn(Z3) },
     zocalo4: { name: 'Zócalo · rombo de 4', cells: Z4.cells, make: () => zocaloOn(Z4) },
     zocalo7: { name: 'Zócalo · flor de 7', cells: Z7.cells, make: nb => zocaloOn(Z7, 860, nb) },
+    tianguis3: { name: 'Tianguis · rincón de 3', cells: T3, make: nb => tianguis3(nb) },
   };
 }

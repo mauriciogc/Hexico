@@ -116,6 +116,7 @@ export const PIECES = { ...RINCONES, ...JOYAS };
 export const FLOWER = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 export const TRI = [[0, 0], [1, 0], [0, 1]];
 JOYAS.zocalo.cells = FLOWER;
+RINCONES.tianguis.cells = TRI;
 const NONE6 = A6('x'); // orillas de una pieza grande: ningún terreno (neutrales)
 // gira una celda n sextos (igual que rotateEdges: la dirección i pasa a i + n)
 const rotCell = ([q, r], n) => { for (let i = 0; i < ((n % 6) + 6) % 6; i++) [q, r] = [-r, q + r]; return [q, r]; };
@@ -448,6 +449,10 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     // guardados con una sola joya escondida
     g.forma = d.forma || 'llano'; // guardadas antes de las formas: empezaron en un llano
     if (d.joyaSpot && !d.joyaSpots) { g.joyaSpots = [d.joyaSpot]; g.joyaCount = 1; }
+    // joyas escondidas guardadas antes de las piezas grandes: si su huella ya no cabe, vuelven a la fila y
+    // salen después donde quepan
+    const bad = g.joyaSpots.filter(j => isMulti(j.id) && pieceCells(j.id, j.q, j.r).some(c => g.tiles.has(key(c.q, c.r))));
+    if (bad.length) { g.joyaSpots = g.joyaSpots.filter(j => !bad.includes(j)); g.joyaCount = Math.max(0, g.joyaCount - bad.length); }
     // guardadas con otro tamaño de tanda: sale la tanda nueva
     if (g.retos.length !== RETOS_N) { g.retos = []; g.tanda = 0; g.retosHechos = 0; newTanda(); checkRetos(); g.retosJust = []; g.tandaJust = 0; }
     if (d.joyaGot && !d.joyaSpots) g.joyaCount = 1;
@@ -502,6 +507,28 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   }
   // una vecina que es parte de una pieza grande cuenta como la pieza (una sola vez)
   const asPiece = list => [...new Map(list.map(n => n.part ? [n.part, g.tiles.get(n.part)] : [key(n.q, n.r), n])).values()].filter(Boolean);
+  // cuántas celdas hay a «r» o menos de una huella (sin contar las suyas)
+  const ringMemo = new Map();
+  function ringCells(cells, r) {
+    const mk = cells.map(c => key(c.q - cells[0].q, c.r - cells[0].r)).join('|') + '@' + r;
+    if (ringMemo.has(mk)) return ringMemo.get(mk);
+    const own = new Set(cells.map(c => key(c.q, c.r))), out = new Set();
+    for (const c of cells) for (let dq = -r; dq <= r; dq++) for (let dr = Math.max(-r, -dq - r); dr <= Math.min(r, -dq + r); dr++) { const k = key(c.q + dq, c.r + dr); if (!own.has(k)) out.add(k); }
+    ringMemo.set(mk, out.size); return out.size;
+  }
+  // vista previa de una pieza grande desde la mano: neutral (sin coincidencias); solo lo que suma ella y lo que
+  // suben las piezas de alrededor, y si con eso se conecta una joya escondida
+  function previewPiece(id, q, r, rot) {
+    if (!canPlacePiece(id, q, r, rot)) return null;
+    const before = buildingPoints(), keep = nextId;
+    const t = putPiece(id, q, r, rot, 1), after = buildingPoints();
+    for (const c of t.cells) g.tiles.delete(key(c.q, c.r));
+    nextId = keep;
+    const busy = new Set(t.cells.map(c => key(c.q, c.r)));
+    const joya = g.joyaSpots.find(j => pieceCells(j.id, j.q, j.r).some(c => t.cells.some(o => hexDist(o, c) === 1) && !busy.has(key(c.q, c.r))))?.id || null;
+    const bDelta = after - before;
+    return { matches: [], mismatches: [], perfect: false, points: 0, bDelta, quests: [], joya, evos: [], combos: [], linked: [], total: bDelta, cells: t.cells };
+  }
 
   // Cuenta orillas (triángulos) de un terreno alrededor de (q,r), a cierta distancia.
   function countAround(q, r, terrain, radius) {
@@ -518,13 +545,17 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     if (!b) return 0;
     let s = 0;
     const nb = () => asPiece(t.cells ? aroundPiece(t, 1).filter(n => !n.ghost) : neighbors(t.q, t.r).filter(n => n && !n.ghost));
+    // una pieza grande cuenta como UNA: lo de alrededor se escala a lo que vería una loseta sola
+    // (alrededor de una loseta caben 6 a distancia 1; de la flor, 12 → cuenta la mitad)
+    const f = r => t.cells ? 3 * r * (r + 1) / ringCells(t.cells, r) : 1;
+    const nbN = list => Math.round(list.length * f(1));
     for (const rule of b.rules) {
-      if (rule.t) s += rule.per * (t.cells ? aroundPiece(t, rule.r || 1).reduce((a, n) => a + n.edges.filter(e => e === rule.t).length, 0) : countAround(t.q, t.r, rule.t, rule.r || 1));
+      if (rule.t) s += Math.round(rule.per * f(rule.r || 1) * (t.cells ? aroundPiece(t, rule.r || 1).reduce((a, n) => a + n.edges.filter(e => e === rule.t).length, 0) : countAround(t.q, t.r, rule.t, rule.r || 1)));
       else if (rule.touch) { if (nb().some(n => n.edges.includes(rule.touch))) s += rule.flat; }
-      else if (rule.bld) s += rule.bld * nb().filter(n => n.building || n.rincon).length;
-      else if (rule.link) s += rule.per * nb().filter(n => rule.link.includes(n.rincon)).length;
+      else if (rule.bld) s += rule.bld * nbN(nb().filter(n => n.building || n.rincon));
+      else if (rule.link) s += rule.per * nbN(nb().filter(n => rule.link.includes(n.rincon)));
       else if (rule.island) s += rule.per * [...g.tiles.values()].filter(n => n !== t && !n.ghost && rule.island.includes(n.rincon)).length;
-      else if (rule.up) s += rule.per * nb().filter(n => n.upgrade === rule.up).length;
+      else if (rule.up) s += rule.per * nbN(nb().filter(n => n.upgrade === rule.up));
       else if (rule.flat) s += rule.flat;
     }
     return s;
@@ -913,5 +944,5 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   const retosDone = () => g.retosHechos;
   // de dónde salieron los puntos (final de isla): losetas (orillas, perfectas, joyas), evoluciones, oficios y rincones, encargos y retos
   const breakdown = () => { const evo = g.evoPts || 0, enc = g.questCount * QUEST_POINTS, ret = g.retosHechos * RETO_POINTS, bld = buildingPoints(); return { losetas: g.tilePoints - evo - enc - ret, evoluciones: evo, oficios: bld, encargos: enc, retos: ret }; };
-  return Object.assign(g, { tileAt, neighbors, candidates, preview, placeTile, previewBuilding, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, canPlacePiece, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, breakdown, ignore, placeRincon, stars, goals: R.stars, rules: R });
+  return Object.assign(g, { tileAt, neighbors, candidates, preview, placeTile, previewBuilding, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, canPlacePiece, previewPiece, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, breakdown, ignore, placeRincon, stars, goals: R.stars, rules: R });
 }

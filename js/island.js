@@ -155,21 +155,24 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   }
   // piezas grandes: su modelo a la medida (cdmx-grandes.js). nb lee de la isla qué terreno tiene de frente cada
   // orilla de afuera (la pieza lo toma); sig() es la firma de eso, para redibujarla cuando cambie.
-  const GRANDE_OF = { zocalo: 'zocalo7' };
+  const GRANDE_OF = { zocalo: 'zocalo7', tianguis: 'tianguis3' };
   let grandes = null;
   const TERRS = new Set(['grass', 'forest', 'field', 'water', 'town']);
-  function makeGrande(id, q, r) {
+  // celda (q, r) del modelo girada n sextos (igual que el motor)
+  const rotC = (a, b, n) => { for (let i = 0; i < ((n % 6) + 6) % 6; i++) [a, b] = [-b, a + b]; return [a, b]; };
+  function makeGrande(id, q, r, rot = 0) {
     grandes ||= grandesModels(world.modelCtx);
     const G = grandes[GRANDE_OF[id]];
-    const nbAt = (qL, rL, e) => { const n = game.tileAt(q + qL, r + rL); return n && !n.ghost && !n.fixed && TERRS.has(n.edges[e]) ? n.edges[e] : null; };
+    // el modelo está en su marco (sin girar): su celda y su orilla se pasan al mundo con el giro
+    const nbAt = (qL, rL, e) => { const [a, b] = rotC(qL, rL, rot), n = game.tileAt(q + a, r + b), ew = (e + rot) % 6; return n && !n.ghost && !n.fixed && TERRS.has(n.edges[ew]) ? n.edges[ew] : null; };
     const make = () => G.make(nbAt);
     make.model = 'grande'; make.multi = true;
     make.sig = () => G.cells.flatMap(([a, b]) => DIRS.map(([dq, dr], k) => nbAt(a + dq, b + dr, (k + 3) % 6) || '-')).join('');
     return make;
   }
   // con lugar (q, r): la pieza del tablero (grande si tiene huella); sin lugar: la de una loseta (miniaturas)
-  const makeRincon = (id, seed, q, r) => {
-    if (q !== undefined && isMulti(id) && GRANDE_OF[id]) return makeGrande(id, q, r);
+  const makeRincon = (id, seed, q, r, rot = 0) => {
+    if (q !== undefined && isMulti(id) && GRANDE_OF[id]) return makeGrande(id, q, r, rot);
     const model = rinconModel(id);
     const make = nb => { models ||= { ...otrosModels(world.modelCtx), ...cdmxModels(world.modelCtx) }; const fn = models[model]; return fn ? fn(seed, connFor(model, nb)) : world.modelCtx.tile(PIECES[id].edges, seed); };
     make.model = model;
@@ -178,17 +181,25 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   // Dibuja una loseta del motor: las partes de una pieza grande no se dibujan (las dibuja su ancla)
   function drawTile(t, animate = false) {
     if (t.part) return world.addPart(t.q, t.r, t.part);
-    return world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, fixed: t.fixed && !t.multi, make: t.rincon ? makeRincon(t.rincon, t.seed, t.q, t.r) : undefined }, animate);
+    return world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, fixed: t.fixed && !t.multi, make: t.rincon ? (t.multi ? makeRincon(t.rincon, t.seed, t.q, t.r, t.rot || 0) : makeRincon(t.rincon, t.seed)) : undefined }, animate);
   }
   // un rincón de la mano visto como loseta (para la vista previa y la miniatura)
   const rinconTile = (id, i) => ({ id: 'r-' + id + '-' + i, seed: 7, edges: PIECES[id].edges, joya: !RINCONES[id], rincon: id, make: makeRincon(id, 7) });
   const tileLike = () => sel?.kind === 'tile' || sel?.kind === 'rincon';
   const curTile = () => sel?.kind === 'tile' ? game.hand[sel.index] : sel?.kind === 'rincon' && game.rinconHand[sel.index] ? rinconTile(game.rinconHand[sel.index], sel.index) : null;
   const curBuilding = () => sel?.kind === 'building' ? game.buildingHand[sel.index] : null;
+  // rincón grande en la mano (ocupa varias losetas): se coloca por su ancla donde quepa entero
+  const bigRincon = () => { const id = sel?.kind === 'rincon' ? game.rinconHand[sel.index] : null; return id && isMulti(id) && GRANDE_OF[id] ? id : null; };
+  function bigAnchors(id) {
+    const out = new Map(), cs = PIECES[id].cells.map(([a, b]) => rotC(a, b, rot));
+    for (const k of game.candidates()) { const [q, r] = unkey(k); for (const [a, b] of cs) { const aq = q - a, ar = r - b; if (!out.has(key(aq, ar)) && game.canPlacePiece(id, aq, ar, rot)) out.set(key(aq, ar), [aq, ar]); } }
+    return [...out.values()];
+  }
 
   function validCell(cell) {
     if (!cell) return false;
     const k = key(cell[0], cell[1]);
+    if (bigRincon()) return game.canPlacePiece(bigRincon(), cell[0], cell[1], rot);
     if (tileLike()) return game.candidates().has(k);
     if (sel?.kind === 'building') { const t = game.tiles.get(k); return !!t && !t.building; }
     return false;
@@ -207,7 +218,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   }
   function refresh() {
     watchNews();
-    if (tileLike()) world.setMarkers([...game.candidates()].map(unkey), 'tile');
+    if (bigRincon()) world.setMarkers(bigAnchors(bigRincon()), 'tile');
+    else if (tileLike()) world.setMarkers([...game.candidates()].map(unkey), 'tile');
     else if (sel?.kind === 'building') world.setMarkers([...game.tiles.values()].filter(t => !t.building && !t.rincon).map(t => [t.q, t.r]), 'building');
     else world.setMarkers([]);
     hud.setHand(game.hand, game.buildingHand, sel, rot, game.rinconHand.map((id, i) => ({ ...rinconTile(id, i), name: pieceInfo(id)?.name || id, text: PIECES[id].text })));
@@ -269,8 +281,17 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   }
 
   function updateGhost() {
-    const tile = curTile(), b = curBuilding();
-    if (tile) {
+    const tile = curTile(), b = curBuilding(), big = bigRincon();
+    if (tile && big) {
+      // la pieza entera en su lugar, con la orilla ya tomando el terreno de sus vecinas
+      if (ghostCell && validCell(ghostCell)) {
+        const [q, r] = ghostCell, p = game.previewPiece(big, q, r, rot);
+        p.name = pieceInfo(big)?.name; if (p.joya) p.joyaName = pieceInfo(p.joya)?.name || p.joya;
+        const gt = { ...tile, id: tile.id + '@' + q + ',' + r + '/' + rot, make: makeGrande(big, q, r, rot) };
+        world.setGhostTile(gt, rot, ghostCell, p);
+        hud.preview(p, ghostCell);
+      } else { world.setGhostTile(tile, rot, null); hud.preview(null); }
+    } else if (tile) {
       if (ghostCell && validCell(ghostCell)) {
         const p = game.preview(ghostCell[0], ghostCell[1], rotateEdges(tile.edges, rot), tile.quest, tile.rincon, true);
         if (tile.rincon) p.name = pieceInfo(tile.rincon)?.name;
@@ -300,6 +321,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     sfx.rotate();
     tut?.rotated();
     hud.setHand(game.hand, game.buildingHand, sel, rot);
+    // un rincón grande cabe en otros lugares según su giro
+    if (bigRincon()) { world.setMarkers(bigAnchors(bigRincon()), 'tile'); if (ghostCell && !validCell(ghostCell)) ghostCell = null; }
     updateGhost();
   }
 
@@ -320,7 +343,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       const id = game.rinconHand[sel.index];
       const res = game.placeRincon(sel.index, q, r, rot);
       if (!res) return;
-      world.addTile({ q, r, id: res.tile.id, seed: res.tile.seed, edges0: PIECES[id].edges, rot, make: makeRincon(id, res.tile.seed) });
+      if (res.tile.multi) { for (const c of res.tile.cells) if (c.q !== q || c.r !== r) world.addPart(c.q, c.r, key(q, r)); drawTile(res.tile, true); }
+      else world.addTile({ q, r, id: res.tile.id, seed: res.tile.seed, edges0: PIECES[id].edges, rot, make: makeRincon(id, res.tile.seed) });
       sfx.place(res.matches.length); sfx.build();
       hud.popup(q, r, '+' + (res.points + res.own), 'bld big', 300, 1);
       res.bumps.forEach((b, i) => { hud.popup(b.q, b.r, '+' + b.delta, 'bld small', 800 + i * 150, 1); setTimeout(() => sfx.bump(), 800 + i * 150); });
@@ -506,7 +530,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   // Z, Retroceso o Ctrl/Cmd+Z deshacen · 1-9 escogen de la mano y Tab pasa a la siguiente
   // A/D giran la vista · W/S o +/- acercan · C la centra · ? ayuda
   function moveCursor(dx, dy) {
-    const cells = tileLike() ? [...game.candidates()].map(unkey) : sel?.kind === 'building' ? [...game.tiles.values()].filter(t => !t.building).map(t => [t.q, t.r]) : [];
+    const cells = bigRincon() ? bigAnchors(bigRincon()) : tileLike() ? [...game.candidates()].map(unkey) : sel?.kind === 'building' ? [...game.tiles.values()].filter(t => !t.building).map(t => [t.q, t.r]) : [];
     if (!cells.length) return;
     const rect = container.getBoundingClientRect();
     const from = ghostCell ? world.project(ghostCell[0], ghostCell[1]) : { x: rect.width / 2, y: rect.height / 2 };
