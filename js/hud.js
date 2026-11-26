@@ -319,10 +319,23 @@ export function createHud(root, style, world, cb) {
   // ---------- acomodo de etiquetas sobre la isla (evoluciones y encargos) ----------
   // Cada una quiere ir sobre su loseta; si choca con otra ya puesta, se sube lo justo para no encimarse.
   // Se acomodan de abajo hacia arriba.
+  let ghostAt = null;
   function layoutTags() {
-    const items = [];
+    const items = [], W = root.clientWidth, H = root.clientHeight;
+    // la loseta fantasma (y sus rayitas) no se tapa: lo que cae encima se desvanece mientras la colocas
+    let ghostBox = null;
+    if (ghostAt) {
+      const c = world.project(ghostAt[0], ghostAt[1], .3), n = world.project(ghostAt[0] + 1, ghostAt[1], .3), s = Math.hypot(c.x - n.x, c.y - n.y);
+      ghostBox = { x: c.x - s * .85, y: c.y - s * .75, w: s * 1.7, h: s * 1.4 };
+    }
     for (const e of [...preLayer.children, ...evoLayer.children]) { const p = world.project(+e.dataset.q, +e.dataset.r, .55); const w = e.offsetWidth + 6, h = e.offsetHeight + 4; items.push({ e, x: p.x - w / 2, y: p.y - h, w, h }); }
-    for (const e of questLayer.children) { const p = world.project(+e.dataset.q, +e.dataset.r, .15); const w = e.offsetWidth + 6, h = e.offsetHeight + 4; items.push({ e, x: p.x - w / 2, y: p.y, w, h }); }
+    // encargos: sobre su loseta; si su loseta está fuera de la pantalla, en chiquito pegado a la orilla
+    for (const e of questLayer.children) {
+      const p = world.project(+e.dataset.q, +e.dataset.r, .15), w = e.offsetWidth + 6, h = e.offsetHeight + 4;
+      const out = p.x < 10 || p.x > W - 10 || p.y < 90 || p.y > H - 150;
+      e.classList.toggle('edge', out);
+      items.push({ e, x: p.x - w / 2, y: out ? Math.max(90, Math.min(H - 150 - h, p.y)) : p.y, w, h, edge: out });
+    }
     items.sort((a, b) => b.y - a.y);
     const placed = [], gap = 4;
     // el cuadrito de puntos (fijo arriba de la mano) también estorba
@@ -334,9 +347,10 @@ export function createHud(root, style, world, cb) {
         it.y = hit.y - it.h - gap;
       }
       // dentro de la pantalla
-      const W = root.clientWidth;
       it.x = Math.max(6, Math.min(W - it.w - 6, it.x));
       placed.push(it);
+      const hush = !!ghostBox && it.e.parentNode !== preLayer && !it.edge && it.x < ghostBox.x + ghostBox.w && it.x + it.w > ghostBox.x && it.y < ghostBox.y + ghostBox.h && it.y + it.h > ghostBox.y;
+      it.e.classList.toggle('hush', hush);
       it.e.style.transform = `translate(${Math.round(it.x)}px, ${Math.round(it.y)}px)`;
     }
   }
@@ -359,12 +373,16 @@ export function createHud(root, style, world, cb) {
       const [q, r] = k.split(',');
       const e = h('div', 'evo');
       Object.assign(e.dataset, { k, q, r, sig: sigK });
-      for (const o of byCell[k]) {
-        const b = h('button', '', `${UP}<span>${o.name}</span><b>+${o.points}</b>`);
+      // todas las opciones de la loseta en una sola píldora: «Milpa +15 o Hortalizas +15»
+      const pill = h('div', 'pill', UP);
+      byCell[k].forEach((o, n) => {
+        if (n) pill.appendChild(h('i', 'or', 'o'));
+        const b = h('button', '', `<span>${o.name}</span><b>+${o.points}</b>`);
         b.title = EVOLUTIONS[o.kind].text;
         b.onclick = ev => { ev.stopPropagation(); cb.evolve(o.id); };
-        e.appendChild(b);
-      }
+        pill.appendChild(b);
+      });
+      e.appendChild(pill);
       // ignorar: deja de brillar y de preguntar
       const x = h('button', 'x', '<svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>');
       x.title = 'Ignorar';
@@ -384,6 +402,7 @@ export function createHud(root, style, world, cb) {
   // ---------- vista previa ----------
   let chipCell = null;
   function preview(p, cell, isBuilding = false) {
+    ghostAt = cell || null;
     // el puntaje va fijo arriba de la mano (encima de la pieza tapaba la isla)
     // las etiquetas de encargo que esta jugada mueve se marcan
     const hot = new Map((p?.quests || []).filter(q => !q.isNew).map(q => [q.q + ',' + q.r, q]));

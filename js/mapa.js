@@ -27,9 +27,9 @@ export function createMap(root, gameEl) {
   // Al tocar un estado sale su ficha de la derecha; tocarlo otra vez (o el mar, o Esc) la guarda.
   root.innerHTML = `
     <header class="mp-head"><h1>Islas</h1><p>México por estados</p></header>
-    <div class="mp-fabs">
-      <button class="mp-gear" data-tuto aria-label="Tutorial" title="Tutorial">${BOOK}</button>
-      <button class="mp-gear" data-gear aria-label="Ajustes y partidas" title="Ajustes y partidas">${GEAR}</button>
+    <div class="mp-fabs ui-pastel">
+      <button class="hud-btn pill" data-tuto>Tutorial</button>
+      <button class="hud-btn small hx" data-gear aria-label="Ajustes y partidas" title="Ajustes y partidas">${GEAR}</button>
     </div>
     <div class="mp-board"><svg class="mp-svg" viewBox="22 14 566 436" aria-label="Mapa de México"></svg></div>
     <aside class="mp-card" aria-hidden="true"></aside>`;
