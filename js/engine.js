@@ -286,7 +286,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     forma,
     tiles: new Map(),
     hand: [],
-    deck: START_DECK,
+    deck: opts.deck ?? START_DECK,
     buildingHand: [],
     rinconHand: [],
     oficios: 0,
@@ -303,6 +303,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     questN: 0, // lo que pidió el último encargo (el siguiente pide más)
     retos: [], // [{ id, need, have, done, failed }]
     scriptAt: 0, // tutorial: cuántas losetas del guion ya salieron
+    joyaAt: opts.joyaAt ?? null, // tutorial: la joya sale ya (con estas losetas puestas), no a JOYA_AT
     over: false,
   };
   // Tutorial: opts.script = losetas preparadas ({ edges, quest }) que salen primero, en orden; después, el mazo normal
@@ -353,7 +354,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   // ---------- deshacer: foto de la partida antes de cada jugada (loseta, edificio o evolución) ----------
   const history = [];
-  const SCALARS = ['rinconHand', 'oficios', 'rinconesGot', 'joyaSpots', 'joyaCount', 'deck', 'tilePoints', 'placed', 'perfects', 'evolved', 'questCount', 'sinceQuest', 'ignored', 'questN', 'retos', 'scriptAt', 'over'];
+  const SCALARS = ['rinconHand', 'oficios', 'rinconesGot', 'joyaSpots', 'joyaCount', 'deck', 'tilePoints', 'placed', 'perfects', 'evolved', 'questCount', 'sinceQuest', 'ignored', 'questN', 'retos', 'scriptAt', 'joyaAt', 'over'];
   // rehacer: lo deshecho se guarda aparte; cualquier jugada nueva lo borra
   const future = [];
   const capture = () => ({ tiles: [...g.tiles.values()].map(t => ({ ...t })), hand: g.hand.slice(), buildingHand: g.buildingHand.slice(), nextId, rand: rand.state(), ...Object.fromEntries(SCALARS.map(k => [k, g[k]])) });
@@ -636,14 +637,15 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   // Cada JOYA_EVERY losetas (desde JOYA_AT) esconde la siguiente joya abierta, a JOYA_DIST de la orilla y del
   // lado que le toca (JOYA_SIDES). Con su propio azar, para no mover el orden de las losetas que salen.
   const wpos = c => ({ x: 1.5 * c.q, z: Math.sqrt(3) * (c.r + c.q / 2) });
+  const jDist = opts.joyaDist ?? JOYA_DIST; // el tutorial la pone más cerca
   function spawnJoya() {
     const out = [];
-    while (g.joyaCount < joyaPool.length && g.placed >= JOYA_AT + g.joyaCount * JOYA_EVERY) {
-      const all = [...g.tiles.values()], R0 = JOYA_DIST + 3, cells = [], seen = new Set();
+    while (g.joyaCount < joyaPool.length && g.placed >= (g.joyaAt ?? JOYA_AT) + g.joyaCount * JOYA_EVERY) {
+      const all = [...g.tiles.values()], R0 = jDist + 3, cells = [], seen = new Set();
       for (const t of all) for (let dq = -R0; dq <= R0; dq++) for (let dr = -R0; dr <= R0; dr++) {
         const c = { q: t.q + dq, r: t.r + dr }, k = key(c.q, c.r);
         if (seen.has(k)) continue; seen.add(k);
-        if (!g.tiles.has(k) && !g.joyaSpots.some(j => hexDist(j, c) < 3) && nearest(c) === JOYA_DIST) cells.push(c);
+        if (!g.tiles.has(k) && !g.joyaSpots.some(j => hexDist(j, c) < 3) && nearest(c) === jDist) cells.push(c);
       }
       const id = joyaPool[g.joyaCount], side = JOYA_SIDES[g.joyaCount % JOYA_SIDES.length] * Math.PI / 180;
       g.joyaCount++;
@@ -804,5 +806,5 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   const stars = () => starsFor(state, score());
   const retosDone = () => g.retos.filter(r => r.done).length;
-  return Object.assign(g, { tileAt, neighbors, candidates, preview, placeTile, previewBuilding, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, ignore, placeRincon, stars, goals: R.stars, rules: R });
+  return Object.assign(g, { tileAt, neighbors, candidates, preview, placeTile, previewBuilding, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, ignore, placeRincon, stars, goals: R.stars, rules: R });
 }

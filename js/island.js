@@ -9,7 +9,7 @@ import { createHud } from './hud.js';
 import { sfx } from './sfx.js';
 import * as box from './store.js';
 import { checkUnlocks, unlocked, markOficio } from './especiales.js';
-import { createTutorial, SCRIPT } from './tutorial.js';
+import { createTutorial, TUTORIAL } from './tutorial.js';
 
 let activeIsland = null;
 addEventListener('keydown', e => activeIsland?.key(e));
@@ -25,9 +25,12 @@ function saveProgress(state, score, stars, retos = 0) {
   return { ...o, newBest: score > o.best, newStars: stars > o.stars };
 }
 
-// opts: state (clave del estado), onExit (botón «Mapa» y al terminar)
+// opts: state (clave del estado), onExit (botón «Mapa» y al terminar), tutorial (isla aparte con guion: no guarda
+// nada ni toca el progreso del estado; al terminar o saltarla llama onExit)
 export function createIsland(container, styleName, seed = 2026, opts = {}) {
+  const TUTO = !!opts.tutorial;
   const state = opts.state || 'CDMX';
+  const markO = (st, id) => TUTO ? false : markOficio(st, id);
   // en el juego el cultivo base es el campo; milpa, hortalizas y nopalera son evoluciones de cada loseta
   const style = { ...STYLES[styleName], crop: 'campo' };
   container.classList.add('isla', 'ui-' + style.ui);
@@ -51,12 +54,13 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   });
   let shownEvo = false;
   // postal: cómo quedó la isla (la usa la tarjeta del estado en el mapa)
-  const savePostal = () => { if (game?.placed) box.set('postal-' + state, world.postal()); };
+  const savePostal = () => { if (game?.placed && !TUTO) box.set('postal-' + state, world.postal()); };
 
   // La partida se guarda sola después de cada jugada (y al deshacer); al volver, sigue donde iba.
   const SAVE = 'partida-' + state;
   const readSave = () => box.getJSON(SAVE);
   function store() {
+    if (TUTO) return;
     if (game.over) box.del(SAVE); else box.setJSON(SAVE, game.save());
   }
 
@@ -72,12 +76,11 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     return f;
   }
   function newGame(s = seed, saved = null) {
-    // tutorial: la primera isla nueva de CDMX (o la que va a medias con el tutorial) empieza en un llano con losetas preparadas
-    tut?.finish();
-    const tutOn = state === 'CDMX' && !box.get('tutorial') && (saved ? !!box.get('tutorial-paso') : true);
-    const forma = tutOn ? 'llano' : opts.forma || (saved ? saved.forma || 'llano' : nextForma());
-    box.set('forma-ultima-' + state, forma);
-    game = createGame(saved?.seed ?? s, state, { rincones: [...unlocked(state)], forma, script: tutOn ? SCRIPT : null });
+    tut?.finish(false);
+    if (TUTO) saved = null;
+    const forma = TUTO ? TUTORIAL.forma : opts.forma || (saved ? saved.forma || 'llano' : nextForma());
+    if (!TUTO) box.set('forma-ultima-' + state, forma);
+    game = createGame(saved?.seed ?? s, state, TUTO ? TUTORIAL.game : { rincones: [...unlocked(state)], forma });
     const resumed = !!saved && game.load(saved);
     hud.setRules(game.rules.buildings, game.rules.evolutions);
     hud.setForma(FORMAS[game.forma]);
@@ -92,19 +95,20 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     sel = nextSel();
     firstPlaced = shownEvo = resumed && game.placed > 0;
     hud.reset();
+    if (TUTO) hud.setTutorial(true); // antes del primer refresh: así la tarjeta de retos no se abre sola
     if (firstPlaced) hud.hideHint();
     if (!resumed) store();
     // oficios que ya tenía esta partida guardada: cuentan como vistos en la colección
-    for (const b of [...game.buildingHand, ...[...game.tiles.values()].map(t => t.building).filter(Boolean)]) markOficio(state, b);
+    for (const b of [...game.buildingHand, ...[...game.tiles.values()].map(t => t.building).filter(Boolean)]) markO(state, b);
     refresh();
-    if (tutOn) tut = createTutorial({
-      container, hud, world, game: () => game,
+    if (TUTO) tut = createTutorial({
+      container, hud, world, game: () => game, refresh: () => refresh(),
       // escoge de la mano la loseta que pide el paso
       select: pred => { const i = game.hand.findIndex(t => t && pred(t)); if (i >= 0) setSel({ kind: 'tile', index: i }); },
-      onFinish: () => { tut = null; },
+      selectRincon: () => { if (game.rinconHand.length) setSel({ kind: 'rincon', index: 0 }); },
+      onFinish: () => { tut = null; opts.onExit?.(); },
     });
   }
-
   // modelos de los rincones (calle, tianguis…), hechos la primera vez que se piden
   let models = null;
   const pieceInfo = id => [...(ESPECIALES[state]?.medianos || []), ...(ESPECIALES[state]?.pro || [])].find(m => m.id === id);
@@ -180,7 +184,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     // la primera vez que haces esta evolución (en esta partida guardada), se presenta: antes → después
     const seen = box.getJSON('visto', []);
     if (!seen.includes(res.kind)) {
-      box.setJSON('visto', [...seen, res.kind]);
+      if (!TUTO) box.setJSON('visto', [...seen, res.kind]);
       const E = EVOLUTIONS[res.kind], v = world.viewEvolution(E.from, res.kind);
       setTimeout(() => import('./especiales-panel.js').then(P => P.showReveal(container.querySelector('.hud'), { tag: '¡Nueva evolución!', tier: 'e', name: E.name, before: v.before, img: v.after, text: E.text })), 900);
     }
@@ -224,6 +228,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     if (!curTile()) return;
     rot = (rot + d + 6) % 6;
     sfx.rotate();
+    tut?.rotated();
     hud.setHand(game.hand, game.buildingHand, sel, rot);
     updateGhost();
   }
@@ -280,7 +285,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       // tutorial: si la jugada no es la que se pide (p. ej. sin orillas iguales), se deshace y se dice por qué
       const why = tut?.check(res);
       afterPlace(res);
-      if (why) setTimeout(() => { undo(); hud.flash(why); }, 650);
+      if (why) setTimeout(() => { tut?.release(); undo(); hud.flash(why); }, 650);
     } else {
       const res = game.placeBuilding(sel.index, q, r);
       if (!res) return;
@@ -310,17 +315,17 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       // se marca como vista hasta que la tarjeta de logro se cierra (si se queda en la fila, se recarga o se
       // deshace antes, la siguiente vez sigue siendo «primera vez»)
       const seenJ = box.getJSON('joyas-conectadas', []);
-      if (!seenJ.includes(j.id) && !revealingJ.has(j.id)) {
+      if (!TUTO && !seenJ.includes(j.id) && !revealingJ.has(j.id)) {
         revealingJ.add(j.id);
         setTimeout(() => import('./especiales-panel.js')
           .then(P => P.revealPiece(container.querySelector('.hud'), world, state, 'jg', j.id))
-          .then(() => box.setJSON('joyas-conectadas', [...new Set([...box.getJSON('joyas-conectadas', []), j.id])]))
+          .then(() => { if (!TUTO) box.setJSON('joyas-conectadas', [...new Set([...box.getJSON('joyas-conectadas', []), j.id])]); })
           .finally(() => revealingJ.delete(j.id)), 1100);
       } else if (!revealingJ.has(j.id)) hud.banner('¡Joya conectada!');
     }
     // especiales medianos que se desbloquean con lo que va la isla
     // y desde ya pueden salir en esta misma isla (al cumplir un encargo)
-    const fresh = checkUnlocks(state, game);
+    const fresh = TUTO ? [] : checkUnlocks(state, game);
     game.addRincones(fresh.map(m => m.id));
     fresh.forEach(m => setTimeout(() => { sfx.perfect(); import('./especiales-panel.js').then(P => P.revealPiece(container.querySelector('.hud'), world, state, 'r', m.id)); }, 1600));
     if (resetGhost) { ghostCell = null; rot = 0; }
@@ -328,11 +333,12 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       // la joya de la isla se presenta en grande; los oficios vuelan a la mano
       if (t.startsWith('joya:')) { setTimeout(() => { sfx.perfect(); import('./especiales-panel.js').then(P => P.revealPiece(container.querySelector('.hud'), world, state, 'jg', t.slice(5))); }, 900); return; }
       // de uno en uno (cola de presentaciones); el primero de su tipo, en grande y vuela también a «Colección»
-      setTimeout(() => sfx.earn(), 900 + i * 100); hud.earn(t, 900 + i * 100, markOficio(state, t));
+      setTimeout(() => sfx.earn(), 900 + i * 100); hud.earn(t, 900 + i * 100, markO(state, t));
     });
     sel = selValid() && !resetGhost ? sel : nextSel();
     refresh();
-    if (game.over) {
+    // en el tutorial no hay final de isla: el guion sigue con sus pasos
+    if (game.over && !TUTO) {
       sfx.over();
       savePostal();
       const s = game.score(), stars = game.stars(), retosN = game.retosDone(), before = unlocked(state), was = saveProgress(state, s, stars, retosN);
@@ -485,6 +491,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     },
     newGame,
     another: () => newGame(nextSeed()),
+    // cerrar del todo (isla del tutorial)
+    destroy() { tut?.finish(false); if (activeIsland === api) activeIsland = null; world.destroy(); container.innerHTML = ''; },
     get game() { return game; },
     stats: () => world.stats(),
     _world: world,
@@ -515,7 +523,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       if (!animate) world.finish();
     },
   };
-  newGame(seed, readSave());
+  newGame(seed, TUTO ? null : readSave());
   activeIsland = api; // el teclado sirve desde el principio, sin tener que pasar el mouse
   return api;
 }

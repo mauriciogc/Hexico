@@ -1,5 +1,6 @@
 // Pantalla de entrada: el mapa de México en hexágonos (un estado por loseta). Tocas un estado y sale su
-// tarjeta; los abiertos se juegan. La primera isla de CDMX trae el tutorial (js/tutorial.js).
+// tarjeta; los abiertos se juegan. El tutorial es una isla aparte (js/tutorial.js): sale antes de la primera
+// isla y se repite desde Ajustes.
 // La isla (Three.js) se carga hasta que se juega por primera vez; mientras se ve el mapa, su contenedor
 // queda oculto y no se dibuja.
 import { ESTADOS } from './estados.js';
@@ -111,6 +112,8 @@ export function createMap(root, gameEl) {
   // ---------- jugar ----------
   async function play(k, fresh) {
     if (loading) return;
+    // la primera vez: antes de la primera isla, el tutorial (isla de práctica aparte)
+    if (!store.get('tutorial')) { playTutorial(); return; }
     if (!island) {
       loading = true; pick(k);
       gameEl.hidden = false; // con tamaño antes de crear el mundo
@@ -127,6 +130,31 @@ export function createMap(root, gameEl) {
     gameEl.hidden = false;
     root.classList.add('out');
     setTimeout(() => { root.hidden = true; }, 350);
+  }
+  // Tutorial: su propia isla en su propio contenedor; al terminar o saltarlo se cierra del todo y regresa al mapa.
+  let tuto = null;
+  async function playTutorial() {
+    if (loading || tuto) return;
+    loading = true;
+    const el = h('div', ''); el.id = 'tuto'; document.body.appendChild(el);
+    const { createIsland } = await import('./island.js');
+    const { TUTORIAL } = await import('./tutorial.js');
+    await document.fonts.ready;
+    tuto = createIsland(el, 'paper', TUTORIAL.seed, { state: 'CDMX', tutorial: true, onExit: endTutorial });
+    window.I = tuto;
+    loading = false;
+    root.classList.add('out');
+    setTimeout(() => { root.hidden = true; }, 350);
+  }
+  function endTutorial() {
+    if (!tuto) return;
+    store.set('tutorial', '1'); // saltado con «Mapa» también cuenta como visto
+    const t = tuto, el = document.getElementById('tuto'); tuto = null;
+    window.I = island;
+    root.hidden = false;
+    requestAnimationFrame(() => root.classList.remove('out'));
+    el.classList.add('out');
+    setTimeout(() => { t.destroy(); el.remove(); }, 350);
   }
   function back() {
     root.hidden = false;
@@ -149,7 +177,7 @@ export function createMap(root, gameEl) {
       <section class="set-sec"><h4 class="set-h">Sonido</h4>
         <button class="opt" data-snd><div><b>Efectos</b><span>Golpes de loseta, campanitas y fanfarrias.</span></div><i class="sw ${sfx.muted ? '' : 'on'}"></i></button></section>
       <section class="set-sec"><h4 class="set-h">Ayuda</h4>
-        <button class="opt" data-intro><div><b>Repetir el tutorial</b><span>Empieza una isla nueva de CDMX con la guía paso a paso.</span></div><i class="go"></i></button></section>`;
+        <button class="opt" data-intro><div><b>Tutorial</b><span>Una isla de práctica con la guía paso a paso. No toca tus islas ni tu colección.</span></div><i class="go"></i></button></section>`;
     let askDel = null;
     const slotsPane = () => `
       <p class="set-note">Cada partida es un avance completo: sus estrellas, su colección y sus islas. Sirve, por ejemplo, para que cada quien juegue la suya.</p>
@@ -173,7 +201,7 @@ export function createMap(root, gameEl) {
       const t = e.target;
       if (t.closest('[data-go]')) go('slots');
       if (t.closest('[data-snd]')) { sfx.setMuted(!sfx.muted); sh.body.querySelector('.p-main').innerHTML = main(); }
-      if (t.closest('[data-intro]')) { sh.close(); store.del('tutorial'); store.del('tutorial-paso'); play('CDMX', true); }
+      if (t.closest('[data-intro]')) { sh.close(); playTutorial(); }
       const u = t.closest('[data-use]'); if (u) { store.useSlot(+u.dataset.use); location.reload(); }
       const d = t.closest('[data-del]'); if (d) { askDel = +d.dataset.del; redrawSlots(); }
       if (t.closest('[data-del-no]')) { askDel = null; redrawSlots(); }

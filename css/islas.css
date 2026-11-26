@@ -1021,6 +1021,7 @@
 .tut[data-side="down"]::after{display:block;left:calc(var(--ax,50%) - 7px);bottom:-7px;transform:rotate(45deg)}
 .tut[data-side="up"]::after,.tut[data-side="up-r"]::after{display:block;left:calc(var(--ax,50%) - 7px);top:-7px;transform:rotate(225deg)}
 .tut[data-side="left"]::after{display:block;left:-7px;top:calc(var(--ay,30px) - 7px);transform:rotate(135deg)}
+.tut[data-side="right"]::after{display:block;right:-7px;top:calc(var(--ay,30px) - 7px);transform:rotate(-45deg)}
 .tut-k{font-family:var(--display);font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink-3)}
 .tut h4{margin:2px 0 4px;font-family:var(--display);font-weight:400;font-size:20px;color:var(--ink)}
 .tut p{margin:0;font-size:14.5px;font-weight:500;line-height:1.4;color:var(--ink-2)}
@@ -1028,7 +1029,7 @@
 .tut kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:5px;background:var(--paper-2);box-shadow:inset 0 -1.5px 0 var(--line);font-family:var(--display);font-size:12px;color:var(--ink)}
 .tut-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
 .tut-row .hud-btn.wide{height:36px;padding:0 18px;font-size:15px}
-.tut-skip{margin-left:auto;border:none;background:none;padding:4px 0;font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--ink-3);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.tut-skip{margin-left:auto;white-space:nowrap;border:none;background:none;padding:4px 0;font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--ink-3);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .tut-skip:hover{color:var(--ink-2)}
 /* lo que señala un paso de menú: anillo que late */
 .tut-focus{animation:tutRing 1.4s ease-in-out infinite}

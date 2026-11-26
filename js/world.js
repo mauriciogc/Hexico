@@ -700,11 +700,11 @@ export function createWorld(container, style) {
     camera.fov = w / h < .8 ? 44 : 34;
     camera.updateProjectionMatrix();
   }
-  new ResizeObserver(resize).observe(container); resize();
+  const ro = new ResizeObserver(resize); ro.observe(container); resize();
 
   // ---------- bucle ----------
-  let visible = true;
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(container);
+  let visible = true, dead = false;
+  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; }); io.observe(container);
   let last = performance.now(), time = 0;
   // medición para bajar calidad y para el modo reposo
   const meter = { acc: 0, n: 0, lastActive: 0, skip: false };
@@ -723,6 +723,7 @@ export function createWorld(container, style) {
   const perf = { ms: 0, calls: 0, tris: 0 };
   const tmpV = new THREE.Vector3();
   function loop(now) {
+    if (dead) return;
     requestAnimationFrame(loop);
     const real = (now - last) / 1000;
     const dt = Math.min(.05, real); last = now;
@@ -861,6 +862,8 @@ export function createWorld(container, style) {
   }
 
   return {
+    // cerrar del todo (la isla del tutorial): para el bucle y suelta el contexto de WebGL
+    destroy() { dead = true; ro.disconnect(); io.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
     addTile, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, modelCtx, viewBuilding, viewEvolution, postal, thumbBuilding,
     get theta() { return cam.theta; }, setGhostTile, setGhostBuilding, setMarkers, confetti, project, clear, onFrame,
     hexCorner: corner,
