@@ -82,7 +82,12 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     if (!TUTO) box.set('forma-ultima-' + state, forma);
     game = createGame(saved?.seed ?? s, state, TUTO ? TUTORIAL.game : { rincones: [...unlocked(state)], forma });
     const resumed = !!saved && game.load(saved);
-    hud.setRules(game.rules.buildings, game.rules.evolutions);
+    hud.setRules(game.rules.buildings, game.rules.evolutions, () => {
+      // las piezas de ejemplo de «Premios» en la Ayuda: el primer oficio, rincón y joya del estado
+      const b = game.rules.buildings[0], E = ESPECIALES[state] || {}, r = E.medianos?.[0], j = E.pro?.[0];
+      const pic = x => { try { return x && world.thumbModel('r-' + x.id, makeRincon(x.id, 7)); } catch { return null; } };
+      return { goals: game.goals, oficio: b && world.viewBuilding(b, Array(6).fill(BUILDINGS[b].rules.find(u => u.t)?.t || 'grass'), 160), rincon: pic(r), joya: pic(j) };
+    });
     hud.setForma(FORMAS[game.forma]);
     world.clear();
     // cada loseta con su giro original (así sus árboles y casas quedan igual que cuando se puso)

@@ -636,22 +636,32 @@ export function createHud(root, style, world, cb) {
       <h4>Mezclas</h4><ul class="rows combos">${mix.map(row).join('')}</ul>
       <h4>Grupos de iguales</h4><ul class="rows combos">${same.map(row).join('')}</ul>`;
   }
+  // Premios: igual que Combinaciones (pieza a la izquierda, nombre, fórmula en chips y una línea),
+  // con chips de lo que pide: para abrirse (una vez) y para llegar a la isla (cada vez)
+  let helpPics = null;
+  const kchip = (t, cls = '') => `<span class="tc k ${cls}">${t}</span>`;
+  function premioHelp() {
+    const P = helpPics?.() || {};
+    const row = (img, name, fx, text) => `<li>${img ? `<img src="${img}" alt="">` : `<span class="pic">${STAR}</span>`}<div><b>${name}</b><div class="fx">${fx}</div><span>${text}</span></div></li>`;
+    const ofs = [0, 1, 2, 3].map(i => oficioAt(i)).join(' · ');
+    const goals = (P.goals || []).join(' · ');
+    const evo = helpEvos[0] && world.viewEvolution(EVOLUTIONS[helpEvos[0]].from, helpEvos[0], 160).after;
+    return `<p class="note lead">Unas cosas se forman en la isla y se quedan en ella; otras se <b>abren una vez</b> y desde entonces pueden llegar a cualquier isla del estado.</p>
+      <h4>Se forma en cada isla</h4><ul class="rows combos">
+        ${row(evo, 'Evoluciones', `${kchip('mezcla')}<i>o</i>${kchip('grupo de iguales')}<i>→</i>${kchip('tú decides', 'ok')}`, 'La loseta brilla cuando ya puede evolucionar. Dan puntos solo en esa isla (las recetas están en «Combinaciones»).')}
+      </ul>
+      <h4>Se gana y se guarda en tu colección</h4><ul class="rows combos">
+        ${row(P.oficio, `Oficios <em>hasta ${MAX_OFICIOS}</em>`, `${kchip('puntos')}<i>→</i>${kchip(ofs + '…', 'n')}`, 'Llegan a tu mano; ponlos sobre una loseta y suman por los terrenos de alrededor.')}
+        ${row(P.rincon, `Rincones <em>hasta ${MAX_RINCONES}</em>`, `${kchip('abrir: un logro')}<i>→</i>${kchip('cumplir un encargo')}`, 'Cada uno dice en la Colección qué logro lo abre. Ya abierto, llega como loseta para un hueco.')}
+        ${row(P.joya, `Joyas <em>+${JOYA_TILES} losetas</em>`, `${kchip('abrir: estrellas')}<i>→</i>${kchip('loseta junto a ella')}`, 'Aparecen escondidas cerca de la isla cuando crece; pon una loseta a su lado y es tuya.')}
+        ${row(null, 'Estrellas', `${kchip(goals ? goals + ' puntos' : 'puntos', 'n')}<i>+</i>${kchip('1 por reto')}`, 'Hasta tres por puntos en cada isla y una por cada reto. Todas suman para abrir joyas.')}
+      </ul>`;
+  }
   function showHelp() {
     const tabs = {
       combos: ['Combinaciones', comboHelp()],
       // qué necesita cada cosa: lo que se forma en la isla y lo que se gana para la colección
-      gana: ['Premios', `
-        <h4>Se forma en cada isla</h4>
-        <ol class="steps">
-          <li>${HEXI('#f2d27a')}<div><b>Evoluciones</b><span>Necesitan cierta mezcla o un grupo grande de un terreno (están en «Combinaciones»). La loseta brilla y tú decides. Dan puntos en esa isla; en la siguiente se vuelven a formar.</span></div></li>
-        </ol>
-        <h4>Se gana y se guarda en tu colección</h4>
-        <ol class="steps">
-          <li>${HEXI('#9cc283')}<div><b>Oficios</b><span>Necesitan <b>puntos</b>: el primero a los ${oficioAt(0)}, luego a los ${oficioAt(1)}, ${oficioAt(2)}… (cada uno pide más). Llegan a tu mano; ponlos sobre una loseta y suman por los terrenos de alrededor. Hasta ${MAX_OFICIOS} por isla.</span></div></li>
-          <li>${HEXI('#e9c9a8')}<div><b>Rincones</b><span>Primero se <b>abren</b> logrando algo en una isla (cada uno dice qué en la Colección). Ya abiertos, te llega uno al <b>cumplir un encargo</b>, como loseta para un hueco. Hasta ${MAX_RINCONES} por isla.</span></div></li>
-          <li>${HEXI('#d9b8d0')}<div><b>Joyas</b><span>Se abren con <b>estrellas</b> acumuladas en el estado (de puntos y de retos). Ya abiertas, aparecen escondidas cerca de tu isla cuando crece: pon una loseta junto a ella y es tuya, con +${JOYA_TILES} losetas.</span></div></li>
-          <li>${HEXI('#f6e3a6')}<div><b>Estrellas</b><span>Hasta tres por puntos en cada isla, y una por cada reto cumplido. Se suman todas para abrir joyas.</span></div></li>
-        </ol>`],
+      gana: ['Premios', premioHelp()],
       teclas: ['Controles', `
         <div class="keys">
           <span><kbd>R</kbd><kbd>E</kbd><kbd>Q</kbd></span><span>girar la loseta (o tocar otra vez su pieza)</span>
@@ -728,7 +738,7 @@ export function createHud(root, style, world, cb) {
     log: logMsg, note, noteEvo, setHand, setScore, setRetos, retoDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
     setUndo(on, redo = false) { undoBtn.classList.toggle('off', !on); redoBtn.classList.toggle('off', !redo); },
     // qué edificios y evoluciones explica la ayuda (los del estado)
-    setRules(b, e) { helpBuildings = b; helpEvos = e; },
+    setRules(b, e, pics) { helpBuildings = b; helpEvos = e; if (pics) helpPics = pics; },
     setForma(f) { formaNow = f || null; },
     // tutorial: la tarjeta de retos no se abre sola ni se cierra al tocar fuera; el tutorial la abre y la cierra
     setTutorial(on) { tutorialOn = on; if (on) hideHint(); },
