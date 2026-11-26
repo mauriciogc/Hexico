@@ -555,10 +555,19 @@ export function createHud(root, style, world, cb) {
   function hideHint() { hint.classList.add('gone'); }
   let toastT;
   // low: abajo, fijo sobre la mano (donde sale el cuadrito del oficio), para lo que acaba de pasar en la isla
-  const note = text => flash(text, true);
-  function flash(text, low = false) {
+  // Lo que acaba de pasar en la isla (evolución, crecimiento): abajo, fijo sobre la mano, con el mismo cuadrito
+  // que el del oficio y completo; también va a la bitácora. Si el cuadrito de la vista previa está, espera.
+  const noteEl = h('div', 'hud-chip note'); ui.appendChild(noteEl);
+  let noteT = 0;
+  function note(html) {
+    logMsg(html);
+    noteEl.innerHTML = html; noteEl.classList.remove('on'); void noteEl.offsetWidth; noteEl.classList.add('on');
+    clearTimeout(noteT); noteT = setTimeout(() => noteEl.classList.remove('on'), 2600);
+  }
+  // evolución: «↑ Milpa +15» como en la vista previa
+  const noteEvo = (name, points, extra = '') => note(`<span class="ev">${UP}<span>${name}${extra}</span><b>+${points}</b></span>`);
+  function flash(text) {
     logMsg(text);
-    toast.classList.toggle('low', low);
     toast.textContent = text; toast.classList.remove('on'); void toast.offsetWidth; toast.classList.add('on');
     // lo largo (avisos) se queda más; «Deshecho» se va rápido
     clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), Math.min(3200, 900 + text.length * 45));
@@ -699,7 +708,7 @@ export function createHud(root, style, world, cb) {
   }
 
   return {
-    log: logMsg, note, setHand, setScore, setRetos, retoDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
+    log: logMsg, note, noteEvo, setHand, setScore, setRetos, retoDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
     setUndo(on, redo = false) { undoBtn.classList.toggle('off', !on); redoBtn.classList.toggle('off', !redo); },
     // qué edificios y evoluciones explica la ayuda (los del estado)
     setRules(b, e) { helpBuildings = b; helpEvos = e; },

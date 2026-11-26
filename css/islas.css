@@ -1112,5 +1112,7 @@
 .hud-chip .ev{display:flex;align-items:center;gap:5px;font-family:var(--display);font-size:15px;color:var(--ink)}
 .hud-chip .ev svg{width:18px;height:18px;padding:3px;border-radius:50%;background:var(--gold);color:var(--paper)}
 .hud-chip .ev b{font-size:15px;font-weight:400;color:var(--gold-ink)}
-.ui-pastel .hud-toast.low{top:auto;bottom:140px}
 .ui-pastel .hud-btn.view svg{width:22px;height:22px}
+/* aviso de abajo: mismo cuadrito que el del oficio; se esconde si está el de la vista previa */
+.hud-chip.note{z-index:4}
+.hud-chip.on~.hud-chip.note.on{opacity:0}
