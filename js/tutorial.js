@@ -36,14 +36,16 @@ const questTile = g => tiles(g).find(t => t.quest && t.quest.t === SCRIPT[4].que
 // tarjeta) · check(res, c): ¿la jugada no es la que se pide? (devuelve por qué, y se deshace)
 const STEPS = [
   {
+    allow: ['place', 'rotate'],
     id: 'mal', title: 'Pon tu primera loseta',
     text: () => 'Toca un lugar junto a la isla para ver ahí la loseta, y tócalo otra vez para ponerla. Prueba con esta, tal como viene.',
     done: g => g.placed >= 1,
-    anchor: () => ({ cell: [0, 0] }),
+    anchor: () => ({ cell: [0, 0], noPin: true }),
     enter: c => c.select(t => same(t, 0)),
     check: res => !isScript(res.tile.edges, 0) ? 'Esta vez pon la loseta escogida, la del pueblo' : null,
   },
   {
+    allow: ['undo'],
     id: 'deshacer', title: 'Uy, no coincide',
     text: () => 'Sus orillas no tocan pradera con pradera: no dio puntos. Deshazla con <kbd>Z</kbd> o con el botón de la flecha. Puedes deshacer cuantas veces quieras.',
     done: g => g.placed === 0,
@@ -51,30 +53,47 @@ const STEPS = [
     check: () => 'Primero deshaz la loseta de antes',
   },
   {
+    allow: ['rotate', 'ghost'],
     id: 'girar', title: 'Gira la loseta',
     text: c => `Escoge esta loseta y gírala con <kbd>Q</kbd> o <kbd>E</kbd> (o con clic derecho). ${c.turns ? `<b>Van ${c.turns}.</b> ` : ''}Pasa el ratón por un lugar libre: las barritas blancas marcan las orillas que coinciden.`,
     done: (g, c) => c.turns >= 2,
-    anchor: () => ({ cell: [0, 0] }),
+    anchor: () => ({ cell: [0, 0], noPin: true }),
     enter: c => c.select(t => same(t, 1)),
     check: () => 'Primero gírala con Q o E',
   },
   {
+    allow: ['place', 'rotate'],
     id: 'iguales', title: 'Orillas iguales',
     text: () => `Ahora ponla donde su <b>pradera</b> toque la pradera de la isla. Cada orilla que coincide da <b>+${MATCH_POINTS}</b>.`,
     done: g => g.placed >= 1,
-    anchor: () => ({ cell: [0, 0] }),
+    anchor: () => ({ cell: [0, 0], noPin: true }),
     enter: c => c.select(t => same(t, 1)),
     check: res => !res.matches?.length ? 'Gírala hasta que la pradera toque la pradera (barrita blanca)' : null,
   },
   {
+    allow: ['place', 'rotate'],
     id: 'dos', title: 'Más orillas, más puntos',
     text: () => 'Pon esta en un hueco donde toque <b>dos losetas a la vez</b> con orillas iguales. Si coinciden todas sus vecinas, es <b>perfecta</b> y ganas losetas de regalo.',
     done: g => g.placed >= 2,
-    anchor: () => ({ cell: [0, 0] }),
+    anchor: () => ({ cell: [0, 0], noPin: true }),
     enter: c => c.select(t => same(t, 2)),
     check: res => (res.matches?.length || 0) < 2 ? 'Busca un hueco donde coincidan dos orillas' : null,
   },
   {
+    allow: [],
+    id: 'vista', title: 'Mueve la vista',
+    text: c => {
+      const v = c.view, ok = x => x ? '<i class="ok"></i>' : '<i></i>';
+      return `<span class="tut-list"><span>${ok(v.orbit)}<b>Girar:</b> arrastra con el ratón, o <kbd>A</kbd> <kbd>D</kbd></span>
+        <span>${ok(v.zin)}<b>Acercar:</b> rueda hacia arriba o pellizco del trackpad, o <kbd>W</kbd></span>
+        <span>${ok(v.zout)}<b>Alejar:</b> rueda hacia abajo, o <kbd>S</kbd></span></span>
+        Para moverla: clic derecho o <kbd>Mayús</kbd> y arrastra. <kbd>C</kbd> la regresa al centro.`;
+    },
+    done: (g, c) => c.view.orbit && c.view.zin && c.view.zout,
+    anchor: () => ({ cell: [0, 0], noPin: true }),
+  },
+  {
+    allow: ['place', 'rotate'],
     id: 'mezcla', title: 'No todo es igualar',
     text: () => 'Pon el <b>campo</b> tocando la loseta de <b>pueblo</b>: esa mezcla se vuelve <b>milpa</b>. La orilla que se mezcla se marca en dorado.',
     done: g => g.evolved >= 1 || g.ready().some(e => e.kind === 'milpa'),
@@ -83,13 +102,15 @@ const STEPS = [
     check: (res, c) => !c.game.ready().some(e => e.kind === 'milpa') ? 'El campo tiene que tocar la loseta de pueblo' : null,
   },
   {
+    allow: ['evolve'],
     id: 'evoluciona', title: 'Tú decides',
     text: () => 'La loseta brilla: toca su etiqueta <b>Milpa</b> para que evolucione y te dé sus puntos. (Con la × la dejas como está; aquí, evoluciónala.)',
     done: g => g.evolved >= 1,
-    anchor: c => { const el = c.ui.querySelector('.hud-evos:not(.hud-pre) .evo button'); return el ? { el, side: 'right' } : null; },
+    anchor: c => { const el = c.ui.querySelector('.hud-evos:not(.hud-pre) .evo button'); return el ? { el, onIsland: true } : null; },
     check: () => 'Primero toca la etiqueta Milpa',
   },
   {
+    allow: ['place', 'rotate', 'select'],
     id: 'encargo', title: 'Encargos',
     text: c => {
       const t = questTile(c.game), q = t && c.game.quests().find(x => x.q === t.q && x.r === t.r);
@@ -98,10 +119,11 @@ const STEPS = [
       return `Junta más canal a ese grupo con las losetas de agua: te ${left === 1 ? 'falta <b>1 unión</b>' : `faltan <b>${left} uniones</b>`}. Al cumplirlo ganas <b>+${QUEST_TILES} losetas</b>, <b>+${QUEST_POINTS}</b> y un <b>rincón</b>.`;
     },
     done: g => g.questCount >= 1 || !!questTile(g)?.quest.failed,
-    anchor: c => { const t = questTile(c.game); return t ? { cell: [t.q, t.r] } : { cell: [0, 0] }; },
+    anchor: c => { const t = questTile(c.game); return t ? { cell: [t.q, t.r] } : { cell: [0, 0], noPin: true }; },
     enter: c => { if (!questTile(c.game)) c.select(t => !!t.quest); else c.select(t => most(t, 'water')); },
   },
   {
+    allow: ['place', 'rotate'],
     id: 'rincon', title: 'Un rincón de CDMX',
     text: () => 'Ganaste un <b>rincón</b>: una loseta propia del estado. Está en tu mano; ponla en un hueco. Suma por lo que tiene alrededor, como dice su tarjeta.',
     done: g => tiles(g).some(t => t.rincon && RINCONES[t.rincon]) || !g.rinconHand.length,
@@ -109,6 +131,7 @@ const STEPS = [
     enter: c => c.selectRincon(),
   },
   {
+    allow: ['place', 'rotate', 'select'],
     id: 'joya', title: 'Una joya escondida',
     text: () => `Allá se ve una <b>joya</b>: un lugar famoso de CDMX. Llega con tus losetas hasta ella: al poner una junto, se conecta, queda en tu isla y te da <b>+${JOYA_TILES} losetas</b>.`,
     done: g => g.joyaCount > 0 && !g.joyaSpots.length,
@@ -120,28 +143,33 @@ const STEPS = [
     },
   },
   {
+    allow: [],
     id: 'retos', title: 'Retos de la isla', button: 'Siguiente',
     text: () => `Cada isla trae <b>3 retos</b>. Cada uno que cumplas da <b>+${RETO_POINTS}</b> y una estrella para tu colección. Con estrellas se abren más joyas.`,
     anchor: c => ({ el: c.ui.querySelector('.sc-pop.on') || c.ui.querySelector('.rg.rt'), side: 'right' }),
     enter: c => c.hud.openPop('rt'), leave: c => c.hud.closePop(),
   },
   {
+    allow: [],
     id: 'marcador', title: 'Oficios y estrellas', button: 'Siguiente',
     text: () => 'Con los puntos ganas <b>oficios</b> (edificios que suman por lo que tienen alrededor) y <b>estrellas</b>. Toca estos círculos cuando quieras ver cuánto te falta.',
     anchor: c => ({ el: c.ui.querySelector('.sc-pop.on') || c.ui.querySelector('.rg.of'), side: 'right' }),
     enter: c => c.hud.openPop('of'), leave: c => c.hud.closePop(),
   },
   {
+    allow: ['col'],
     id: 'coleccion', title: 'Colección', button: 'Siguiente',
     text: () => 'Aquí está todo lo que se gana en cada estado: oficios, rincones y joyas, y cómo se abre cada uno.',
     anchor: c => ({ el: [...c.ui.querySelectorAll('.hud-top .hud-btn')].find(b => b.textContent === 'Colección'), side: 'bottom' }),
   },
   {
+    allow: ['help'],
     id: 'ayuda', title: 'Ayuda', button: 'Siguiente',
     text: () => 'Todas las combinaciones, qué necesita cada premio y los controles.',
     anchor: c => ({ el: c.ui.querySelector('.hud-top .hud-btn.hx'), side: 'bottom' }),
   },
   {
+    allow: [],
     id: 'fin', title: '¡Listo!', button: 'Ir al mapa',
     text: () => 'Ya sabes lo necesario. Esta isla era de práctica: no cuenta para tu colección. En el mapa escoge la Ciudad de México y arma tu primera isla.',
   },
@@ -153,11 +181,39 @@ const BUSY = '.reveal, .modal-bg, .sheet-wrap, .earn2';
 export function createTutorial({ container, hud, world, game, select, selectRincon, refresh, onFinish }) {
   const ui = container.querySelector('.hud');
   let i = 0, shownAt = -1, wait = 0, raf = 0, gone = false, turns = 0;
+  // paso de la vista: qué ya hizo (girar, acercar, alejar) desde que empezó el paso
+  const view = { orbit: false, zin: false, zout: false, t0: 0, z0: 1 };
   const el = document.createElement('div');
   el.className = 'tut';
-  ui.appendChild(el);
+  const pin = document.createElement('div');
+  pin.className = 'tut-pin';
+  ui.append(pin, el);
+  ui.classList.add('tut-lock');
   hud.setTutorial(true);
-  const ctx = () => ({ game: game(), hud, ui, select, selectRincon, refresh, turns });
+  const ctx = () => ({ game: game(), hud, ui, select, selectRincon, refresh, turns, view });
+
+  // ---------- candado: solo se puede lo que pide el paso (y siempre mover la cámara o saltar el tutorial) ----------
+  const allows = act => !gone && (act === 'camera' || act === 'free' || (shownAt === i && !advancing && (STEPS[i].allow || []).includes(act)) || (act === 'ghost' && allows('place')));
+  // qué hace cada control de la interfaz
+  function actOf(t) {
+    if (t.closest('.tut, .sheet-wrap, .reveal, .modal-bg, .earn2, .sc-pop')) return 'free';
+    const b = t.closest('button, .rg');
+    if (!b) return 'free';
+    if (b.closest('.hud-top')) return { Mapa: 'exit', Vista: 'view', 'Colección': 'col' }[b.textContent] || 'help';
+    if (b.classList.contains('rg')) return 'rings';
+    for (const [c, a] of [['undo', 'undo'], ['redo', 'redo'], ['rot', 'rotate'], ['ok', 'place']]) if (b.classList.contains(c) && b.classList.contains('hud-btn')) return a;
+    if (b.classList.contains('card')) return b.classList.contains('sel') ? 'rotate' : 'select';
+    if (b.closest('.evo')) return b.classList.contains('x') ? 'ignore' : 'evolve';
+    return 'other';
+  }
+  const block = e => { if (gone) return; const a = actOf(e.target); if (!allows(a)) { e.stopPropagation(); e.preventDefault(); if (e.type === 'click') nope(); } };
+  ui.addEventListener('click', block, true);
+  ui.addEventListener('pointerdown', block, true);
+  // lo que no se puede tocar se ve apagado
+  const CONTROLS = '.hud-top .hud-btn, .hud-btn.undo, .hud-btn.redo, .hud-btn.rot, .hud-btn.ok, .rg, .hud-hand .card, .evo button';
+  function dim() { for (const c of ui.querySelectorAll(CONTROLS)) c.classList.toggle('tut-off', !allows(actOf(c))); }
+  // algo que no toca ahora: el globo se mueve tantito para que lo veas
+  function nope() { el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); }
 
   function draw() {
     const s = STEPS[i], c = ctx();
@@ -168,6 +224,7 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
   }
   function enter() {
     const s = STEPS[i];
+    if (s.id === 'vista') Object.assign(view, { orbit: false, zin: false, zout: false, t0: world.theta, z0: world.zoom });
     s.enter?.(ctx());
     draw(); shownAt = i;
     el.classList.remove('on'); void el.offsetWidth;
@@ -189,10 +246,12 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
     STEPS[i]?.leave?.(ctx());
     if (done) { box.set('tutorial', '1'); box.set('retos-visto', '1'); box.set('intro', '1'); }
     hud.setTutorial(false);
-    el.classList.remove('on');
-    setTimeout(() => el.remove(), 300);
+    el.classList.remove('on'); pin.classList.remove('on');
+    setTimeout(() => { el.remove(); pin.remove(); }, 300);
     cancelAnimationFrame(raf);
-    ui.querySelectorAll('.tut-focus').forEach(x => x.classList.remove('tut-focus'));
+    ui.removeEventListener('click', block, true); ui.removeEventListener('pointerdown', block, true);
+    ui.classList.remove('tut-lock');
+    ui.querySelectorAll('.tut-focus, .tut-off').forEach(x => x.classList.remove('tut-focus', 'tut-off'));
     if (done) onFinish?.();
   }
 
@@ -226,39 +285,76 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
     turns++;
     update();
   }
+  // paso de la vista: se revisa en cada cuadro
+  function watchView() {
+    if (STEPS[i]?.id !== 'vista' || shownAt !== i) return;
+    const was = view.orbit + view.zin + view.zout;
+    if (Math.abs(world.theta - view.t0) > .5) view.orbit = true;
+    if (world.zoom < view.z0 * .88) view.zin = true;
+    if (world.zoom > view.z0 * 1.12) view.zout = true;
+    if (view.orbit + view.zin + view.zout !== was) update();
+  }
 
-  // el globo sigue a lo que señala (la cámara se mueve)
-  let focusEl = null;
+  // ---------- dónde va el globo ----------
+  // Lo que señala sobre la isla lleva un aro; el globo se pone FUERA de la isla (a un lado, arriba o abajo,
+  // donde menos la tape) con su piquito hacia el aro. Arriba quedan el marcador y los botones; abajo, la mano.
+  const TOP = 96, BOTTOM = 168, M = 14;
+  function islandBox(g) {
+    const cells = [...g.tiles.values(), ...g.joyaSpots];
+    const pts = cells.map(t => world.project(t.q, t.r)), a = world.project(0, 0), b = world.project(1, 0);
+    const s = Math.hypot(a.x - b.x, a.y - b.y);
+    return { l: Math.min(...pts.map(p => p.x)) - s * .65, r: Math.max(...pts.map(p => p.x)) + s * .65, t: Math.min(...pts.map(p => p.y)) - s * .9, b: Math.max(...pts.map(p => p.y)) + s * .55 };
+  }
+  const overlap = (x, y, w, h, B) => Math.max(0, Math.min(x + w, B.r) - Math.max(x, B.l)) * Math.max(0, Math.min(y + h, B.b) - Math.max(y, B.t));
+  function outside(T, bw, bh, W, H) {
+    const B = islandBox(game()), G = 22;
+    const cy = y => Math.max(TOP, Math.min(H - BOTTOM - bh, y)), cx = x => Math.max(M, Math.min(W - M - bw, x));
+    const opts = [
+      { x: B.r + G, y: T.y - bh / 2, side: 'left' },
+      { x: B.l - G - bw, y: T.y - bh / 2, side: 'right' },
+      { x: T.x - bw / 2, y: B.t - G - bh, side: 'down' },
+      { x: T.x - bw / 2, y: B.b + G, side: 'up' },
+    ].map((o, k) => { const x = cx(o.x), y = cy(o.y); return { ...o, x, y, cost: overlap(x, y, bw, bh, B) + (overlap(x, y, bw, bh, { l: T.x - 40, r: T.x + 40, t: T.y - 40, b: T.y + 40 }) ? 1e6 : 0) + k }; });
+    return opts.sort((a, b) => a.cost - b.cost)[0];
+  }
+
+  let focusEl = null, frame = 0;
   function place() {
     raf = requestAnimationFrame(place);
     if (gone) return;
+    watchView();
+    if (frame++ % 6 === 0) dim();
     const show = !busy() && shownAt === i && performance.now() > wait && !advancing;
     el.classList.toggle('on', show);
-    if (!show) return;
+    if (!show) { pin.classList.remove('on'); return; }
     const a = STEPS[i].anchor?.(ctx()), W = container.clientWidth, H = container.clientHeight, bw = el.offsetWidth, bh = el.offsetHeight;
-    let x, y, side = 'none';
-    if (a?.cell) {
-      const p = world.project(a.cell[0], a.cell[1]);
-      x = p.x - bw / 2; y = p.y - bh - 56; side = 'down';
-      // sin lugar arriba: a un lado (así no tapa lo que señala)
-      if (y < 70) { y = p.y - 40; x = p.x + 70; side = 'left'; if (x + bw > W - 14) { x = p.x - 70 - bw; side = 'right'; } }
-    } else if (a?.el && a.el.getClientRects().length) {
-      const r = a.el.getBoundingClientRect(), cr = container.getBoundingClientRect();
-      const rx = r.left - cr.left, ry = r.top - cr.top;
+    const cr = container.getBoundingClientRect();
+    let x, y, side = 'none', T = null;
+    if (a?.cell) { T = world.project(a.cell[0], a.cell[1]); }
+    else if (a?.el && a.onIsland && a.el.getClientRects().length) { const r = a.el.getBoundingClientRect(); T = { x: r.left - cr.left + r.width / 2, y: r.top - cr.top + r.height / 2 }; }
+    if (T) ({ x, y, side } = outside(T, bw, bh, W, H));
+    else if (a?.el && a.el.getClientRects().length) {
+      const r = a.el.getBoundingClientRect(), rx = r.left - cr.left, ry = r.top - cr.top;
       if (a.side === 'right') { x = rx + r.width + 18; y = ry; side = 'left'; }
       else if (a.side === 'bottom') { x = rx + r.width - bw; y = ry + r.height + 16; side = 'up-r'; }
       else { x = rx + r.width / 2 - bw / 2; y = ry - bh - 16; side = 'down'; }
-    } else { x = W / 2 - bw / 2; y = H / 2 - bh / 2; }
-    x = Math.max(14, Math.min(W - bw - 14, x)); y = Math.max(14, Math.min(H - bh - 14, y));
+      T = { x: rx + r.width / 2, y: ry + r.height / 2 };
+    } else {
+      // sin nada que señalar: arriba a la derecha, lejos de la isla
+      x = W - bw - 24; y = TOP;
+    }
+    x = Math.max(M, Math.min(W - bw - M, x)); y = Math.max(M, Math.min(H - bh - M, y));
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     el.dataset.side = side;
-    // la flecha apunta a lo señalado
-    if (a?.cell) { const p = world.project(a.cell[0], a.cell[1]); el.style.setProperty('--ax', Math.max(20, Math.min(bw - 20, p.x - x)) + 'px'); el.style.setProperty('--ay', Math.max(20, Math.min(bh - 20, p.y - y)) + 'px'); }
-    else if (a?.el) { const r = a.el.getBoundingClientRect(), cr = container.getBoundingClientRect(); el.style.setProperty('--ax', Math.max(20, Math.min(bw - 20, r.left - cr.left + r.width / 2 - x)) + 'px'); el.style.setProperty('--ay', Math.max(20, Math.min(bh - 20, r.top - cr.top + r.height / 2 - y)) + 'px'); }
+    if (T) { el.style.setProperty('--ax', Math.max(20, Math.min(bw - 20, T.x - x)) + 'px'); el.style.setProperty('--ay', Math.max(20, Math.min(bh - 20, T.y - y)) + 'px'); }
+    // el aro sobre lo que se señala en la isla
+    const onIsland = !!(a?.cell || a?.onIsland) && !a.noPin;
+    pin.classList.toggle('on', onIsland);
+    if (onIsland) pin.style.transform = `translate(${Math.round(T.x)}px, ${Math.round(T.y)}px)`;
     const f = STEPS[i].button && a?.el && !a.el.classList.contains('sc-pop') ? a.el : null;
     if (f !== focusEl) { focusEl?.classList.remove('tut-focus'); f?.classList.add('tut-focus'); focusEl = f; }
   }
   enter();
   raf = requestAnimationFrame(place);
-  return { update, check, release, finish, rotated, get on() { return !gone; } };
+  return { update, check, release, finish, rotated, allows, nope, get on() { return !gone; } };
 }

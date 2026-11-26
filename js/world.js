@@ -865,7 +865,7 @@ export function createWorld(container, style) {
     // cerrar del todo (la isla del tutorial): para el bucle y suelta el contexto de WebGL
     destroy() { dead = true; ro.disconnect(); io.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
     addTile, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, modelCtx, viewBuilding, viewEvolution, postal, thumbBuilding,
-    get theta() { return cam.theta; }, setGhostTile, setGhostBuilding, setMarkers, confetti, project, clear, onFrame,
+    get theta() { return cam.theta; }, get zoom() { return cam.zoom; }, setGhostTile, setGhostBuilding, setMarkers, confetti, project, clear, onFrame,
     hexCorner: corner,
     on(name, fn) { handlers[name] = fn; },
     spin(d) { cam.theta += d; },

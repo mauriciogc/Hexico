@@ -416,9 +416,9 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   world.on('tap', (cell, e) => {
     sfx.unlock();
     activeIsland = api;
-    if (e?.button === 2) { rotate(1); return; }
+    if (e?.button === 2) { if (!tut || tut.allows('rotate')) rotate(1); return; }
     if (!validCell(cell)) return;
-    if (ghostCell && cell[0] === ghostCell[0] && cell[1] === ghostCell[1]) place();
+    if (ghostCell && cell[0] === ghostCell[0] && cell[1] === ghostCell[1]) { if (!tut || tut.allows('place')) place(); else tut.nope(); }
     else { ghostCell = cell; sfx.hover(); updateGhost(); }
   });
   container.addEventListener('pointerenter', () => { activeIsland = api; });
@@ -456,11 +456,17 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       if (e.target.closest?.('input,textarea,select')) return;
       const k = e.key, mod = e.metaKey || e.ctrlKey;
       sfx.unlock();
+      if (tut && mod && 'zZyY'.includes(k) && !tut.allows('undo')) { e.preventDefault(); tut.nope(); return; }
       if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
       if (mod && (k === 'y' || k === 'Y')) { e.preventDefault(); redo(); return; }
       if (mod || e.altKey) return;
       const kl = k.length === 1 ? k.toLowerCase() : k;
       const done = () => e.preventDefault();
+      // tutorial: solo lo que pide el paso (la cámara siempre)
+      if (tut) {
+        const act = 'eqr'.includes(kl) && kl.length === 1 ? 'rotate' : k.startsWith('Arrow') || k === 'Enter' || k === ' ' ? 'place' : kl === 'z' || k === 'Backspace' ? (k === 'Z' ? 'redo' : 'undo') : kl === 'x' ? 'redo' : k === 'Tab' || /^[1-9]$/.test(k) ? 'select' : k === '?' ? 'help' : 'adwsc+=-'.includes(kl) && kl.length === 1 ? 'camera' : k === 'Escape' ? 'camera' : 'other';
+        if (!tut.allows(act)) { done(); tut.nope(); return; }
+      }
       if (kl === 'e' || kl === 'r') { rotate(1); done(); }
       else if (kl === 'q') { rotate(-1); done(); }
       else if (k === 'ArrowLeft') { moveCursor(-1, 0); done(); }
