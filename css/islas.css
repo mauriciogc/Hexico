@@ -1022,7 +1022,6 @@
 .tut[data-side="up"]::after,.tut[data-side="up-r"]::after{display:block;left:calc(var(--ax,50%) - 7px);top:-7px;transform:rotate(225deg)}
 .tut[data-side="left"]::after{display:block;left:-7px;top:calc(var(--ay,30px) - 7px);transform:rotate(135deg)}
 .tut[data-side="right"]::after{display:block;right:-7px;top:calc(var(--ay,30px) - 7px);transform:rotate(-45deg)}
-.tut-k{font-family:var(--display);font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink-3)}
 .tut h4{margin:2px 0 4px;font-family:var(--display);font-weight:400;font-size:20px;color:var(--ink)}
 .tut p{margin:0;font-size:14.5px;font-weight:500;line-height:1.4;color:var(--ink-2)}
 .tut p b{font-weight:700;color:var(--ink)}
@@ -1050,3 +1049,6 @@
 .tut-list i{flex:none;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line)}
 .tut-list i.ok{background:var(--ok);box-shadow:none;position:relative}
 .tut-list i.ok::after{content:"";position:absolute;left:5px;top:2.5px;width:4px;height:8px;border:solid var(--paper);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.tut-n{display:flex;align-items:center;gap:6px;font-family:var(--display);font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.tut-n i{width:44px;height:5px;border-radius:3px;background:var(--line);overflow:hidden;position:relative}
+.tut-n i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--p);background:var(--ink-2);border-radius:3px}

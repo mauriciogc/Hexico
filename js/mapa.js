@@ -8,7 +8,7 @@ import { STATE_RULES } from './engine.js';
 import { STAR } from './hud.js';
 import * as store from './store.js';
 import { ESPECIALES } from './especiales.js';
-import { LOCK, GEAR, CLOSE } from './iconos.js';
+import { LOCK, GEAR, CLOSE, BOOK } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 
@@ -55,7 +55,7 @@ export function createMap(root, gameEl) {
         <polygon points="${hex(cx, cy + 6, 21)}" class="side"/><polygon points="${hex(cx, cy, 21)}" class="top"/>
         ${icon(cx, cy)}<text x="${cx}" y="${cy + 38}">${label}</text></g>`;
     html += isl('ajustes', 478, 182, 'Ajustes', (x, y) => GEAR.replace('<svg ', `<svg x="${x - 10}" y="${y - 10}" width="20" height="20" class="ico" `));
-    html += isl('tutorial', 540, 182, 'Tutorial', (x, y) => `<text class="q" x="${x}" y="${y + 7}">?</text>`);
+    html += isl('tutorial', 540, 182, 'Tutorial', (x, y) => BOOK.replace('<svg ', `<svg x="${x - 10}" y="${y - 10}" width="20" height="20" class="ico" `));
     svg.innerHTML = html;
   }
   // tocar el escogido otra vez, o fuera de los estados, guarda la ficha

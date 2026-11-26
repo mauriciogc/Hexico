@@ -20,3 +20,6 @@ export const REDO = W('<path d="M15 14l5-5-5-5" fill="none" stroke="currentColor
 export const CLOSE = W('<path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>');
 // engrane: rueda con 8 dientes redondeados y su hoyo
 export const GEAR = W(`<path d="${(() => { const P = []; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; for (const [da, rr] of [[-.24, 7.2], [-.15, 9.6], [.15, 9.6], [.24, 7.2]]) P.push([12 + rr * Math.cos(a + da), 12 + rr * Math.sin(a + da)]); } return 'M' + P.map(p => p.map(v => v.toFixed(2)).join(' ')).join('L') + 'Z'; })()}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>`);
+
+// libro abierto (tutorial): dos hojas con su lomo
+export const BOOK = W('<path d="M12 6.5C10 5 7.2 4.6 4 5v13c3.2-.4 6 0 8 1.5 2-1.5 4.8-1.9 8-1.5V5c-3.2-.4-6 0-8 1.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 6.5v13" fill="none" stroke="currentColor" stroke-width="2.2"/>');

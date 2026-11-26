@@ -214,8 +214,7 @@
 .mp-svg .isl .top{fill:#f3ead7;stroke:#4a3a2a;stroke-width:1.5;stroke-linejoin:round;transition:fill .15s}
 .mp-svg .isl:hover .top,.mp-svg .isl:focus-visible .top{fill:#fbf4e4}
 .mp-svg .isl .ico{color:#4a3a2a}
-.mp-svg .isl .q{font-family:Lilita;font-size:21px;fill:#4a3a2a;text-anchor:middle;pointer-events:none}
-.mp-svg .isl>text:last-child{font-family:Lilita;font-size:12px;fill:#6f909c;text-anchor:middle;pointer-events:none}
+.mp-svg .isl>text:last-child{font-family:Lilita;font-size:13px;fill:#3f5f6a;text-anchor:middle;pointer-events:none}
 .mp-svg .isl:focus-visible .top{stroke:var(--gold);stroke-width:3}
 /* ---------- ficha: Jugar grande; Isla nueva y Colección como texto ---------- */
 .mp-links{display:flex;justify-content:center;align-items:center;gap:12px;margin:14px 10px 0}
