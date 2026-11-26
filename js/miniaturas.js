@@ -2,7 +2,8 @@
 // Un renderizador chico y aparte; las imágenes se guardan en el navegador para no volver a hacerlas.
 import * as THREE from '../vendor/three.module.min.js';
 import { STYLES } from './styles.js';
-import { buildTileOrganic, setGround, makeLandMaterial, makeWaterMaterial } from './models.js';
+import { buildTileOrganic, setGround, makeLandMaterial, makeWaterMaterial, buildBuilding } from './models.js';
+import { BUILDINGS } from './engine.js';
 
 let R = null;
 function setup() {
@@ -28,12 +29,13 @@ function setup() {
       return g;
     },
   };
-  R = { renderer, scene, cam, ctx };
+  R = { renderer, scene, cam, ctx, style, mats };
   return R;
 }
 
 let models = null;
-// devuelve una imagen (data URL) de un modelo de estado; key = nombre del modelo
+// devuelve una imagen (data URL) de un modelo de estado; key = nombre del modelo, o «b:oficio» = el oficio
+// parado sobre una loseta de su terreno (como en la Colección)
 export async function miniatura(key) {
   const k = 'islas-mini-' + key;
   const hit = localStorage.getItem(k);
@@ -43,9 +45,17 @@ export async function miniatura(key) {
     const [{ cdmxModels }, { otrosModels }] = await Promise.all([import('./cdmx.js'), import('./bld-otros.js')]);
     models = { ...otrosModels(ctx), ...cdmxModels(ctx) };
   }
-  const fn = models[key];
-  if (!fn) return '';
-  const g = fn(7); setGround(null);
+  let g;
+  if (key.startsWith('b:')) {
+    const type = key.slice(2), B = BUILDINGS[type]; if (!B) return '';
+    const t = B.rules.find(r => r.t)?.t || B.rules.find(r => r.touch)?.touch || 'town';
+    g = ctx.tile(Array(6).fill(t), 991); setGround(null);
+    const b = buildBuilding(type, R.style, R.mats, 3); b.scale.setScalar(1.3); g.add(b);
+  } else {
+    const fn = models[key];
+    if (!fn) return '';
+    g = fn(7); setGround(null);
+  }
   scene.add(g); renderer.render(scene, cam);
   const url = renderer.domElement.toDataURL('image/webp', .85);
   scene.remove(g); g.traverse(o => { if (o.isMesh) o.geometry.dispose(); });

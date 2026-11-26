@@ -1,7 +1,7 @@
 // Sellos del estado: avance completo de cada tipo de pieza. Se gana el sello al tener TODOS los oficios
 // (vistos), todos los rincones (abiertos) o todas las joyas (abiertas) de un estado. Se guardan en
 // progreso[estado].sellos; checkSellos devuelve los recién ganados (para presentarlos una vez).
-import { resumen } from './especiales.js';
+import { resumen, ESPECIALES, basicos } from './especiales.js';
 import * as store from './store.js';
 
 export const SELLOS = [
@@ -23,26 +23,47 @@ export function checkSellos(state) {
   return fresh;
 }
 
-// El dibujo: sello de goma con orilla ondulada, aro punteado y su figura al centro (casita = oficio,
-// portal = rincón, gema = joya). Sin ganar: solo el contorno y un arco con lo que va.
-const GLYPH = {
-  o: '<path d="M38 52V40l12-10 12 10v12z" fill="#fffaf0" stroke="#3a2c1e" stroke-width="2.6" stroke-linejoin="round"/><path d="M46 52v-7h8v7" fill="none" stroke="#3a2c1e" stroke-width="2.6" stroke-linejoin="round"/><path d="M35 41l15-13 15 13" fill="none" stroke="#3a2c1e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
-  r: '<path d="M36 58V42a14 14 0 0 1 28 0v16z" fill="#fffaf0" stroke="#3a2c1e" stroke-width="2.6" stroke-linejoin="round"/><path d="M43 58V45a7 7 0 0 1 14 0v13" fill="none" stroke="#3a2c1e" stroke-width="2.6"/><path d="M32 58h36" stroke="#3a2c1e" stroke-width="3" stroke-linecap="round"/>',
-  j: '<path d="M38 36h24l7 9-19 20-19-20z" fill="#fffaf0" stroke="#3a2c1e" stroke-width="2.6" stroke-linejoin="round"/><path d="M31 45h38M44 36l-3 9 9 20 9-20-3-9" fill="none" stroke="#3a2c1e" stroke-width="2" stroke-linejoin="round"/>',
-};
-export function selloSVG(id, on = true, k = 0) {
-  const S = SELLOS.find(x => x.id === id), c = S?.color || '#4a3a2a';
-  // orilla ondulada: 20 ondas alrededor
-  let d = '';
-  for (let i = 0; i <= 80; i++) { const a = i / 80 * Math.PI * 2, r = 44 + Math.cos(a * 20) * 2.6; d += (i ? 'L' : 'M') + (50 + r * Math.cos(a)).toFixed(2) + ' ' + (50 + r * Math.sin(a)).toFixed(2); }
-  if (!on) {
-    const C = 2 * Math.PI * 40;
-    return `<svg viewBox="0 0 100 100" class="sello off"><path d="${d}Z" fill="#f6eedd" stroke="#cbb691" stroke-width="2" stroke-dasharray="4 3"/>
-      <circle cx="50" cy="50" r="40" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(C * Math.min(1, k)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)" opacity=".75"/>
-      <g opacity=".35">${GLYPH[id] || ''}</g></svg>`;
-  }
-  return `<svg viewBox="0 0 100 100" class="sello on"><path d="${d}Z" fill="${c}" stroke="#3a2c1e" stroke-width="2.2" stroke-linejoin="round"/>
-    <circle cx="50" cy="50" r="35" fill="none" stroke="#fffaf0" stroke-width="2" stroke-dasharray="3 3.2" opacity=".85"/>
-    <circle cx="50" cy="50" r="29" fill="${c}" stroke="#3a2c1e" stroke-width="2"/>${GLYPH[id] || ''}</svg>`;
+// El dibujo: una medalla de hexágono (la forma de todo el juego) con una pieza de verdad adentro: el primer
+// oficio, rincón o joya del estado, hecha igual que las miniaturas del mapa. Ganado: banda del color de su tipo.
+// Sin ganar: la misma banda en papel, el avance dibujado SOBRE esa orilla y la pieza apagada.
+
+// orilla de afuera empezando arriba a la izquierda (así el avance arranca ahí y va en el sentido del reloj)
+const pts = r => { const P = [0, 1, 2, 3, 4, 5].map(i => { const a = (-120 + 60 * i) * Math.PI / 180; return [50 + r * Math.cos(a), 50 + r * Math.sin(a)]; }); return P.map(p => p.map(v => v.toFixed(2)).join(',')).join(' '); };
+const OUT = pts(46), MID = pts(38), IN = pts(33);
+// la pieza de cada sello: clave de miniatura
+export function selloPieza(state, id) {
+  const E = ESPECIALES[state];
+  if (id === 'o') { const b = basicos(state)[0]; return b ? 'b:' + b.id : ''; }
+  const x = id === 'r' ? E?.medianos[0] : E?.pro[0];
+  return x?.model || '';
 }
-export const selloURL = id => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(selloSVG(id).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+// small: sin pieza (para los chiquitos de la ficha)
+export function selloHTML(state, id, on = true, k = 0, small = false) {
+  const S = SELLOS.find(x => x.id === id), key = small ? '' : selloPieza(state, id);
+  return `<span class="sello2 t-${id}${on ? ' on' : ' off'}${small ? ' sm' : ''}" style="--c:${S?.color || '#4a3a2a'}">
+    <svg viewBox="0 0 100 100"><polygon class="band" points="${OUT}"/>${on ? '' : `<polygon class="prog" points="${OUT}" pathLength="100" stroke-dasharray="${(Math.min(1, k) * 100).toFixed(1)} 100"/>`}<polygon class="mid" points="${MID}"/><polygon class="in" points="${IN}"/></svg>
+    ${key ? `<img alt="" data-mini="${key}">` : ''}</span>`;
+}
+// pone las piezas de verdad en los sellos que haya dentro de «el»
+export async function fillSellos(el) {
+  const imgs = [...el.querySelectorAll('img[data-mini]')];
+  if (!imgs.length) return;
+  const { miniatura } = await import('./miniaturas.js');
+  for (const im of imgs) { const url = await miniatura(im.dataset.mini); if (url) im.src = url; }
+}
+// imagen del sello ganado (para la tarjeta «¡Sello nuevo!»): la medalla con su pieza, en un lienzo
+export async function selloImagen(state, id, size = 384) {
+  const S = SELLOS.find(x => x.id === id), key = selloPieza(state, id);
+  const { miniatura } = await import('./miniaturas.js');
+  const url = key ? await miniatura(key) : '';
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const x = c.getContext('2d'), k = size / 100;
+  const poly = r => { x.beginPath(); [0, 1, 2, 3, 4, 5].forEach(i => { const a = (-120 + 60 * i) * Math.PI / 180; x[i ? 'lineTo' : 'moveTo']((50 + r * Math.cos(a)) * k, (50 + r * Math.sin(a)) * k); }); x.closePath(); };
+  x.lineJoin = 'round';
+  poly(46); x.fillStyle = S.color; x.fill(); x.lineWidth = 2.6 * k; x.strokeStyle = '#3a2c1e'; x.stroke();
+  poly(38); x.setLineDash([2.2 * k, 2.4 * k]); x.lineWidth = 1.4 * k; x.strokeStyle = 'rgba(255,250,240,.85)'; x.stroke(); x.setLineDash([]);
+  poly(33); x.fillStyle = '#fffaf0'; x.fill();
+  if (url) { const im = new Image(); im.src = url; await im.decode().catch(() => {}); poly(33); x.lineWidth = 2.2 * k; x.strokeStyle = '#3a2c1e'; x.stroke(); x.save(); x.shadowColor = 'rgba(58,44,30,.25)'; x.shadowOffsetY = 2 * k; x.shadowBlur = 2 * k; x.drawImage(im, 12 * k, 6 * k, 76 * k, 76 * k); x.restore(); }
+  else { poly(33); x.lineWidth = 2.2 * k; x.strokeStyle = '#3a2c1e'; x.stroke(); }
+  return c.toDataURL('image/png');
+}

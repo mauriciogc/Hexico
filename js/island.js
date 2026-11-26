@@ -10,7 +10,7 @@ import { sfx } from './sfx.js';
 import * as box from './store.js';
 import { checkUnlocks, unlocked, markOficio } from './especiales.js';
 import { createTutorial, TUTORIAL } from './tutorial.js';
-import { checkSellos, selloURL } from './sellos.js';
+import { checkSellos, selloImagen, selloHTML } from './sellos.js';
 
 let activeIsland = null;
 addEventListener('keydown', e => activeIsland?.key(e));
@@ -36,7 +36,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   const state = opts.state || 'CDMX';
   const markO = (st, id) => TUTO ? false : markOficio(st, id);
   // sellos del estado recién completados (todos los oficios, rincones o joyas): se presentan una vez, en la cola
-  const showSello = (P, x) => P.showReveal(container.querySelector('.hud'), { tag: '¡Sello nuevo!', tier: x.id, name: x.name, img: selloURL(x.id), text: x.text(x.total), how: `Queda en la Colección de ${state}.` });
+  const showSello = async (P, x) => P.showReveal(container.querySelector('.hud'), { tag: '¡Sello nuevo!', tier: x.id, name: x.name, img: await selloImagen(state, x.id), text: x.text(x.total), how: `Queda en la Colección de ${state}.` });
   function sellosNuevos(delay) {
     if (TUTO) return;
     const fresh = checkSellos(state);
@@ -98,7 +98,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       // las piezas de ejemplo de «Premios» en la Ayuda: el primer oficio, rincón y joya del estado
       const b = game.rules.buildings[0], E = ESPECIALES[state] || {}, r = E.medianos?.[0], j = E.pro?.[0];
       const pic = x => { try { return x && world.thumbModel('r-' + x.id, makeRincon(x.id, 7), 240); } catch { return null; } };
-      return { goals: game.goals, oficio: b && world.viewBuilding(b, Array(6).fill(BUILDINGS[b].rules.find(u => u.t)?.t || 'grass'), 240), rincon: pic(r), joya: pic(j) };
+      return { goals: game.goals, sello: ESPECIALES[state] ? selloHTML(state, 'j', true) : null, oficio: b && world.viewBuilding(b, Array(6).fill(BUILDINGS[b].rules.find(u => u.t)?.t || 'grass'), 240), rincon: pic(r), joya: pic(j) };
     });
     hud.setForma(FORMAS[game.forma]);
     world.clear();

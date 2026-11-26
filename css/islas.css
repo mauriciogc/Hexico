@@ -1148,6 +1148,7 @@
 .rows.combos .tc.n{font-family:var(--display);font-weight:400;font-size:14px}
 .rows.combos .tc.ok{background:color-mix(in srgb,var(--ok) 18%,var(--paper))}
 .rows.combos .pic{display:grid;place-items:center;width:72px;height:72px;flex:none}
+.rows.combos .pic .sello2{width:64px;height:64px}
 .rows.combos .pic svg{width:46px;height:46px;fill:var(--gold,#e7b843);stroke:var(--ink);stroke-width:1.2;stroke-linejoin:round}
 /* Retos en tandas: estrella de reto en verde; ×N = tandas completas en la isla */
 .hud-score.sc3 .rg.rt .xn.rx{background:var(--ok)}
@@ -1287,7 +1288,23 @@
 .cd-tip{font-style:normal;font-size:12.5px;font-weight:500;color:var(--ink-3);opacity:.85}
 /* sellos en el Resumen: a la izquierda de cada tipo, ocupando sus dos renglones */
 .cd-kind{grid-template-columns:auto 1fr auto;column-gap:14px}
-.cd-kind .sl{grid-row:1/4;width:58px;height:58px;align-self:center}
-.cd-kind .sl svg{width:100%;height:100%}
-.cd-kind .sl svg.on{filter:drop-shadow(0 3px 0 rgb(58 44 30 / .18));transform:rotate(-8deg)}
+.cd-kind .sl{grid-row:1/4;width:74px;height:74px;align-self:center}
+.cd-kind .sl .sello2.on{filter:drop-shadow(0 4px 6px rgb(58 44 30 / .22))}
 .cd-kind .pr,.cd-kind small{grid-column:2/-1}
+/* Sello: medalla de hexágono con su pieza adentro (sellos.js). Ganado: banda de color con tinta; sin ganar:
+   banda de papel, el avance pintado sobre la misma orilla y la pieza apagada */
+.sello2{position:relative;display:inline-block;width:100%;height:100%;aspect-ratio:1}
+.sello2 svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.sello2 polygon{stroke-linejoin:round}
+.sello2 .band{fill:var(--c);stroke:#3a2c1e;stroke-width:2.6}
+.sello2 .mid{fill:none;stroke:rgb(255 250 240 / .85);stroke-width:1.4;stroke-dasharray:2.2 2.4}
+.sello2 .in{fill:#fffaf0;stroke:#3a2c1e;stroke-width:2.2}
+.sello2 img{position:absolute;left:12%;top:6%;width:76%;height:76%;object-fit:contain;filter:drop-shadow(0 2px 2px rgb(58 44 30 / .25))}
+.sello2 img:not([src]){visibility:hidden}
+.sello2.off .band{fill:#f1e8d6;stroke:#cbb691;stroke-width:2}
+.sello2.off .prog{fill:none;stroke:var(--c);stroke-width:5.5;stroke-linecap:round}
+.sello2.off .mid{stroke:#d9c9a8}
+.sello2.off .in{fill:#f8f2e4;stroke:#cbb691;stroke-width:1.8}
+.sello2.off img{filter:grayscale(1) contrast(.8);opacity:.42}
+.sello2.sm .in{stroke-width:3.2}.sello2.sm .band{stroke-width:3.6}.sello2.sm .mid{display:none}
+.sello2.sm.off .prog{stroke-width:8}

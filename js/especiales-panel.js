@@ -5,7 +5,7 @@
 // También aquí: la presentación de una pieza recién abierta (revealPiece / showReveal).
 import { ESPECIALES, basicos, unlocked, oficiosVistos, resumen } from './especiales.js';
 import { STAR } from './hud.js';
-import { selloSVG } from './sellos.js';
+import { selloHTML, fillSellos } from './sellos.js';
 import { enqueue } from './cola.js';
 import { BUILDINGS, PIECES, EVOLUTIONS, DIRS, STATE_RULES } from './engine.js';
 import { openSheet } from './sheet.js';
@@ -206,7 +206,7 @@ export function openEspeciales(host, state) {
     if (!on) return;
     const R = resumen(state), nj = R.nextJoya, prev = Math.max(0, ...E.pro.filter(x => x.stars <= R.stars).map(x => x.stars));
     // cada tipo con su sello: puesto si ya tienes todas; si no, el contorno con lo que va
-    const kind = (t, name, o, note) => `<button class="cd-kind t-${t}" data-go="${t}"><span class="sl" title="${o.have >= o.total && o.total ? `Sello de ${name}` : `Sello de ${name}: junta todas`}">${selloSVG(t, o.total > 0 && o.have >= o.total, o.have / Math.max(1, o.total))}</span><span class="nm">${name}</span><span class="ct"><b>${o.have}</b> de ${o.total}</span><i class="pr"><i style="width:${o.have / Math.max(1, o.total) * 100}%"></i></i><small>${note}</small></button>`;
+    const kind = (t, name, o, note) => `<button class="cd-kind t-${t}" data-go="${t}"><span class="sl" title="${o.have >= o.total && o.total ? `Sello de ${name}` : `Sello de ${name}: junta todas`}">${selloHTML(state, t, o.total > 0 && o.have >= o.total, o.have / Math.max(1, o.total))}</span><span class="nm">${name}</span><span class="ct"><b>${o.have}</b> de ${o.total}</span><i class="pr"><i style="width:${o.have / Math.max(1, o.total) * 100}%"></i></i><small>${note}</small></button>`;
     const n = (v, label) => `<div><b>${(v || 0).toLocaleString('es-MX')}</b><span>${label}</span></div>`;
     dashEl.innerHTML = `<div class="cd">
       <header class="cd-stars"><span class="st">${STAR}</span><div><b>${R.stars}</b><span>${R.stars === 1 ? 'estrella juntada' : 'estrellas juntadas'} en ${state}</span><small>De puntos (hasta tres por isla) y de retos (una por tanda).</small></div>
@@ -218,6 +218,7 @@ export function openEspeciales(host, state) {
         ${n(R.retos, 'retos cumplidos')}${n(R.tandas, 'tandas completas')}${n(R.encargos, 'encargos cumplidos')}${n(R.evoluciones, 'evoluciones')}</div>
       ${R.played && !R.tiles ? '<p class="cd-note">Las cuentas de losetas, retos y encargos empiezan a sumar desde tu siguiente isla.</p>' : ''}
     </div>`;
+    fillSellos(dashEl);
     dashEl.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const i = items.findIndex(x => x.tier === b.dataset.go && x.open); cur = i >= 0 ? i : items.findIndex(x => x.tier === b.dataset.go); dash(false); render(); });
   }
   sumB.onclick = () => dash(true);

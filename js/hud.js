@@ -1,7 +1,7 @@
 // Interfaz encima del 3D. Dos pieles con el mismo HTML: .ui-toy y .ui-pastel (css/islas.css).
 import { BUILDINGS, EVOLUTIONS, QUEST_TERRAINS, QUEST_TILES, QUEST_POINTS, RETO_POINTS, RETOS_N, retoText, retoHave, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES } from './especiales.js';
-import { selloURL } from './sellos.js';
+import { fillSellos } from './sellos.js';
 import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE, GEAR, MSG_ICON } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { enqueue } from './cola.js';
@@ -653,7 +653,7 @@ export function createHud(root, style, world, cb) {
   const kchip = (t, cls = '') => `<span class="tc k ${cls}">${t}</span>`;
   function premioHelp() {
     const P = helpPics?.() || {};
-    const row = (img, name, fx, text) => `<li>${img ? `<img src="${img}" alt="">` : `<span class="pic">${STAR}</span>`}<div><b>${name}</b><div class="fx">${fx}</div><span>${text}</span></div></li>`;
+    const row = (img, name, fx, text) => `<li>${img?.startsWith('<') ? `<span class="pic">${img}</span>` : img ? `<img src="${img}" alt="">` : `<span class="pic">${STAR}</span>`}<div><b>${name}</b><div class="fx">${fx}</div><span>${text}</span></div></li>`;
     const ofs = [0, 1, 2, 3].map(i => oficioAt(i)).join(' · ');
     const goals = (P.goals || []).join(' · ');
     const evo = helpEvos[0] && world.viewEvolution(EVOLUTIONS[helpEvos[0]].from, helpEvos[0], 160).after;
@@ -666,7 +666,7 @@ export function createHud(root, style, world, cb) {
         ${row(P.rincon, `Rincones <em>hasta ${MAX_RINCONES}</em>`, `${kchip('abrir: un logro')}<i>→</i>${kchip('cumplir un encargo')}`, 'Cada uno dice en la Colección qué logro lo abre. Ya abierto, llega como loseta para un hueco.')}
         ${row(P.joya, `Joyas <em>+${JOYA_TILES} losetas</em>`, `${kchip('abrir: estrellas')}<i>→</i>${kchip('loseta junto a ella')}`, 'Aparecen escondidas cerca de la isla cuando crece; pon una loseta a su lado y es tuya.')}
         ${row(null, 'Estrellas', `${kchip(goals ? goals + ' puntos' : 'puntos', 'n')}<i>+</i>${kchip(`tanda de ${RETOS_N} retos`, 'rt')}`, `Hasta tres por puntos en cada isla, y una estrella de reto (verde) por cada tanda de ${RETOS_N} retos cumplida. Todas suman para abrir joyas.`)}
-        ${row(selloURL('o'), 'Sellos <em>3 por estado</em>', `${kchip('todos los oficios')}<i>·</i>${kchip('todos los rincones')}<i>·</i>${kchip('todas las joyas')}`, 'Cuando completas un tipo de pieza del estado, ganas su sello. Los ves en la Colección.')}
+        ${row(P.sello, 'Sellos <em>3 por estado</em>', `${kchip('todos los oficios')}<i>·</i>${kchip('todos los rincones')}<i>·</i>${kchip('todas las joyas')}`, 'Cuando completas un tipo de pieza del estado, ganas su sello. Los ves en la Colección.')}
       </ul>`;
   }
   // Controles: un teclado dibujado; las teclas que sirven van del color de lo que hacen y la leyenda de al lado,
@@ -712,7 +712,7 @@ export function createHud(root, style, world, cb) {
       <section class="help-page tab-body"></section></div>` });
     const page = sh.body.querySelector('.help-page');
     const show = k => {
-      page.innerHTML = `<h3>${tabs[k][0]}</h3>${tabs[k][1]}`; page.scrollTop = 0;
+      page.innerHTML = `<h3>${tabs[k][0]}</h3>${tabs[k][1]}`; page.scrollTop = 0; fillSellos(page);
       const kb = page.querySelector('.kb');
       page.querySelectorAll('.kb-leg li').forEach(li => { li.onmouseenter = () => kb.dataset.hl = li.dataset.g; li.onmouseleave = () => delete kb.dataset.hl; });
       sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', b.dataset.t === k));

@@ -8,7 +8,7 @@ import { STATE_RULES } from './engine.js';
 import { STAR } from './hud.js';
 import * as store from './store.js';
 import { ESPECIALES, resumen } from './especiales.js';
-import { sellosDe, selloSVG } from './sellos.js';
+import { sellosDe, selloHTML } from './sellos.js';
 import { LOCK, GEAR, CLOSE } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
@@ -105,7 +105,7 @@ export function createMap(root, gameEl) {
           : `<div class="mp-rec none"><span class="lbl">Todavía no juegas aquí</span><span class="pts">Cada isla da hasta tres estrellas.</span></div>`;
       })()}
         <button class="mp-btn" data-play>${loading ? 'Cargando…' : midGame ? 'Seguir jugando' : 'Jugar'}</button>
-        ${ESPECIALES[k] ? (() => { const R = resumen(k), SL = sellosDe(k); return `<button class="mp-col" data-col><span class="t">Colección</span><span class="sls">${SL.map(x => `<i title="${x.name}${x.done ? '' : ` · ${x.have} de ${x.total}`}">${selloSVG(x.id, x.done, x.have / Math.max(1, x.total))}</i>`).join('')}</span><span class="n"><b>${R.have}</b> de ${R.total} piezas</span><span class="bar"><i style="width:${Math.round(100 * R.have / Math.max(1, R.total))}%"></i></span></button>`; })() : ''}
+        ${ESPECIALES[k] ? (() => { const R = resumen(k), SL = sellosDe(k); return `<button class="mp-col" data-col><span class="t">Colección</span><span class="sls">${SL.map(x => `<i title="${x.name}${x.done ? '' : ` · ${x.have} de ${x.total}`}">${selloHTML(k, x.id, x.done, x.have / Math.max(1, x.total), true)}</i>`).join('')}</span><span class="n"><b>${R.have}</b> de ${R.total} piezas</span><span class="bar"><i style="width:${Math.round(100 * R.have / Math.max(1, R.total))}%"></i></span></button>`; })() : ''}
         ${midGame ? '<div class="mp-links"><button class="mp-link" data-new>Empezar otra isla</button></div>' : ''}
 `
       : `<div class="mp-rec none mp-shut"><span class="lbl">Isla cerrada por ahora</span><span class="pts">Se abre al ganar estrellas en los estados vecinos. Mientras, juega las islas abiertas (en verde en el mapa).</span></div>`}`;
