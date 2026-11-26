@@ -661,7 +661,7 @@ export function createHud(root, style, world, cb) {
   function showView() {
     const draw = () => `
       ${world.hasInk ? `<button class="opt" data-ink><div><b>Línea de contorno</b><span>La tinta alrededor de todo, estilo ilustración.</span></div><i class="sw ${world.ink ? 'on' : ''}"></i></button>` : ''}
-      <button class="opt" data-litc><div><b>Marcos por terreno (prueba)</b><span>Las losetas que se unen se marcan del color de su terreno en vez de blanco.</span></div><i class="sw ${world.litByTerrain ? 'on' : ''}"></i></button>
+      <button class="opt" data-litc><div><b>Marcos de unión por color</b><span>Al colocar, las losetas que se unen se marcan con un tono oscuro de su terreno en vez de blanco.</span></div><i class="sw ${world.litByTerrain ? 'on' : ''}"></i></button>
       <button class="opt" data-center><div><b>Centrar la isla</b><span>Regresa la cámara al centro y al acercamiento normal (tecla C).</span></div></button>`;
     const sh = openSheet(ui, { title: 'Vista', size: 'narrow', body: draw() });
     sh.body.addEventListener('click', e => {

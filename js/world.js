@@ -263,10 +263,10 @@ export function createWorld(container, style) {
   // marco blanco, como el dorado de «puede evolucionar» (el usuario prefirió marco a luz)
   const litGeo = new THREE.RingGeometry(style.gap * .823, style.gap * .9, 6, 1).rotateX(-Math.PI / 2);
   const litMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .64, depthWrite: false, toneMapped: false });
-  // prueba: marcos del color del terreno por el que se unen (Vista → «Marcos por terreno»)
+  // marcos del color del terreno por el que se unen (Vista → «Marcos de unión por color»)
   // tonos oscuros del terreno (no el color de la loseta), para que se distingan del piso
-  const LIT_COLOR = { water: '#7fc4e8', forest: '#1d5233', grass: '#467f2e', field: '#a8761c', town: '#e8a07a' };
-  const litMats = Object.fromEntries(Object.entries(LIT_COLOR).map(([k, c]) => [k, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .85, depthWrite: false, toneMapped: false })]));
+  const LIT_COLOR = { water: '#2c6c94', forest: '#15443a', grass: '#6e8c1c', field: '#9a6a16', town: '#9a4a2a' };
+  const litMats = Object.fromEntries(Object.entries(LIT_COLOR).map(([k, c]) => [k, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .6, depthWrite: false, toneMapped: false })]));
   let litByTerrain = localStorage.getItem('islas-marcos-color') === '1';
   const litPool = [], litGroup = new THREE.Group(); litGroup.userData.noOutline = true; world.add(litGroup);
   let litKey = '';
