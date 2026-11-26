@@ -636,7 +636,12 @@ export function createHud(root, style, world, cb) {
       <h4>Mezclas</h4><ul class="rows combos">${mix.map(row).join('')}</ul>
       <h4>Grupos de iguales</h4><ul class="rows combos">${same.map(row).join('')}</ul>`;
   }
+  // la Ayuda es la misma ventana que la Colección (especiales-panel.js); la de antes queda de respaldo
   function showHelp() {
+    if (cb.ayuda) { cb.ayuda(); return; }
+    showHelpOld();
+  }
+  function showHelpOld() {
     const tabs = {
       reglas: ['Cómo se juega', `
         <ol class="steps">

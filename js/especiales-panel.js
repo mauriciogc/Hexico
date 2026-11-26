@@ -5,7 +5,7 @@
 // También aquí: la presentación de una pieza recién abierta (revealPiece / showReveal).
 import { ESPECIALES, basicos, unlocked, oficiosVistos } from './especiales.js';
 import { enqueue } from './cola.js';
-import { BUILDINGS, PIECES, EVOLUTIONS, DIRS, STATE_RULES } from './engine.js';
+import { BUILDINGS, PIECES, EVOLUTIONS, DIRS, STATE_RULES, oficioAt, MAX_OFICIOS, MAX_RINCONES, QUEST_TILES, QUEST_POINTS, RETO_POINTS, JOYA_TILES } from './engine.js';
 import { openSheet } from './sheet.js';
 import { LOCK } from './iconos.js';
 import { sfx } from './sfx.js';
@@ -202,6 +202,80 @@ export function openEspeciales(host, state) {
   sh.body.querySelector('.next').onclick = () => { cur = (cur + 1) % items.length; render(); };
   // flechas del teclado: anterior y siguiente
   const onKey = e => { if (!sh.el.isConnected) return removeEventListener('keydown', onKey, true); if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); sh.body.querySelector('.prev').click(); } if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); sh.body.querySelector('.next').click(); } };
+  addEventListener('keydown', onKey, true);
+  render();
+  return ready;
+}
+
+// ---------- Ayuda: la misma ventana que la Colección (lista · visor 3D · ficha) ----------
+// Mezclas y grupos de iguales como receta animada (antes → después); los premios con una pieza de ejemplo;
+// y los controles. Nada se bloquea: es para consultar.
+const isle = (list, radius = 3.7) => ({ stages: [{ radius, tiles: [[0, 0], ...DIRS].map(([q, r], i) => ({ q, r, seed: 300 + i * 41, edges: Array(6).fill(list[i % list.length]), center: i === 0 })) }] });
+const KEYS = [
+  ['Q E R', 'girar la loseta (o clic derecho, o tocar otra vez su pieza)'], ['Z · X', 'deshacer · rehacer'],
+  ['Flechas', 'mover el lugar; Enter pone, Esc cancela'], ['1–9 · Tab', 'escoger de la mano'],
+  ['A D', 'girar la vista (o arrastrar con el ratón)'], ['W S', 'acercar y alejar (o la rueda; en el trackpad, pellizcar)'],
+  ['Mayús', 'con arrastrar (o clic derecho) mueve la vista'], ['C', 'regresa la vista al centro'], ['?', 'esta ayuda'],
+];
+export function openAyuda(host, state = 'CDMX') {
+  const E = ESPECIALES[state] || {}, kinds = STATE_RULES[state]?.evolutions || Object.keys(EVOLUTIONS);
+  const evo = k => EVOLUTIONS[k] && { id: k, name: EVOLUTIONS[k].name, g: (EVOLUTIONS[k].touch || EVOLUTIONS[k].around || EVOLUTIONS[k].near) ? 'm' : 'i', tier: 'e', E: EVOLUTIONS[k], view: evoRecipe(k) };
+  const o1 = basicos(state)[0], r1 = E.medianos?.[0], j1 = E.pro?.[0];
+  const items = [
+    ...kinds.map(evo).filter(Boolean),
+    o1 && { g: 'p', tier: 'o', name: 'Oficios', view: { building: o1.id, edges: Array(6).fill('field') },
+      desc: 'Edificios que suman por lo que tienen alrededor.',
+      boxes: [['Cómo se ganan', `Con puntos: el primero a los ${oficioAt(0)}, luego a los ${oficioAt(1)}, ${oficioAt(2)}… (cada uno pide más). Hasta ${MAX_OFICIOS} por isla.`],
+        ['En la isla', 'Te llegan a la mano. Ponlos sobre una loseta: suman por las orillas de su terreno que tengan alrededor.']] },
+    { g: 'p', tier: 'e', name: 'Encargos', view: isle(['water', 'water', 'grass', 'water', 'field', 'water', 'grass']),
+      desc: 'Algunas losetas traen un globito con el ícono de un terreno y un número.',
+      boxes: [['Cómo se cumplen', 'Cada orilla de ese terreno que unas a su grupo baja el número en uno; llévalo a cero. Lo que ya está unido también cuenta.'],
+        ['Qué dan', `+${QUEST_TILES} losetas, +${QUEST_POINTS} puntos y un rincón del estado. Si el grupo se cierra sin salidas antes de llegar, se pierde.`]] },
+    r1 && { g: 'p', tier: 'r', name: 'Rincones', view: { model: r1.model }, desc: 'Losetas propias del estado, como el kiosko o el tianguis.',
+      boxes: [['Cómo se ganan', `Cumpliendo encargos (hasta ${MAX_RINCONES} por isla). Algunos primero se abren logrando algo en una isla.`], ['En la isla', 'Se ponen en un hueco, como loseta, y suman por lo que tienen alrededor.']] },
+    j1 && { g: 'p', tier: 'j', name: 'Joyas', view: { model: j1.model }, desc: 'Los lugares famosos del estado.',
+      boxes: [['Cómo se abren', 'Con estrellas: las de tus puntos y las de los retos, sumadas en el estado.'], ['En la isla', `Cuando tu isla crece, una joya abierta aparece escondida cerca. Pon una loseta junto a ella: se conecta, queda en tu isla y te da +${JOYA_TILES} losetas.`]] },
+    { g: 'p', tier: 'e', name: 'Retos y estrellas', view: isle(['town', 'grass', 'forest', 'field', 'water', 'grass', 'town']),
+      desc: 'Cada isla trae tres retos y tres estrellas por puntos.',
+      boxes: [['Retos', `Míralos en el tercer círculo del marcador. Cada uno que cumplas da +${RETO_POINTS} y una estrella más para tu colección.`], ['Estrellas', 'Las ganas con puntos. Toca los círculos del marcador para ver cuánto te falta. Juntas abren las joyas del estado.']] },
+    { g: 'c', tier: 'e', name: 'Teclado y ratón', view: isle(['grass', 'forest', 'grass', 'field', 'grass', 'water', 'town']), keys: true,
+      desc: 'Todo se puede hacer con el ratón; el teclado es un atajo.' },
+  ].filter(Boolean).sort((a, b) => 'mipc'.indexOf(a.g) - 'mipc'.indexOf(b.g));
+  const GROUPS = { m: 'Mezclas', i: 'Grupos de iguales', p: 'Premios', c: 'Controles' };
+  const sec = g => `<section class="cat-sec" data-t="${g}"><h6 class="cat-kind">${GROUPS[g]}</h6>
+    <ul>${items.map((x, i) => x.g !== g ? '' : `<li><button class="cat-it open" data-i="${i}"><i></i><span>${x.name}</span></button></li>`).join('')}</ul></section>`;
+  const sh = openSheet(host, {
+    title: 'Ayuda', size: 'full', sub: 'Qué hace cada mezcla, qué se gana y cómo se juega con el teclado',
+    body: `<div class="cat2 ayuda"><nav class="cat-nav">${['m', 'i', 'p', 'c'].map(sec).join('')}</nav>
+      <section class="cat-stage"><span class="cat-step"></span>
+        <button class="cat-arrow prev hx" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="cat-arrow next hx" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </section><article class="cat-info"></article></div>`,
+    onClose: () => viewer?.stop(),
+  });
+  const stage = sh.body.querySelector('.cat-stage'), info = sh.body.querySelector('.cat-info'), step = stage.querySelector('.cat-step');
+  let viewer = null, cur = 0;
+  const ready = Promise.all([import('./visor.js'), loadModels()]).then(([V, M]) => { if (!sh.el.isConnected) return; viewer = V.createViewer(stage, M); render(); });
+  function render() {
+    const x = items[cur];
+    sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', +b.dataset.i === cur));
+    const box = (h, p) => `<div class="ci-box"><h5>${h}</h5><p>${p}</p></div>`;
+    if (x.E) {
+      info.innerHTML = `<div class="ci-head"><span class="tier t-e">${x.g === 'm' ? 'Mezcla' : 'Grupo de iguales'}</span></div><h3>${x.name}</h3><p class="desc">${x.E.text}</p>
+        ${box('Qué necesita', evoFormula(x.E))}${box('Suma', `+${x.E.points}${x.E.size ? ' por cada loseta del grupo' : ''}${x.E.grows ? '. Si el grupo crece, lo nuevo también evoluciona solo.' : ''}`)}
+        ${box('En la isla', 'Cuando se cumple, sale su etiqueta sobre la isla y tú decides si evoluciona.')}`;
+    } else {
+      info.innerHTML = `<div class="ci-head"><span class="tier t-${x.tier}">${GROUPS[x.g] === 'Premios' ? 'Premio' : 'Controles'}</span></div><h3>${x.name}</h3><p class="desc">${x.desc}</p>
+        ${(x.boxes || []).map(([h, p]) => box(h, p)).join('')}
+        ${x.keys ? `<dl class="ci-keys">${KEYS.map(([k, t]) => `<dt>${k.split(' ').map(c => c === '·' ? '<i>·</i>' : `<kbd>${c}</kbd>`).join('')}</dt><dd>${t}</dd>`).join('')}</dl>` : ''}`;
+    }
+    step.textContent = '';
+    viewer?.show(x.view, 'sola', x.E ? (i => { step.textContent = i ? 'Después' : 'Antes'; }) : undefined);
+  }
+  sh.body.querySelectorAll('.cat-it').forEach(b => b.onclick = () => { cur = +b.dataset.i; render(); });
+  sh.body.querySelector('.prev').onclick = () => { cur = (cur - 1 + items.length) % items.length; render(); };
+  sh.body.querySelector('.next').onclick = () => { cur = (cur + 1) % items.length; render(); };
+  const onKey = e => { if (!sh.el.isConnected) return removeEventListener('keydown', onKey, true); if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); sh.body.querySelector('.prev').click(); } if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); sh.body.querySelector('.next').click(); } };
   addEventListener('keydown', onKey, true);
   render();
   return ready;
