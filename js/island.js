@@ -218,7 +218,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       setTimeout(() => import('./especiales-panel.js').then(P => P.showReveal(container.querySelector('.hud'), { tag: '¡Nueva evolución!', tier: 'e', name: E.name, before: v.before, img: v.after, text: E.text })), 900);
     }
     animateEvolution(res, 0);
-    hud.popup(res.center.q, res.center.r, `${EVOLUTIONS[res.kind].name} +${res.points}`, 'up', 200, 1);
+    hud.note(`${EVOLUTIONS[res.kind].name}${res.tiles.length > 1 ? ` (${res.tiles.length} losetas)` : ''}: +${res.points}`);
     res.bumps.forEach((b, i) => { hud.popup(b.q, b.r, '+' + b.delta, 'bld small', 700 + i * 150, 1); setTimeout(() => sfx.bump(), 700 + i * 150); });
     afterPlace(res, false);
   }
@@ -307,7 +307,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       if (res.quests?.some(q => q.state === 'warn')) setTimeout(() => hud.flash('Cuidado: a un encargo le queda una sola salida'), 900);
       res.questsDone.forEach((q, i) => { hud.questDone({ ...q, rinconName: q.rincon && (ESPECIALES[state]?.medianos.find(m => m.id === q.rincon)?.name || q.rincon), rinconImg: q.rincon && world.thumbModel('r-' + q.rincon, makeRincon(q.rincon, 7), 384) }, 700 + i * 1200); setTimeout(() => sfx.perfect(), 700 + i * 1200); });
       // lo que crece solo con una ciudad, nopalera o rancho que ya estaba
-      res.grown.forEach((g, i) => { animateEvolution(g, 520 + i * 260); hud.popup(g.tiles[0].q, g.tiles[0].r, `+${g.points}`, 'up', 640 + i * 260, 1); hud.log(`${EVOLUTIONS[g.kind].name} creció ${g.tiles.length === 1 ? 'una loseta' : g.tiles.length + ' losetas'}: +${g.points}`); });
+      res.grown.forEach((g, i) => { animateEvolution(g, 520 + i * 260); setTimeout(() => hud.note(`${EVOLUTIONS[g.kind].name} creció ${g.tiles.length === 1 ? 'una loseta' : g.tiles.length + ' losetas'}: +${g.points}`), 640 + i * 260); });
       // la primera vez que algo puede evolucionar, se avisa
       if (res.fresh.length && !shownEvo) { shownEvo = true; setTimeout(() => { hud.banner('¡Puede evolucionar!'); sfx.earn(); }, 700); hud.tipEvolve(); }
       // tutorial: si la jugada no es la que se pide (p. ej. sin orillas iguales), se deshace y se dice por qué

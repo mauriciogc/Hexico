@@ -1,7 +1,7 @@
 // Interfaz encima del 3D. Dos pieles con el mismo HTML: .ui-toy y .ui-pastel (css/islas.css).
 import { BUILDINGS, EVOLUTIONS, QUEST_TERRAINS, QUEST_TILES, QUEST_POINTS, RETO_POINTS, retoText, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES } from './especiales.js';
-import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE } from './iconos.js';
+import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE, GEAR } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { enqueue } from './cola.js';
 import * as box from './store.js';
@@ -98,11 +98,12 @@ export function createHud(root, style, world, cb) {
   const help = h('button', 'hud-btn small hx', '?');
   help.title = 'Ayuda: cómo se juega, combinaciones y controles';
   const exitB = h('button', 'hud-btn pill', 'Mapa');
-  const viewB = h('button', 'hud-btn pill', 'Vista');
+  const viewB = h('button', 'hud-btn small hx view', GEAR);
+  viewB.title = 'Vista'; viewB.setAttribute('aria-label', 'Vista');
   viewB.onclick = () => showView();
   if (cb.exit) top.append(exitB);
-  top.append(viewB);
   if (cb.especiales) { top.append(espB); espB.onclick = () => { espB.classList.remove('news'); cb.especiales(); }; }
+  top.append(viewB);
   // bandeja de mensajes: los avisos duran poco en pantalla; aquí se quedan (el más nuevo arriba)
   const msgB = h('button', 'hud-btn hx msgs', BUBBLE + '<span class="badge"></span>');
   msgB.title = 'Mensajes de la isla'; msgB.setAttribute('aria-label', 'Mensajes de la isla');
@@ -553,8 +554,11 @@ export function createHud(root, style, world, cb) {
   }
   function hideHint() { hint.classList.add('gone'); }
   let toastT;
-  function flash(text) {
+  // low: abajo, fijo sobre la mano (donde sale el cuadrito del oficio), para lo que acaba de pasar en la isla
+  const note = text => flash(text, true);
+  function flash(text, low = false) {
     logMsg(text);
+    toast.classList.toggle('low', low);
     toast.textContent = text; toast.classList.remove('on'); void toast.offsetWidth; toast.classList.add('on');
     // lo largo (avisos) se queda más; «Deshecho» se va rápido
     clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), Math.min(3200, 900 + text.length * 45));
@@ -695,7 +699,7 @@ export function createHud(root, style, world, cb) {
   }
 
   return {
-    log: logMsg, setHand, setScore, setRetos, retoDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
+    log: logMsg, note, setHand, setScore, setRetos, retoDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
     setUndo(on, redo = false) { undoBtn.classList.toggle('off', !on); redoBtn.classList.toggle('off', !redo); },
     // qué edificios y evoluciones explica la ayuda (los del estado)
     setRules(b, e) { helpBuildings = b; helpEvos = e; },
