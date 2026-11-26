@@ -112,7 +112,8 @@ export function createHud(root, style, world, cb) {
   if (cb.especiales) { top.append(espB); espB.onclick = () => { espB.classList.remove('news'); cb.especiales(); }; }
   top.append(viewB);
   // bandeja de mensajes: los avisos duran poco en pantalla; aquí se quedan (el más nuevo arriba)
-  const msgB = h('button', 'hud-btn hx msgs', BUBBLE + '<span class="badge"></span>');
+  const msgB = h('button', 'hud-btn hx msgs', BUBBLE + '<span class="badge"></span><kbd class="kh">B</kbd>');
+  msgB.title = 'Bitácora (B)';
   msgB.title = 'Mensajes de la isla'; msgB.setAttribute('aria-label', 'Mensajes de la isla');
   const msgPop = h('div', 'msg-pop');
   let msgs = [], unread = 0, shownNew = 0; // shownNew: los que eran nuevos al abrir (se marcan con un punto)
@@ -174,6 +175,8 @@ export function createHud(root, style, world, cb) {
   const redoBtn = h('button', 'hud-btn redo hx off', REDO);
   redoBtn.title = 'Rehacer (X o Mayús+Z)';
   // (la palomita para confirmar era del celular: en PC se pone con clic o Enter; no se agrega)
+  // la tecla de cada botón, chiquita en su esquina
+  [[rotBtn, 'R'], [undoBtn, 'Z'], [redoBtn, 'X']].forEach(([b, k]) => b.insertAdjacentHTML('beforeend', `<kbd class="kh">${k}</kbd>`));
   ui.append(rotBtn, undoBtn, redoBtn);
   undoBtn.onclick = () => cb.undo?.();
   redoBtn.onclick = () => cb.redo?.();
@@ -668,7 +671,7 @@ export function createHud(root, style, world, cb) {
   // al pasar el ratón por un grupo, levanta sus teclas
   function keysHelp() {
     const AR = d => `<svg viewBox="0 0 24 24"><path d="${{ l: 'M15 5l-7 7 7 7', r: 'M9 5l7 7-7 7', u: 'M5 15l7-7 7 7', d: 'M5 9l7 7 7-7' }[d]}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    const G = { gira: 'q e r', mano: '1 2 3 4 5 6 7 8 9 tab', lugar: 'left right up down enter space esc', undo: 'z x back', vista: 'a d w s c shift' };
+    const G = { gira: 'q e r', mano: '1 2 3 4 5 6 7 8 9 tab', lugar: 'left right up down enter space esc', undo: 'z x back', vista: 'a d w s c shift', ver: 'b' };
     const grp = k => Object.keys(G).find(g => G[g].split(' ').includes(k)) || '';
     const key = (k, label = k.toUpperCase(), w = 1) => `<span class="k ${grp(k)}" style="--w:${w}">${label}</span>`;
     const row = list => `<div class="kr">${list.map(x => Array.isArray(x) ? key(...x) : key(x)).join('')}</div>`;
@@ -685,6 +688,7 @@ export function createHud(root, style, world, cb) {
       ['lugar', 'Mover el lugar y poner', 'Flechas para moverte; Enter o espacio la pone; Esc cancela.'],
       ['undo', 'Deshacer y rehacer', 'Z o Borrar deshace; X rehace.'],
       ['vista', 'Mover la vista', 'A y D giran, W y S acercan, C centra la isla. Mayús + arrastrar mueve.'],
+      ['ver', 'Bitácora', 'B la abre y la cierra.'],
     ];
     const MOUSE = '<svg viewBox="0 0 40 52"><rect x="4" y="3" width="32" height="46" rx="16" fill="#fffaf0" stroke="#4a3a2a" stroke-width="2.4"/><path d="M20 3v17M4 20h32" stroke="#4a3a2a" stroke-width="2.4"/><rect x="17.5" y="9" width="5" height="8" rx="2.5" fill="#d9982f"/></svg>';
     const PAD = '<svg viewBox="0 0 52 40"><rect x="3" y="3" width="46" height="34" rx="7" fill="#fffaf0" stroke="#4a3a2a" stroke-width="2.4"/><circle cx="21" cy="18" r="3.2" fill="#d9982f"/><circle cx="30" cy="18" r="3.2" fill="#d9982f"/></svg>';
@@ -741,28 +745,27 @@ export function createHud(root, style, world, cb) {
     const B = stats.breakdown || {}, parts = [['losetas', 'por losetas'], ['evoluciones', 'por evoluciones'], ['oficios', 'por oficios y rincones'], ['encargos', 'por encargos'], ['retos', 'por retos']].filter(([k]) => B[k] > 0);
     const cells = [[stats.placed, 'losetas puestas'], [stats.perfects, 'perfectas'], [stats.evolved, 'evoluciones'], [stats.quests, 'encargos'], [stats.buildings, 'oficios puestos'], [stats.retosN, 'retos cumplidos']];
     const tdone = (stats.retos || []).filter(r => r.done).length;
-    const IC_NEW = '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 3.5v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const IC_MAP = '<svg viewBox="0 0 24 24"><path d="M12 3.5l7.4 4.25v8.5L12 20.5l-7.4-4.25v-8.5z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 12l7.4-4.25M12 12v8.5M12 12L4.6 7.75" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
     ui.classList.add('ended');
+    const recLine = `${stats.best ? '<b class="nw">¡Nuevo récord!</b>' : `Récord: <b>${fmt(stats.record)}</b>`}${next && miss > 0 ? ` · te faltaron <b>${fmt(miss)}</b> para la siguiente estrella` : ''}`;
     const { m } = modal(`<div class="go go2">
-      <div class="go-rib${stats.best ? ' new' : ''}"><span>${stats.best ? '¡Nuevo récord!' : `Récord: ${fmt(stats.record)}`}</span></div>
       <div class="go-stars">${stats.goals.map((g, i) => `<span class="${i < stats.stars ? 'on' : ''}" style="--d:${.9 + i * .35}s">${STAR}<b>${fmt(g)}</b></span>`).join('')}</div>
       <h2 class="go-title">${titles[stats.stars] || titles[0]}</h2>
       <div class="go-pts${parts.length ? '' : ' solo'}"><div class="go-score"><b>0</b><span>puntos</span></div>
         ${parts.length ? `<svg class="brace" viewBox="0 0 14 100" preserveAspectRatio="none"><path d="M12 2C6 2 7 8 7 20v18c0 8-2 12-5 12 3 0 5 4 5 12v18c0 12-1 18 5 18" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
         <ul class="go-parts">${parts.map(([k, t]) => `<li><b>${fmt(B[k])}</b> ${t}</li>`).join('')}</ul>` : ''}</div>
-      ${next && miss > 0 ? `<p class="go-miss">Te faltaron <b>${fmt(miss)}</b> para la siguiente estrella</p>` : ''}
-      <div class="go-box go-nums">${cells.map(([n, t]) => `<div><b>${fmt(n)}</b><span>${t}</span></div>`).join('')}</div>
-      <div class="go-box go-col">
-        ${stats.gained ? `<div class="go-gain"><span class="st">${STAR}</span><div><b>+${stats.gained} ${stats.gained === 1 ? 'estrella' : 'estrellas'} para tu colección</b><small>${stats.stars} de puntos${stats.tanda ? ` · ${stats.tanda} de reto` : ''}${stats.total ? ` · llevas ${stats.total} en ${stats.state}` : ''}</small></div></div>`
-          : `<div class="go-gain none"><div><b>Sin estrellas esta vez</b><small>La primera sale a los ${fmt(stats.goals[0])} puntos.</small></div></div>`}
+      <p class="go-recl">${recLine}</p>
+      <section class="go-sec"><h4>Tu isla</h4><div class="go-nums">${cells.map(([n, t]) => `<div><b>${fmt(n)}</b><span>${t}</span></div>`).join('')}</div></section>
+      <section class="go-sec go-col"><h4>Para tu colección</h4>
+        ${stats.gained ? `<div class="go-gain"><span class="st">${STAR}</span><div><b>+${stats.gained} ${stats.gained === 1 ? 'estrella' : 'estrellas'}</b><small>${stats.stars} de puntos${stats.tanda ? ` · ${stats.tanda} de reto` : ''}${stats.total ? ` · llevas ${stats.total} en ${stats.state}` : ''}</small></div></div>`
+          : `<div class="go-gain none"><span class="st">${STAR}</span><div><b>Sin estrellas esta vez</b><small>La primera sale a los ${fmt(stats.goals[0])} puntos.</small></div></div>`}
         ${(stats.retos || []).length ? `<div class="go-tanda"><span>Retos · tanda ${(stats.tanda || 0) + 1}</span><span class="tbar">${stats.retos.map(r => `<i class="${r.done ? 'on' : ''}"></i>`).join('')}</span><em>${tdone} de ${stats.retos.length}</em></div>` : ''}
         ${joyas.length ? `<div class="go-new">Nueva joya: <b>${joyas.join(', ')}</b></div>` : ''}
         ${stats.nextJoya ? `<div class="go-next"><span class="ph"><img src="${stats.nextJoya.img}" alt="">${LOCK}</span><div><span>Siguiente joya</span><b>${stats.nextJoya.name}</b>
           <div class="bar"><i style="--k:${Math.round(100 * (stats.nextJoya.have - stats.nextJoya.prev) / Math.max(1, stats.nextJoya.need - stats.nextJoya.prev))}%"></i></div>
           <em>${stats.nextJoya.need - stats.nextJoya.have === 1 ? 'Te falta 1 estrella' : `Te faltan ${stats.nextJoya.need - stats.nextJoya.have} estrellas`}</em></div></div>` : ''}
-      </div>
-      <div class="go-box go-btns2">${onExit ? `<button class="go-b alt" data-exit><span class="ic">${IC_MAP}</span>Volver al mapa</button>` : ''}<button class="go-b" data-new><span class="ic">${IC_NEW}</span>Otra isla</button></div></div>`);
+      </section>
+      <div class="go-btns2"><button class="go-b main" data-new>Otra isla</button>
+        <button class="go-b alt" data-look>Ver tu isla</button>${onExit ? `<button class="go-b alt" data-exit>Volver al mapa</button>` : ''}</div></div>`);
     const bg = m.parentElement;
     bg.classList.add('locked', 'go-bg');
     const el = m.querySelector('.go-score b');
@@ -771,11 +774,21 @@ export function createHud(root, style, world, cb) {
     requestAnimationFrame(tick);
     const leave = fn => { bg.remove(); ui.classList.remove('ended'); fn(); };
     m.querySelector('[data-new]').onclick = () => leave(onNew);
+    // Ver tu isla: el resumen se esconde y la cámara queda libre (arrastrar gira, rueda acerca); abajo, una barrita
+    // para volver al resumen u otra isla. Esc también regresa al resumen.
+    const peek = h('div', 'go-peek', `<span><b>${fmt(stats.score)}</b> puntos · ${titles[stats.stars] || titles[0]}</span><button class="go-b alt sm" data-back>Ver resumen</button><button class="go-b sm" data-new2>Otra isla</button>`);
+    bg.appendChild(peek);
+    const look = on => { bg.classList.toggle('peek', on); if (on) world.recenter?.(); };
+    m.querySelector('[data-look]').onclick = () => look(true);
+    peek.querySelector('[data-back]').onclick = () => look(false);
+    peek.querySelector('[data-new2]').onclick = () => leave(onNew);
+    addEventListener('keydown', function esc(e) { if (!bg.isConnected) return removeEventListener('keydown', esc, true); if (e.key === 'Escape' && bg.classList.contains('peek')) { e.stopPropagation(); look(false); } }, true);
     const ex = m.querySelector('[data-exit]');
     if (ex) ex.onclick = () => leave(onExit);
   }
 
   return {
+    toggleMsgs: () => msgB.click(),
     log: logMsg, note, noteEvo, setHand, setScore, setRetos, retoDone, tandaDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
     setUndo(on, redo = false) { undoBtn.classList.toggle('off', !on); redoBtn.classList.toggle('off', !redo); },
     // qué edificios y evoluciones explica la ayuda (los del estado)

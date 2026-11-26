@@ -48,7 +48,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     },
     undo() { sfx.unlock(); undo(); },
     redo() { sfx.unlock(); redo(); },
-    ignore(id) { game.ignore(id); sfx.select(); store(); refresh(); },
+    // ignorar la última evolución pendiente también puede terminar la isla: entonces sale el final como en una jugada
+    ignore(id) { game.ignore(id); sfx.select(); if (game.over) afterPlace({ earned: [], joyas: [], questsDone: [] }, false); else { store(); refresh(); } },
     rotate(d) { sfx.unlock(); rotate(d); },
     confirm() { if (ghostCell) place(); },
     evolve(ids) { sfx.unlock(); evolveMany(ids); },
@@ -525,6 +526,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       else if (kl === 's' || k === '-') world.zoomBy(1.14);
       else if (kl === 'c') world.recenter();
       else if (k === '?') hud.showHelp();
+      else if (kl === 'b') { hud.toggleMsgs(); done(); }
       else if (/^[1-9]$/.test(k)) {
         const i = +k - 1;
         if (i < game.hand.length) { if (game.hand[i]) setSel({ kind: 'tile', index: i }); }

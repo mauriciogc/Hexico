@@ -207,8 +207,8 @@ export function openEspeciales(host, state) {
     const kind = (t, name, o, note) => `<button class="cd-kind t-${t}" data-go="${t}"><span class="nm">${name}</span><span class="ct"><b>${o.have}</b> de ${o.total}</span><i class="pr"><i style="width:${o.have / Math.max(1, o.total) * 100}%"></i></i><small>${note}</small></button>`;
     const n = (v, label) => `<div><b>${(v || 0).toLocaleString('es-MX')}</b><span>${label}</span></div>`;
     dashEl.innerHTML = `<div class="cd">
-      <header class="cd-stars"><span class="st">${STAR}</span><div><b>${R.stars}</b><span>${R.stars === 1 ? 'estrella juntada' : 'estrellas juntadas'} en ${state}</span><small>De puntos (hasta tres por isla) y de retos (una por tanda). Abren las joyas.</small></div>
-        ${nj ? `<div class="cd-next"><span>Siguiente joya: <b>${nj.name}</b></span><i class="pr"><i style="width:${Math.round(100 * (R.stars - prev) / Math.max(1, nj.stars - prev))}%"></i></i><small>${nj.stars - R.stars === 1 ? 'Te falta 1 estrella' : `Te faltan ${nj.stars - R.stars} estrellas`}</small></div>` : '<div class="cd-next"><span>Ya abriste todas las joyas.</span></div>'}</header>
+      <header class="cd-stars"><span class="st">${STAR}</span><div><b>${R.stars}</b><span>${R.stars === 1 ? 'estrella juntada' : 'estrellas juntadas'} en ${state}</span><small>De puntos (hasta tres por isla) y de retos (una por tanda).</small></div>
+        ${nj ? `<div class="cd-next"><span>Siguiente joya: <b>${nj.name}</b></span><i class="pr"><i style="width:${Math.round(100 * (R.stars - prev) / Math.max(1, nj.stars - prev))}%"></i></i><small>${nj.stars - R.stars === 1 ? 'Te falta 1 estrella' : `Te faltan ${nj.stars - R.stars} estrellas`}</small><em class="cd-tip">Recuerda: las estrellas abren joyas.</em></div>` : '<div class="cd-next"><span>Ya abriste todas las joyas.</span></div>'}</header>
       <h4>Abiertas</h4>
       <div class="cd-kinds">${kind('o', 'Oficios', R.oficios, 'Salen con puntos')}${kind('r', 'Rincones', R.rincones, 'Se abren con logros')}${kind('j', 'Joyas', R.joyas, 'Se abren con estrellas')}</div>
       <h4>Tus islas en ${state}</h4>
