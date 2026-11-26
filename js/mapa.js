@@ -63,24 +63,10 @@ export function createMap(root, gameEl) {
 
   // Portada: las 4 primeras joyas del estado juntas, como una islita (una sola imagen, vista fija), todas a color.
   // Estado cerrado: solo un candado.
-  // Portada de un estado cerrado: una islita de hexágonos con los colores de su bioma (en papel, apagada)
-  const BIOMA = {
-    desierto: ['#e8cf9a', '#d9b26f', '#c9a15a', '#9fb36b'], sierra: ['#9fbf7c', '#6f9a5e', '#c9b38f', '#e9e1d0'],
-    costa: ['#a9d3e3', '#e9d9a8', '#9fc47f', '#7fb4cf'], ciudad: ['#e6dac4', '#cdb79a', '#b9c98f', '#d98f6f'],
-    selva: ['#7fb26a', '#4f8a5a', '#a9d3c4', '#c9d98f'], valle: ['#b9d48a', '#e8cf7a', '#9fc47f', '#a9d3e3'],
-    agave: ['#9fc2b0', '#7fa996', '#e2c98f', '#c9b38f'], caribe: ['#8fd0d8', '#f0e2b6', '#7fb26a', '#5fb0c8'],
-  };
-  function lockedCover(k) {
-    const b = ESTADOS.find(x => x[0] === k)?.[4], C = BIOMA[b] || BIOMA.valle;
-    // siete hexágonos (centro y anillo) con su canto, vistos un poco desde arriba
-    const R = 30, pos = [[0, 0], [1, 0], [-1, 0], [.5, -1], [-.5, -1], [.5, 1], [-.5, 1]];
-    const hex = (x, y) => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i + Math.PI / 6; return `${(x + R * Math.cos(a)).toFixed(1)},${(y + R * Math.sin(a) * .62).toFixed(1)}`; }).join(' ');
-    const tiles = pos.map(([c, r], i) => ({ x: 200 + c * R * 1.732, y: 78 + r * R * 1.5 * .62, f: C[(i * 3 + k.length) % 4] })).sort((a, b) => a.y - b.y);
-    const svg = `<svg viewBox="0 0 400 150" aria-hidden="true">${tiles.map(t => `<polygon points="${hex(t.x, t.y + 9)}" fill="#b9a786"/><polygon points="${hex(t.x, t.y)}" fill="${t.f}" stroke="#7a6545" stroke-width="1.2" stroke-linejoin="round"/>`).join('')}</svg>`;
-    return `<div class="mp-cover lock">${svg}<span class="mp-lockb">${LOCK}Cerrada</span></div>`;
-  }
+  // Portada de un estado cerrado: vacía, solo con su sello
+  const lockedCover = () => `<div class="mp-cover lock"><span class="mp-lockb">${LOCK}Cerrada</span></div>`;
   function coverHTML(k, open) {
-    if (!open || !ESPECIALES[k]) return lockedCover(k);
+    if (!open || !ESPECIALES[k]) return lockedCover();
     return `<div class="mp-cover joyas" data-k="${k}"></div>`;
   }
   async function fillCover() {

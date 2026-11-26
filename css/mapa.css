@@ -241,7 +241,6 @@
 .mp-col .bar i{display:block;height:100%;border-radius:4px;background:var(--gold)}
 /* estado cerrado: islita del bioma apagada y su sello «Cerrada» */
 .mp-cover.lock{background:radial-gradient(80% 90% at 50% 45%,#fbf6ea,#ece0c8)}
-.mp-cover.lock svg{width:100%;height:100%;filter:saturate(.55);opacity:.9}
 .mp-cover .mp-lockb{gap:6px;right:14px;top:auto;bottom:14px;height:28px;padding:0 12px 0 8px;font-size:14px}
 .mp-cover .mp-lockb svg{width:16px;height:16px;filter:invert(1) brightness(2)}
 .mp-shut .pts{font-weight:500;line-height:1.4}

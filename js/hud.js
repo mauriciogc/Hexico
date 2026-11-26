@@ -747,13 +747,13 @@ export function createHud(root, style, world, cb) {
     const tdone = (stats.retos || []).filter(r => r.done).length;
     ui.classList.add('ended');
     const recLine = `${stats.best ? '<b class="nw">¡Nuevo récord!</b>' : `Récord: <b>${fmt(stats.record)}</b>`}${next && miss > 0 ? ` · te faltaron <b>${fmt(miss)}</b> para la siguiente estrella` : ''}`;
-    const { m } = modal(`<div class="go go2">
+    const { m } = modal(`<div class="go go2"><div class="go-head">
       <div class="go-stars">${stats.goals.map((g, i) => `<span class="${i < stats.stars ? 'on' : ''}" style="--d:${.9 + i * .35}s">${STAR}<b>${fmt(g)}</b></span>`).join('')}</div>
       <h2 class="go-title">${titles[stats.stars] || titles[0]}</h2>
       <div class="go-pts${parts.length ? '' : ' solo'}"><div class="go-score"><b>0</b><span>puntos</span></div>
         ${parts.length ? `<svg class="brace" viewBox="0 0 14 100" preserveAspectRatio="none"><path d="M12 2C6 2 7 8 7 20v18c0 8-2 12-5 12 3 0 5 4 5 12v18c0 12-1 18 5 18" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
         <ul class="go-parts">${parts.map(([k, t]) => `<li><b>${fmt(B[k])}</b> ${t}</li>`).join('')}</ul>` : ''}</div>
-      <p class="go-recl">${recLine}</p>
+      <p class="go-recl">${recLine}</p></div>
       <section class="go-sec"><h4>Tu isla</h4><div class="go-nums">${cells.map(([n, t]) => `<div><b>${fmt(n)}</b><span>${t}</span></div>`).join('')}</div></section>
       <section class="go-sec go-col"><h4>Para tu colección</h4>
         ${stats.gained ? `<div class="go-gain"><span class="st">${STAR}</span><div><b>+${stats.gained} ${stats.gained === 1 ? 'estrella' : 'estrellas'}</b><small>${stats.stars} de puntos${stats.tanda ? ` · ${stats.tanda} de reto` : ''}${stats.total ? ` · llevas ${stats.total} en ${stats.state}` : ''}</small></div></div>`
@@ -764,8 +764,7 @@ export function createHud(root, style, world, cb) {
           <div class="bar"><i style="--k:${Math.round(100 * (stats.nextJoya.have - stats.nextJoya.prev) / Math.max(1, stats.nextJoya.need - stats.nextJoya.prev))}%"></i></div>
           <em>${stats.nextJoya.need - stats.nextJoya.have === 1 ? 'Te falta 1 estrella' : `Te faltan ${stats.nextJoya.need - stats.nextJoya.have} estrellas`}</em></div></div>` : ''}
       </section>
-      <div class="go-btns2"><button class="go-b main" data-new>Otra isla</button>
-        <button class="go-b alt" data-look>Ver tu isla</button>${onExit ? `<button class="go-b alt" data-exit>Volver al mapa</button>` : ''}</div></div>`);
+      <div class="go-foot"><div class="go-links"><button class="go-link" data-look>Ver tu isla</button>${onExit ? '<i>·</i><button class="go-link" data-exit>Volver al mapa</button>' : ''}</div><button class="go-b main" data-new>Otra isla</button></div></div>`);
     const bg = m.parentElement;
     bg.classList.add('locked', 'go-bg');
     const el = m.querySelector('.go-score b');
@@ -776,7 +775,7 @@ export function createHud(root, style, world, cb) {
     m.querySelector('[data-new]').onclick = () => leave(onNew);
     // Ver tu isla: el resumen se esconde y la cámara queda libre (arrastrar gira, rueda acerca); abajo, una barrita
     // para volver al resumen u otra isla. Esc también regresa al resumen.
-    const peek = h('div', 'go-peek', `<span><b>${fmt(stats.score)}</b> puntos · ${titles[stats.stars] || titles[0]}</span><button class="go-b alt sm" data-back>Ver resumen</button><button class="go-b sm" data-new2>Otra isla</button>`);
+    const peek = h('div', 'go-peek', `<span><b>${fmt(stats.score)}</b> puntos · ${titles[stats.stars] || titles[0]}</span><button class="go-link" data-back>Ver resumen</button><button class="go-b sm" data-new2>Otra isla</button>`);
     bg.appendChild(peek);
     const look = on => { bg.classList.toggle('peek', on); if (on) world.recenter?.(); };
     m.querySelector('[data-look]').onclick = () => look(true);
