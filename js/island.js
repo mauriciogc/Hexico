@@ -48,7 +48,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     ignore(id) { game.ignore(id); sfx.select(); store(); refresh(); },
     rotate(d) { sfx.unlock(); rotate(d); },
     confirm() { if (ghostCell) place(); },
-    evolve(id) { sfx.unlock(); evolve(id); },
+    evolve(ids) { sfx.unlock(); evolveMany(ids); },
     exit: opts.onExit && (() => { savePostal(); opts.onExit(); }),
     especiales() { import('./especiales-panel.js').then(m => m.openEspeciales(container.querySelector('.hud'), state)); },
   });
@@ -189,8 +189,24 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     const on = new Set(opts.flatMap(o => o.tiles.map(t => key(t.q, t.r))));
     world.clearReady();
     for (const k of on) world.setReady(...unkey(k), true);
-    hud.setEvolutions(opts.map(o => ({ ...o, name: EVOLUTIONS[o.kind].name })));
+    // una etiqueta por grupo de terreno (todo el campo unido = un grupo): ahí van juntas la nopalera del grupo y
+    // las milpas de sus losetas («Milpa ×2»), en vez de varias etiquetas sueltas sobre el mismo campo
+    const groups = new Map();
+    for (const o of opts) {
+      const E = EVOLUTIONS[o.kind], t = game.tileAt(o.center.q, o.center.r);
+      const gk = E.from + ':' + game.area(t, E.from).tiles.map(c => key(c.q, c.r)).sort()[0];
+      const g = groups.get(gk) || { key: gk, center: o.center, big: false, options: [] };
+      if (E.size && !g.big) { g.center = o.center; g.big = true; }
+      let op = g.options.find(x => x.kind === o.kind);
+      if (!op) { op = { kind: o.kind, name: E.name, text: E.text, ids: [], points: 0, n: 0, big: !!E.size }; g.options.push(op); }
+      op.ids.push(o.id); op.points += o.points; op.n++;
+      groups.set(gk, g);
+    }
+    for (const g of groups.values()) g.options.sort((a, b) => b.big - a.big || b.points - a.points);
+    hud.setEvolutions([...groups.values()]);
   }
+  // varias a la vez («Milpa ×2»): una tras otra
+  function evolveMany(ids) { for (const id of [].concat(ids)) evolve(id); }
   function evolve(id) {
     const res = game.evolve(id);
     if (!res) return;

@@ -259,10 +259,10 @@ export function createWorld(container, style) {
     edgeGroup.add(m); edgeGlows.push(m);
   }
 
-  // Vista previa: las losetas que quedarían unidas a la nueva por orillas iguales se «prenden» (una capa de luz
-  // sobre su piso); las que no conectan se quedan igual. Se reusan las capas.
-  const litGeo = new THREE.CircleGeometry(.97, 6).rotateX(-Math.PI / 2);
-  const litMat = new THREE.MeshBasicMaterial({ color: '#fff1c9', transparent: true, opacity: .3, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  // Vista previa: las losetas que quedarían unidas a la nueva por orillas iguales se marcan (marco blanco); las que no conectan se quedan igual. Se reusan las capas.
+  // marco blanco, como el dorado de «puede evolucionar» (el usuario prefirió marco a luz)
+  const litGeo = new THREE.RingGeometry(style.gap * .78, style.gap * .9, 6, 1).rotateX(-Math.PI / 2);
+  const litMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .9, depthWrite: false, toneMapped: false });
   const litPool = [], litGroup = new THREE.Group(); litGroup.userData.noOutline = true; world.add(litGroup);
   let litKey = '';
   function setLinked(cells = []) {
@@ -273,7 +273,7 @@ export function createWorld(container, style) {
       let m = litPool[i];
       if (!m) { m = new THREE.Mesh(litGeo, litMat); m.renderOrder = 3; m.userData.noOutline = true; litGroup.add(m); litPool.push(m); }
       const { x, z } = hexToWorld(c.q, c.r);
-      m.position.set(x, style.slab + .03, z); m.visible = true;
+      m.position.set(x, style.slab + .04, z); m.visible = true;
     });
     for (let i = cells.length; i < litPool.length; i++) litPool[i].visible = false;
     meter.lastActive = time;

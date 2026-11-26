@@ -1068,11 +1068,11 @@
 .ui-pastel .quest.edge{scale:.72;opacity:.9}
 
 /* bandeja de mensajes */
-.ui-pastel .hud-btn.msgs{position:relative}
-.ui-pastel .hud-btn.msgs svg{width:20px;height:20px}
-.hud-btn.msgs .badge{position:absolute;right:-3px;top:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:var(--paper);font-family:var(--display);font-size:11.5px;line-height:18px;text-align:center;display:none}
+.ui-pastel .hud-btn.msgs.hx{position:absolute;left:16px;bottom:16px;--hx:25%;width:calc(var(--h-act) * 1.15);height:var(--h-act)}
+.ui-pastel .hud-btn.msgs svg{width:24px;height:24px}
+.hud-btn.msgs .badge{position:absolute;right:2px;top:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:var(--paper);font-family:var(--display);font-size:11.5px;line-height:18px;text-align:center;display:none}
 .hud-btn.msgs.unread .badge{display:block}
-.msg-pop{position:absolute;right:16px;top:66px;z-index:7;width:300px;max-height:min(360px,60vh);overflow:auto;padding:12px 14px;border-radius:var(--r-panel,18px);background:var(--paper);box-shadow:var(--edge),var(--float);opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .15s,transform .2s var(--out),visibility .15s}
+.msg-pop{position:absolute;left:16px;bottom:calc(16px + var(--h-act) + 12px);z-index:7;width:300px;max-height:min(360px,60vh);overflow:auto;padding:12px 14px;border-radius:var(--r-panel,18px);background:var(--paper);box-shadow:var(--edge),var(--float);opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity .15s,transform .2s var(--out),visibility .15s}
 .msg-pop.on{opacity:1;visibility:visible;transform:none}
 .msg-pop>b{display:block;margin-bottom:6px;font-family:var(--display);font-weight:400;font-size:17px;color:var(--ink)}
 .msg-pop ul{margin:0;padding:0;list-style:none}
@@ -1092,3 +1092,6 @@
 .ui-pastel .evo .evo-list button b{font-weight:400;color:var(--gold-ink)}
 .ui-pastel .evo .evo-list button.x{justify-content:flex-start;gap:8px;margin-top:2px;border-top:1px solid var(--line);border-radius:0 0 10px 10px;color:var(--ink-2);font-size:14px;height:32px}
 .ui-pastel .evo .evo-list button.x svg{width:11px;height:11px}
+/* deshacer y rehacer, junto a girar (abajo a la derecha) */
+.ui-pastel .hud-btn.undo{left:auto;right:calc(16px + var(--h-act) * 1.15 + 10px)}
+.ui-pastel .hud-btn.redo{left:auto;right:calc(16px + (var(--h-act) * 1.15 + 10px) * 2)}

@@ -104,7 +104,7 @@ export function createHud(root, style, world, cb) {
   top.append(viewB);
   if (cb.especiales) { top.append(espB); espB.onclick = () => { espB.classList.remove('news'); cb.especiales(); }; }
   // bandeja de mensajes: los avisos duran poco en pantalla; aquí se quedan (el más nuevo arriba)
-  const msgB = h('button', 'hud-btn small hx msgs', BUBBLE + '<span class="badge"></span>');
+  const msgB = h('button', 'hud-btn hx msgs', BUBBLE + '<span class="badge"></span>');
   msgB.title = 'Mensajes de la isla'; msgB.setAttribute('aria-label', 'Mensajes de la isla');
   const msgPop = h('div', 'msg-pop');
   let msgs = [], unread = 0;
@@ -126,7 +126,7 @@ export function createHud(root, style, world, cb) {
     for (const x of evoLayer.querySelectorAll('.evo.open')) if (!x.contains(e.target)) x.classList.remove('open');
   }, true);
   drawMsgs();
-  top.prepend(msgB);
+  msgB.classList.remove('small'); ui.appendChild(msgB); // abajo a la izquierda, como los de deshacer y girar
   top.append(help); ui.appendChild(top); ui.appendChild(msgPop);
   exitB.onclick = () => cb.exit();
   // etiquetas de evolución, encima de cada loseta lista
@@ -148,7 +148,8 @@ export function createHud(root, style, world, cb) {
   // rehacer: por si te pasaste con el deshacer (solo aparece cuando hay algo que rehacer)
   const redoBtn = h('button', 'hud-btn redo hx off', REDO);
   redoBtn.title = 'Rehacer (X o Mayús+Z)';
-  ui.append(rotBtn, okBtn, undoBtn, redoBtn);
+  // (la palomita para confirmar era del celular: en PC se pone con clic o Enter; no se agrega)
+  ui.append(rotBtn, undoBtn, redoBtn);
   undoBtn.onclick = () => cb.undo?.();
   redoBtn.onclick = () => cb.redo?.();
   const toast = h('div', 'hud-toast'); ui.appendChild(toast);
@@ -383,41 +384,39 @@ export function createHud(root, style, world, cb) {
   // una etiqueta por loseta centro; si tiene varias opciones (milpa u hortalizas) salen juntas
   const UP = '<svg viewBox="0 0 12 12"><path d="M2.5 7.5L6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   let evoSig = '';
-  function setEvolutions(list) {
-    const sig = list.map(o => o.id).join();
+  // groups: [{ key, center, options: [{ kind, name, text, ids, points, n }] }] — una etiqueta por grupo de terreno
+  function setEvolutions(groups) {
+    const sigOf = g => g.options.map(o => o.ids.join('+')).join(',');
+    const sig = groups.map(g => g.key + ':' + sigOf(g)).join('|');
     if (sig === evoSig) return;
     evoSig = sig;
-    const byCell = {};
-    for (const o of list) (byCell[o.center.q + ',' + o.center.r] ||= []).push(o);
-    const keep = new Set(Object.keys(byCell));
-    for (const e of [...evoLayer.children]) if (!keep.has(e.dataset.k) || e.dataset.sig !== byCell[e.dataset.k].map(o => o.id).join()) e.remove();
-    for (const k in byCell) {
-      const sigK = byCell[k].map(o => o.id).join();
-      if ([...evoLayer.children].some(e => e.dataset.k === k)) continue;
-      const [q, r] = k.split(',');
+    const byKey = Object.fromEntries(groups.map(g => [g.key, g]));
+    for (const e of [...evoLayer.children]) if (!byKey[e.dataset.k] || e.dataset.sig !== sigOf(byKey[e.dataset.k])) e.remove();
+    const X = '<svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    const label = o => `<span>${o.name}${o.n > 1 ? ` ×${o.n}` : ''}</span><b>+${o.points}</b>`;
+    for (const g of groups) {
+      if ([...evoLayer.children].some(e => e.dataset.k === g.key)) continue;
       const e = h('div', 'evo');
-      Object.assign(e.dataset, { k, q, r, sig: sigK });
-      // una opción: la píldora completa («Milpa +15») y la × aparte. Varias: una píldora chica «↑ N» que al
-      // tocarla abre la lista (así no crece aunque haya 3, 4 o 5 evoluciones posibles)
-      const opts = byCell[k], ignore = ev => { ev.stopPropagation(); opts.forEach(o => cb.ignore?.(o.id)); };
-      const X = '<svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-      if (opts.length === 1) {
-        const o = opts[0], pill = h('div', 'pill', UP), b = h('button', '', `<span>${o.name}</span><b>+${o.points}</b>`);
-        b.title = EVOLUTIONS[o.kind].text;
-        b.onclick = ev => { ev.stopPropagation(); cb.evolve(o.id); };
+      Object.assign(e.dataset, { k: g.key, q: g.center.q, r: g.center.r, sig: sigOf(g) });
+      const ignore = ev => { ev.stopPropagation(); g.options.forEach(o => o.ids.forEach(id => cb.ignore?.(id))); };
+      // una opción: la píldora completa y la × aparte. Varias: «↑ N» que abre la lista
+      if (g.options.length === 1) {
+        const o = g.options[0], pill = h('div', 'pill', UP), b = h('button', '', label(o));
+        b.title = o.text;
+        b.onclick = ev => { ev.stopPropagation(); cb.evolve(o.ids); };
         pill.appendChild(b); e.appendChild(pill);
-        const x = h('button', 'x', X); x.title = 'Ignorar'; x.onclick = ignore; e.appendChild(x);
+        const x = h('button', 'x', X); x.title = 'Dejarla así'; x.onclick = ignore; e.appendChild(x);
       } else {
-        const pill = h('div', 'pill'), b = h('button', 'more', `${UP}<b>${opts.length}</b>`);
-        b.title = 'Puede evolucionar de ' + opts.length + ' formas';
+        const pill = h('div', 'pill'), b = h('button', 'more', `${UP}<b>${g.options.length}</b>`);
+        b.title = 'Puede evolucionar de ' + g.options.length + ' formas';
         b.setAttribute('aria-expanded', 'false');
         b.onclick = ev => { ev.stopPropagation(); const on = !e.classList.contains('open'); e.classList.toggle('open', on); b.setAttribute('aria-expanded', String(on)); };
         pill.appendChild(b); e.appendChild(pill);
         const list = h('div', 'evo-list');
-        for (const o of opts) {
-          const it = h('button', '', `<span>${o.name}</span><b>+${o.points}</b>`);
-          it.title = EVOLUTIONS[o.kind].text;
-          it.onclick = ev => { ev.stopPropagation(); cb.evolve(o.id); };
+        for (const o of g.options) {
+          const it = h('button', '', label(o));
+          it.title = o.text;
+          it.onclick = ev => { ev.stopPropagation(); cb.evolve(o.ids); };
           list.appendChild(it);
         }
         const x = h('button', 'x wide', `${X}<span>Dejarla así</span>`); x.onclick = ignore; list.appendChild(x);
