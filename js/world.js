@@ -261,8 +261,8 @@ export function createWorld(container, style) {
 
   // Vista previa: las losetas que quedarían unidas a la nueva por orillas iguales se marcan (marco blanco); las que no conectan se quedan igual. Se reusan las capas.
   // marco blanco, como el dorado de «puede evolucionar» (el usuario prefirió marco a luz)
-  const litGeo = new THREE.RingGeometry(style.gap * .804, style.gap * .9, 6, 1).rotateX(-Math.PI / 2);
-  const litMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .8, depthWrite: false, toneMapped: false });
+  const litGeo = new THREE.RingGeometry(style.gap * .823, style.gap * .9, 6, 1).rotateX(-Math.PI / 2);
+  const litMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .64, depthWrite: false, toneMapped: false });
   const litPool = [], litGroup = new THREE.Group(); litGroup.userData.noOutline = true; world.add(litGroup);
   let litKey = '';
   function setLinked(cells = []) {

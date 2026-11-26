@@ -1106,5 +1106,5 @@
 .ui-pastel .evo.pre .it.nm{font-family:var(--display);color:var(--ink);flex-direction:column;align-items:flex-start;justify-content:center;line-height:1.15;height:auto;min-height:var(--h-tag);padding:5px 12px}
 .ui-pastel .evo.pre .it.nm small{font-family:var(--body);font-size:12px;font-weight:600;color:var(--ink-2);white-space:normal;max-width:220px}
 .ui-pastel .evo.pre .it.joy{font-family:var(--display);color:var(--ink)}
-.hud-chip{display:none!important}
 .ui-pastel .evo.pre .it.grow{padding:0 10px 0 5px}
+.ui-pastel .quest.edge::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;border:6px solid transparent;border-left:9px solid var(--ink-2);transform:translate(-50%,-50%) rotate(var(--ang,0rad)) translateX(calc(50% + 26px))}

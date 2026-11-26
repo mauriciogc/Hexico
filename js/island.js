@@ -299,7 +299,6 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       if (res.perfect) {
         sfx.perfect();
         setTimeout(() => world.confetti(q, r), 300);
-        hud.banner('¡Perfecta!');
         setTimeout(() => hud.flyToDeck(q, r, '+' + res.bonusTiles + ' losetas'), 700);
       }
       res.bumps.forEach((b, i) => { hud.popup(b.q, b.r, '+' + b.delta, 'bld small', 600 + i * 150, 1); setTimeout(() => sfx.bump(), 600 + i * 150); });

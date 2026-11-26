@@ -361,6 +361,8 @@ export function createHud(root, style, world, cb) {
       e.classList.toggle('edge', out);
       const x = Math.max(6, Math.min(W - w - 6, p.x - w / 2)), y = out ? Math.max(90, Math.min(H - 150 - h, p.y)) : p.y;
       e.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      // fuera de pantalla: la flechita apunta hacia donde está su loseta
+      if (out) e.style.setProperty('--ang', Math.atan2(p.y - (y + h / 2), p.x - (x + w / 2)) + 'rad');
     }
     items.sort((a, b) => b.y - a.y);
     const placed = [], gap = 4;
@@ -452,14 +454,10 @@ export function createHud(root, style, world, cb) {
       if (q) drawQuest(e, e._base, q); else if (was && e._base) drawQuest(e, e._base);
     }
     // la jugada abre una evolución: etiqueta dorada sobre el lugar (la mezcla se ve en dorado en la orilla)
-    // Lo que pasaría al poner: una etiqueta sobre el lugar (ya no hay cuadrito abajo). Perfecta, joya que se
-    // conecta, nombre del oficio o rincón, y las evoluciones (lo que crece solo va corto: «↑ +10»).
+    // Las evoluciones que abriría la jugada: etiqueta sobre el lugar (lo que crece solo va corto: «↑ +10»).
+    // El nombre del oficio o rincón y la joya que se conecta van en el cuadrito de abajo.
     const evs = (p && cell && p.evos) || [], parts = [];
     if (p && cell) {
-      if (isBuilding && p.name) parts.push(`<span class="it nm">${p.name}<small>${p.text}</small></span>`);
-      if (!isBuilding && p.name) parts.push(`<span class="it nm">${p.name}</span>`);
-      if (p.perfect) parts.push('<span class="it perf">¡Perfecta!</span>');
-      if (p.joya) parts.push(`<span class="it joy">Conectas: ${p.joyaName}</span>`);
       for (const o of evs) parts.push(o.grow ? `<span class="it grow">${UP}<b>+${o.points}</b></span>` : `<span class="it">${UP}<span>${o.name}</span><b>+${o.points}</b></span>`);
     }
     const psig = cell ? cell.join() + '|' + parts.join('') : '';
@@ -468,7 +466,7 @@ export function createHud(root, style, world, cb) {
       if (parts.length) {
         const e = h('div', 'evo pre', parts.join(''));
         // sobre el lugar; si solo es una evolución de otra loseta (la milpa del campo vecino), sobre esa
-        const only = !p.name && !p.perfect && !p.joya && evs.length && !evs[0].grow;
+        const only = evs.length && !evs[0].grow;
         const at = only && evs[0].center || { q: cell[0], r: cell[1] };
         Object.assign(e.dataset, { q: at.q, r: at.r });
         preLayer.appendChild(e);
@@ -486,12 +484,13 @@ export function createHud(root, style, world, cb) {
     if (isBuilding && p.name) html += `<span class="nm">${p.name}</span><span class="of">${p.text}</span>`;
     if (!isBuilding) {
       if (p.name) html += `<span class="nm">${p.name}</span>`;
-      if (p.perfect) html += `<span class="perf">¡Perfecta!</span>`;
       if (p.joya) html += `<span class="nm joy">Conectas: ${p.joyaName}</span>`;
 
       // encargos: cuánto avanza cada uno, o si se cumple, se cierra o le queda una salida
     }
-    void html; chip.classList.remove('on');
+    chip.innerHTML = html;
+    // el cuadrito de abajo: nombre del oficio o rincón y la joya que se conecta (la perfecta no se anuncia)
+    chip.classList.toggle('on', !!(p.name || p.joya));
   }
 
   // ---------- efectos ----------
@@ -633,7 +632,7 @@ export function createHud(root, style, world, cb) {
       reglas: ['Cómo se juega', `
         <ol class="steps">
           <li>${HEXI('#cfe29f')}<div><b>Pon losetas</b><span>Toca un lugar junto a la isla para verla y otra vez para ponerla. Gírala antes si quieres.</span></div></li>
-          <li>${HEXI('#9cc283')}<div><b>Junta orillas iguales</b><span>Cada orilla que coincide da <b>+10</b> (se marca con una raya blanca). Si todas coinciden es <b>perfecta</b>: +40 y dos losetas más.</span></div></li>
+          <li>${HEXI('#9cc283')}<div><b>Junta orillas iguales</b><span>Cada orilla que coincide da <b>+10</b> (se marca con una raya blanca). Si la pones junto a <b>3 losetas o más</b> y <b>todas</b> sus orillas coinciden, es <b>perfecta</b>: +40 y dos losetas más (no sale letrero: lo ves en el marcador y en el montón).</span></div></li>
           <li>${HEXI('#f2d27a')}<div><b>Mezcla y evoluciona</b><span>No todo es igualar: algunas mezclas también sirven. Un campo junto a un pueblo se vuelve milpa; junto a un canal, hortalizas. Cuando una mezcla abre una evolución, su orilla se marca en <b>dorado</b>. Todas en «Combinaciones».</span></div></li>
           <li>${HEXI('#e9c9a8')}<div><b>Cumple encargos</b><span>Algunas losetas traen un globito con ícono y número: cada orilla que unas a ese grupo baja el número en uno; llévalo a cero. Da +${QUEST_TILES} losetas, +${QUEST_POINTS} y un rincón. Cada encargo pide más que el anterior; si lo unes a un grupo que ya tiene uniones, esas cuentan. Si tapas todas sus salidas, se pierde.</span></div></li>
           <li>${HEXI('#d9c6ef')}<div><b>Retos de la isla</b><span>Cada isla trae 3 retos (el tercer círculo del marcador). Cada uno que cumplas da <b>+${RETO_POINTS}</b> y una estrella más para tu colección, que abre joyas.</span></div></li>
