@@ -1,7 +1,7 @@
 // Interfaz encima del 3D. Dos pieles con el mismo HTML: .ui-toy y .ui-pastel (css/islas.css).
 import { BUILDINGS, EVOLUTIONS, QUEST_TERRAINS, QUEST_TILES, QUEST_POINTS, RETO_POINTS, retoText, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES } from './especiales.js';
-import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE, GEAR } from './iconos.js';
+import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE, GEAR, MSG_ICON } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { enqueue } from './cola.js';
 import * as box from './store.js';
@@ -112,7 +112,19 @@ export function createHud(root, style, world, cb) {
   function drawMsgs() {
     msgB.querySelector('.badge').textContent = unread > 9 ? '9+' : unread || '';
     msgB.classList.toggle('unread', unread > 0);
-    msgPop.innerHTML = `<b>Mensajes</b>${msgs.length ? `<ul>${msgs.map((m, i) => `<li class="${i < unread ? 'new' : ''}">${m}</li>`).join('')}</ul>` : '<p>Todavía no hay mensajes en esta isla.</p>'}`;
+    msgPop.innerHTML = `<header><b>Bitácora de la isla</b>${msgs.length ? `<span>${msgs.length}</span>` : ''}</header>${msgs.length
+      ? `<ul>${msgs.map((m, i) => `<li class="${i < unread ? 'new' : ''}">${msgIcon(m)}<span>${m}</span></li>`).join('')}</ul>`
+      : `<p class="empty">${MSG_ICON.info}<span>Aquí se va guardando lo que pasa en tu isla: encargos, premios, evoluciones y avisos.</span></p>`}`;
+  }
+  // la losetita de cada mensaje: encargo con su terreno; premios, avisos, evoluciones… con su color
+  const TERR_BY_NAME = { pradera: 'grass', bosque: 'forest', campo: 'field', canal: 'water', pueblo: 'town' };
+  function msgIcon(t) {
+    const enc = t.match(/^Nuevo encargo: (\w+)/);
+    if (enc && TERR_BY_NAME[enc[1]]) return TERRAIN_ICON[TERR_BY_NAME[enc[1]]];
+    const k = /Cuidado|Se cerró|Se te pasó/.test(t) ? 'aviso' : /Reto cumplido/.test(t) ? 'reto' : /estrella/i.test(t) ? 'estrella'
+      : /joya/i.test(t) ? 'joya' : /rincón/.test(t) ? 'rincon' : /oficio/.test(t) ? 'oficio' : /montón/.test(t) ? 'monton'
+      : /Encargo cumplido|Perfecta/.test(t) ? 'logro' : /crece|evolucionar|Milpa|Hortalizas|Nopalera|Villa|Ciudad|Rancho|Chinampa/.test(t) ? 'evo' : 'info';
+    return MSG_ICON[k];
   }
   function logMsg(html) {
     const t = String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();

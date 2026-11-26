@@ -1071,13 +1071,17 @@
 .ui-pastel .hud-btn.msgs svg{width:24px;height:24px}
 .hud-btn.msgs .badge{position:absolute;right:2px;top:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:var(--paper);font-family:var(--display);font-size:11.5px;line-height:18px;text-align:center;display:none}
 .hud-btn.msgs.unread .badge{display:block}
-.msg-pop{position:absolute;left:16px;bottom:calc(16px + var(--h-act) + 12px);z-index:7;width:300px;max-height:min(360px,60vh);overflow:auto;padding:12px 14px;border-radius:var(--r-panel,18px);background:var(--paper);box-shadow:var(--edge),var(--float);opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity .15s,transform .2s var(--out),visibility .15s}
+.msg-pop{position:absolute;left:16px;bottom:calc(16px + var(--h-act) + 12px);z-index:7;width:330px;max-height:min(360px,60vh);overflow:auto;padding:12px 14px;border-radius:var(--r-panel,18px);background:var(--paper);box-shadow:var(--edge),var(--float);opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity .15s,transform .2s var(--out),visibility .15s}
 .msg-pop.on{opacity:1;visibility:visible;transform:none}
-.msg-pop>b{display:block;margin-bottom:6px;font-family:var(--display);font-weight:400;font-size:17px;color:var(--ink)}
+.msg-pop header{display:flex;align-items:center;gap:8px;margin:0 0 6px}
+.msg-pop header b{font-family:var(--display);font-weight:400;font-size:18px;color:var(--ink)}
+.msg-pop header span{min-width:22px;height:20px;padding:0 6px;border-radius:10px;background:var(--paper-2);font-family:var(--display);font-size:12px;line-height:20px;text-align:center;color:var(--ink-2)}
 .msg-pop ul{margin:0;padding:0;list-style:none}
-.msg-pop li{padding:7px 0;border-top:1px solid var(--line);font-size:14px;font-weight:500;line-height:1.35;color:var(--ink-2)}
-.msg-pop li.new{color:var(--ink);font-weight:700}
-.msg-pop p{margin:0;font-size:14px;color:var(--ink-3)}
+.msg-pop li{display:flex;align-items:center;gap:10px;padding:7px 4px;border-top:1px solid var(--line);font-size:14px;font-weight:600;line-height:1.3;color:var(--ink-2);border-radius:8px}
+.msg-pop li svg,.msg-pop .empty svg{flex:none;width:28px;height:28px}
+.msg-pop li.new{color:var(--ink);background:var(--paper-2);border-top-color:transparent}
+.msg-pop li.new+li{border-top-color:transparent}
+.msg-pop .empty{display:flex;align-items:center;gap:10px;margin:4px 0 2px;font-size:14px;font-weight:500;line-height:1.35;color:var(--ink-2)}
 /* evolución con varias opciones: píldora chica «↑ N» y su lista */
 .ui-pastel .evo .pill .more{display:flex;align-items:center;gap:4px;padding:0 9px 0 0}
 .ui-pastel .evo .pill .more svg{flex:none;width:20px;height:20px;padding:3px;border-radius:50%;background:var(--gold);color:var(--paper)}

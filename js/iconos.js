@@ -25,3 +25,18 @@ export const GEAR = W(`<path d="${(() => { const P = []; for (let i = 0; i < 8; 
 export const BOOK = W('<path d="M12 6.5C10 5 7.2 4.6 4 5v13c3.2-.4 6 0 8 1.5 2-1.5 4.8-1.9 8-1.5V5c-3.2-.4-6 0-8 1.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 6.5v13" fill="none" stroke="currentColor" stroke-width="2.2"/>');
 // globito de diálogo (mensajes de la isla)
 export const BUBBLE = W('<path d="M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4.5 3.5V17.5H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M8 10.5h8M8 13.5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>');
+
+// Bitácora de la isla: cada mensaje con su losetita de color (mismo dibujo que los terrenos)
+const MSG_G = {
+  logro: ['#e2a92e', '<path d="M12 6.3l1.8 3.7 4 .5-3 2.8.8 4-3.6-2-3.6 2 .8-4-3-2.8 4-.5z" fill="#fffaf0"/>'],
+  reto: ['#e2a92e', `<path d="M7.5 12.5l3 3 6-6.5" ${G}/>`],
+  estrella: ['#d98e1f', '<path d="M12 6.3l1.8 3.7 4 .5-3 2.8.8 4-3.6-2-3.6 2 .8-4-3-2.8 4-.5z" fill="#fffaf0"/>'],
+  aviso: ['#b4472f', `<path d="M12 7v6" ${G}/><circle cx="12" cy="16.6" r="1.3" fill="#fffaf0"/>`],
+  evo: ['#e2a92e', `<path d="M8 14l4-4 4 4" ${G}/>`],
+  oficio: ['#6f9f72', `<path d="M7.5 17V11l4.5-3.5 4.5 3.5v6M10.5 17v-3h3v3" ${G}/>`],
+  rincon: ['#8a6bb5', `<path d="M7.5 17v-5.5a4.5 4.5 0 0 1 9 0V17M7 17h10" ${G}/>`],
+  joya: ['#a8497f', `<path d="M8.5 9.5h7l2 2.5-5.5 6-5.5-6z" ${G}/>`],
+  monton: ['#8b7a5e', `<path d="M7 15l5 2.5 5-2.5M7 12l5 2.5 5-2.5M12 6.5L7 9l5 2.5L17 9z" ${G}/>`],
+  info: ['#9a8a6e', `<circle cx="12" cy="12" r="1.6" fill="#fffaf0"/>`],
+};
+export const MSG_ICON = Object.fromEntries(Object.entries(MSG_G).map(([k, [c, g]]) => [k, HEX(c, g)]));
