@@ -213,8 +213,8 @@
 .mp-svg .isl .side{fill:#d8c6a2;stroke:#4a3a2a;stroke-width:1.5;stroke-linejoin:round}
 .mp-svg .isl .top{fill:#f3ead7;stroke:#4a3a2a;stroke-width:1.5;stroke-linejoin:round;transition:fill .15s}
 .mp-svg .isl:hover .top,.mp-svg .isl:focus-visible .top{fill:#fbf4e4}
-.mp-svg .isl .ico{color:#4a3a2a}
-.mp-svg .isl>text:last-child{font-family:Lilita;font-size:13px;fill:#3f5f6a;text-anchor:middle;pointer-events:none}
+.mp-svg .isl .ico{color:#7a6a50;pointer-events:none}
+.mp-svg .isl:hover .ico{color:#4a3a2a}
 .mp-svg .isl:focus-visible .top{stroke:var(--gold);stroke-width:3}
 /* ---------- ficha: Jugar grande; Isla nueva y Colección como texto ---------- */
 .mp-links{display:flex;justify-content:center;align-items:center;gap:12px;margin:14px 10px 0}
@@ -222,12 +222,3 @@
 .mp-link{border:none;background:none;padding:6px 4px;font-family:var(--display);font-size:17px;color:var(--ink-2);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:5px;text-decoration-thickness:2px}
 .mp-link:hover{color:var(--ink);text-decoration-color:var(--ink-3)}
 .mp-link:focus-visible{outline:2.5px solid var(--gold);outline-offset:2px;border-radius:6px}
-/* ---------- bienvenida (primera vez) ---------- */
-.mp-welcome{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:rgb(74 58 42 / .28);animation:wIn .3s ease both}
-.mp-welcome.out{opacity:0;transition:opacity .3s}
-@keyframes wIn{from{opacity:0}}
-.mp-wcard{width:min(400px,90vw);padding:28px 28px 18px;background:var(--paper);box-shadow:0 0 0 2px var(--ink),0 24px 60px rgb(74 58 42 / .3);text-align:center;animation:wCard .4s var(--t) both}
-@keyframes wCard{from{transform:translateY(16px) scale(.96);opacity:0}}
-.mp-wcard h2{margin:0 0 6px;font-family:var(--display);font-weight:400;font-size:40px;color:var(--ink)}
-.mp-wcard p{margin:0 0 6px;font-size:17px;line-height:1.45;font-weight:500;color:var(--ink-2)}
-.mp-wcard .mp-btn{margin-top:18px}

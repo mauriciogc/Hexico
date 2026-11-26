@@ -37,7 +37,7 @@ export function createMap(root, gameEl) {
   // Tierra de un solo color sobre el mar azul; los que se juegan, en verde con su punto. Sin estrellas en el
   // mapa (con 32 estados sería ruido): el avance va en la tarjeta. El escogido sube y lleva un aro de tinta.
   function drawMap() {
-    let html = `<text class="sea" x="452" y="142">Golfo de México</text><text class="sea" x="28" y="352">Océano Pacífico</text>`;
+    let html = `<text class="sea" x="436" y="226">Golfo de México</text><text class="sea" x="28" y="352">Océano Pacífico</text>`;
     // el escogido al final, para que su aro quede encima
     const order = [...ESTADOS].sort((a, b) => (a[0] === selected) - (b[0] === selected));
     for (const [k, , col, row] of order) {
@@ -50,12 +50,15 @@ export function createMap(root, gameEl) {
         <text x="${cx}" y="${cy + 4}">${k}</text>
       </g>`;
     }
-    // islitas en el Golfo, apartadas de los estados: Ajustes (engrane) y Tutorial
-    const isl = (key, cx, cy, label, icon) => `<g class="isl" data-isl="${key}" tabindex="0" role="button" aria-label="${label}">
-        <polygon points="${hex(cx, cy + 6, 21)}" class="side"/><polygon points="${hex(cx, cy, 21)}" class="top"/>
-        ${icon(cx, cy)}<text x="${cx}" y="${cy + 38}">${label}</text></g>`;
-    html += isl('ajustes', 478, 182, 'Ajustes', (x, y) => GEAR.replace('<svg ', `<svg x="${x - 10}" y="${y - 10}" width="20" height="20" class="ico" `));
-    html += isl('tutorial', 540, 182, 'Tutorial', (x, y) => BOOK.replace('<svg ', `<svg x="${x - 10}" y="${y - 10}" width="20" height="20" class="ico" `));
+    // islitas en el Golfo: dos celdas más de la misma cuadrícula, del mismo tamaño y color que los estados
+    // (sin letrero: el ícono dice qué son; el nombre sale al pasar el ratón)
+    const isl = (key, col, row, label, icon) => {
+      const cx = 60 + col * W, cy = 58 + row * R * 1.5;
+      return `<g class="isl" data-isl="${key}" tabindex="0" role="button" aria-label="${label}"><title>${label}</title>
+        <polygon points="${hex(cx, cy + 8, R - 2)}" class="side"/><polygon points="${hex(cx, cy, R - 2)}" class="top"/>
+        ${icon.replace('<svg ', `<svg x="${cx - 12}" y="${cy - 12}" width="24" height="24" class="ico" `)}</g>`;
+    };
+    html += isl('tutorial', 7, 2, 'Tutorial', BOOK) + isl('ajustes', 8, 2, 'Ajustes y partidas', GEAR);
     svg.innerHTML = html;
   }
   // tocar el escogido otra vez, o fuera de los estados, guarda la ficha
@@ -216,16 +219,37 @@ export function createMap(root, gameEl) {
   const showSlots = () => showSettings('slots');
 
   drawMap();
-  // Primera vez: tarjeta corta de bienvenida → aprender a jugar (tutorial) o saltar
-  if (!store.get('tutorial') && !store.get('bienvenida')) {
-    const w = h('div', 'mp-welcome', `<div class="mp-wcard" role="dialog" aria-label="Bienvenida">
-        <h2>Islas</h2><p>Arma islas de losetas hexagonales y conoce México, estado por estado.</p>
-        <button class="mp-btn" data-learn>Aprender a jugar</button><button class="mp-skip" data-wskip>Ya sé jugar, saltar</button></div>`);
-    root.appendChild(w);
-    const close = () => { store.set('bienvenida', '1'); w.classList.add('out'); setTimeout(() => w.remove(), 300); };
-    w.querySelector('[data-learn]').onclick = () => { close(); playTutorial(); };
-    w.querySelector('[data-wskip]').onclick = () => { close(); store.set('tutorial', '1'); };
+  // ---------- bienvenida (primera vez): de qué va, por qué México y qué se gana; al final, tutorial o saltar ----------
+  const HX = (x, y, fill, extra = '') => `<polygon points="${hex(x, y, 19)}" fill="${fill}" ${extra}/>`;
+  const STARP = 'M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z';
+  const WELCOME = [
+    ['Arma tu isla', 'Pon losetas de seis orillas: pradera, bosque, campo, canal y pueblo. Cuando las orillas coinciden, ganas puntos y la isla crece.',
+      `${HX(50, 40, '#9cc283')}${HX(83, 40, '#6f9a5c')}${HX(116, 40, '#e6c35a')}${HX(66, 69, '#8fc0d8')}${HX(99, 69, '#e8c9a8')}${HX(132, 69, '#fffaf0', 'class="ghost"')}`],
+    ['Un viaje por México', 'Cada estado es una isla con lo suyo: sus cultivos, sus rincones y sus lugares famosos, como el Ángel o Bellas Artes. Empiezas en la Ciudad de México.',
+      `${[[46, 36], [79, 36], [112, 36], [62, 65], [95, 65], [128, 65], [79, 94]].map(([x, y], i) => HX(x, y, i === 4 ? '#bfdc8f' : '#f3ead7')).join('')}<g transform="translate(83 52)" class="st3"><path d="${STARP}"/></g>`],
+    ['Junta tu colección', 'Con los puntos ganas oficios; con los encargos, rincones; y con las estrellas abres las joyas del estado. Todo se queda en tu colección.',
+      `<g transform="translate(36 30) scale(1.5)" class="st3">${[0, 1, 2].map(i => `<path transform="translate(${i * 22} ${i === 1 ? -4 : 0})" d="${STARP}"/>`).join('')}</g>`],
+  ];
+  function welcome() {
+    const bg = h('div', 'mp-intro'), box = h('div', 'mp-ibox');
+    bg.appendChild(box); root.appendChild(bg);
+    requestAnimationFrame(() => bg.classList.add('on'));
+    let i = 0;
+    const close = learn => { store.set('bienvenida', '1'); if (!learn) store.set('tutorial', '1'); bg.classList.remove('on'); setTimeout(() => bg.remove(), 300); if (learn) playTutorial(); };
+    const show = () => {
+      const [t, txt, pic] = WELCOME[i], last = i === WELCOME.length - 1;
+      box.innerHTML = `<svg viewBox="0 0 165 110" class="pic">${pic}</svg><h2>${t}</h2><p>${txt}</p>
+        <div class="dots">${WELCOME.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>
+        <button class="mp-btn" data-next>${last ? 'Aprender a jugar' : 'Siguiente'}</button>
+        <button class="mp-skip" data-skip>${last ? 'Ya sé jugar' : 'Saltar'}</button>`;
+      box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
+      box.querySelector('[data-next]').onclick = () => { if (last) close(true); else { i++; show(); } };
+      // «Saltar» lleva a la última (la de escoger); en la última, «Ya sé jugar» se salta el tutorial
+      box.querySelector('[data-skip]').onclick = () => { if (last) close(false); else { i = WELCOME.length - 1; show(); } };
+    };
+    show();
   }
+  if (!store.get('tutorial') && !store.get('bienvenida')) welcome();
   // la isla pesa: se va bajando en segundo plano mientras ves el mapa
   setTimeout(() => import('./island.js'), 600);
   return { pick, drawMap };

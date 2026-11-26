@@ -84,9 +84,9 @@ const STEPS = [
     id: 'vista', title: 'Mueve la vista',
     text: c => {
       const v = c.view, ok = x => x ? '<i class="ok"></i>' : '<i></i>';
-      return `<span class="tut-list"><span>${ok(v.orbit)}<b>Girar:</b> arrastra con el ratón, o <kbd>A</kbd> <kbd>D</kbd></span>
-        <span>${ok(v.zin)}<b>Acercar:</b> rueda hacia arriba o pellizco del trackpad, o <kbd>W</kbd></span>
-        <span>${ok(v.zout)}<b>Alejar:</b> rueda hacia abajo, o <kbd>S</kbd></span></span>
+      return `<span class="tut-list"><span>${ok(v.orbit)}<span><b>Girar:</b> arrastra con el ratón, o <kbd>A</kbd> <kbd>D</kbd></span></span>
+        <span>${ok(v.zin)}<span><b>Acercar:</b> rueda hacia arriba o pellizca en el trackpad, o <kbd>W</kbd></span></span>
+        <span>${ok(v.zout)}<span><b>Alejar:</b> rueda hacia abajo, o <kbd>S</kbd></span></span></span>
         Para moverla: clic derecho o <kbd>Mayús</kbd> y arrastra. <kbd>C</kbd> la regresa al centro.`;
     },
     done: (g, c) => c.view.orbit && c.view.zin && c.view.zout,
@@ -219,7 +219,7 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
     const s = STEPS[i], c = ctx();
     // el avance va al pie (barrita y «paso N de M»), no encima del título
     el.innerHTML = `<h4>${s.title}</h4><p>${s.text(c)}</p>
-      <div class="tut-row">${s.button ? `<button class="hud-btn wide" data-next>${s.button}</button>` : ''}<span class="tut-n" title="Paso ${i + 1} de ${STEPS.length}"><i style="--p:${(i + 1) / STEPS.length * 100}%"></i>${i + 1}/${STEPS.length}</span>${s.id === 'fin' ? '' : '<button class="tut-skip" data-skip>Saltar tutorial</button>'}</div>`;
+      <div class="tut-row">${s.button ? `<button class="hud-btn wide" data-next>${s.button}</button>` : ''}<span class="tut-n" title="Paso ${i + 1} de ${STEPS.length}" style="--p:${(i + 1) / STEPS.length * 100}%"></span>${s.id === 'fin' ? '' : '<button class="tut-skip" data-skip>Saltar tutorial</button>'}</div>`;
     el.querySelector('[data-next]')?.addEventListener('click', () => next());
     el.querySelector('[data-skip]')?.addEventListener('click', () => finish());
   }

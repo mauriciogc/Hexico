@@ -1045,10 +1045,11 @@
 .tut-pin::after{animation:tutPin 1.6s ease-out infinite}
 @keyframes tutPin{from{transform:scale(.7);opacity:.9}to{transform:scale(1.5);opacity:0}}
 .tut-list{display:flex;flex-direction:column;gap:5px;margin:2px 0 8px}
-.tut-list>span{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.tut-list>span{display:grid;grid-template-columns:16px 1fr;column-gap:8px;align-items:start;line-height:1.45}
+.tut-list>span>i{margin-top:2px}
 .tut-list i{flex:none;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line)}
 .tut-list i.ok{background:var(--ok);box-shadow:none;position:relative}
 .tut-list i.ok::after{content:"";position:absolute;left:5px;top:2.5px;width:4px;height:8px;border:solid var(--paper);border-width:0 2px 2px 0;transform:rotate(45deg)}
-.tut-n{display:flex;align-items:center;gap:6px;font-family:var(--display);font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
-.tut-n i{width:44px;height:5px;border-radius:3px;background:var(--line);overflow:hidden;position:relative}
-.tut-n i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--p);background:var(--ink-2);border-radius:3px}
+.tut{padding-bottom:16px}
+.tut-n{position:absolute;left:16px;right:16px;bottom:7px;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+.tut-n::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--p);background:var(--ink-3);border-radius:2px}
