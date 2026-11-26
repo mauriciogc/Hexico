@@ -5,6 +5,7 @@
 // También aquí: la presentación de una pieza recién abierta (revealPiece / showReveal).
 import { ESPECIALES, basicos, unlocked, oficiosVistos, resumen } from './especiales.js';
 import { STAR } from './hud.js';
+import { selloSVG } from './sellos.js';
 import { enqueue } from './cola.js';
 import { BUILDINGS, PIECES, EVOLUTIONS, DIRS, STATE_RULES } from './engine.js';
 import { openSheet } from './sheet.js';
@@ -204,12 +205,13 @@ export function openEspeciales(host, state) {
     if (on) sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.remove('sel'));
     if (!on) return;
     const R = resumen(state), nj = R.nextJoya, prev = Math.max(0, ...E.pro.filter(x => x.stars <= R.stars).map(x => x.stars));
-    const kind = (t, name, o, note) => `<button class="cd-kind t-${t}" data-go="${t}"><span class="nm">${name}</span><span class="ct"><b>${o.have}</b> de ${o.total}</span><i class="pr"><i style="width:${o.have / Math.max(1, o.total) * 100}%"></i></i><small>${note}</small></button>`;
+    // cada tipo con su sello: puesto si ya tienes todas; si no, el contorno con lo que va
+    const kind = (t, name, o, note) => `<button class="cd-kind t-${t}" data-go="${t}"><span class="sl" title="${o.have >= o.total && o.total ? `Sello de ${name}` : `Sello de ${name}: junta todas`}">${selloSVG(t, o.total > 0 && o.have >= o.total, o.have / Math.max(1, o.total))}</span><span class="nm">${name}</span><span class="ct"><b>${o.have}</b> de ${o.total}</span><i class="pr"><i style="width:${o.have / Math.max(1, o.total) * 100}%"></i></i><small>${note}</small></button>`;
     const n = (v, label) => `<div><b>${(v || 0).toLocaleString('es-MX')}</b><span>${label}</span></div>`;
     dashEl.innerHTML = `<div class="cd">
       <header class="cd-stars"><span class="st">${STAR}</span><div><b>${R.stars}</b><span>${R.stars === 1 ? 'estrella juntada' : 'estrellas juntadas'} en ${state}</span><small>De puntos (hasta tres por isla) y de retos (una por tanda).</small></div>
         ${nj ? `<div class="cd-next"><span>Siguiente joya: <b>${nj.name}</b></span><i class="pr"><i style="width:${Math.round(100 * (R.stars - prev) / Math.max(1, nj.stars - prev))}%"></i></i><small>${nj.stars - R.stars === 1 ? 'Te falta 1 estrella' : `Te faltan ${nj.stars - R.stars} estrellas`}</small><em class="cd-tip">Recuerda: las estrellas abren joyas.</em></div>` : '<div class="cd-next"><span>Ya abriste todas las joyas.</span></div>'}</header>
-      <h4>Abiertas</h4>
+      <h4>Abiertas y sellos</h4>
       <div class="cd-kinds">${kind('o', 'Oficios', R.oficios, 'Salen con puntos')}${kind('r', 'Rincones', R.rincones, 'Se abren con logros')}${kind('j', 'Joyas', R.joyas, 'Se abren con estrellas')}</div>
       <h4>Tus islas en ${state}</h4>
       <div class="cd-nums">${n(R.played, R.played === 1 ? 'isla jugada' : 'islas jugadas')}${n(R.best, 'puntos en tu mejor isla')}${n(R.tres, 'islas de tres estrellas')}${n(R.tiles, 'losetas puestas')}

@@ -1,6 +1,7 @@
 // Interfaz encima del 3D. Dos pieles con el mismo HTML: .ui-toy y .ui-pastel (css/islas.css).
 import { BUILDINGS, EVOLUTIONS, QUEST_TERRAINS, QUEST_TILES, QUEST_POINTS, RETO_POINTS, RETOS_N, retoText, retoHave, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES } from './especiales.js';
+import { selloURL } from './sellos.js';
 import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE, GEAR, MSG_ICON } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { enqueue } from './cola.js';
@@ -665,6 +666,7 @@ export function createHud(root, style, world, cb) {
         ${row(P.rincon, `Rincones <em>hasta ${MAX_RINCONES}</em>`, `${kchip('abrir: un logro')}<i>→</i>${kchip('cumplir un encargo')}`, 'Cada uno dice en la Colección qué logro lo abre. Ya abierto, llega como loseta para un hueco.')}
         ${row(P.joya, `Joyas <em>+${JOYA_TILES} losetas</em>`, `${kchip('abrir: estrellas')}<i>→</i>${kchip('loseta junto a ella')}`, 'Aparecen escondidas cerca de la isla cuando crece; pon una loseta a su lado y es tuya.')}
         ${row(null, 'Estrellas', `${kchip(goals ? goals + ' puntos' : 'puntos', 'n')}<i>+</i>${kchip(`tanda de ${RETOS_N} retos`, 'rt')}`, `Hasta tres por puntos en cada isla, y una estrella de reto (verde) por cada tanda de ${RETOS_N} retos cumplida. Todas suman para abrir joyas.`)}
+        ${row(selloURL('o'), 'Sellos <em>3 por estado</em>', `${kchip('todos los oficios')}<i>·</i>${kchip('todos los rincones')}<i>·</i>${kchip('todas las joyas')}`, 'Cuando completas un tipo de pieza del estado, ganas su sello. Los ves en la Colección.')}
       </ul>`;
   }
   // Controles: un teclado dibujado; las teclas que sirven van del color de lo que hacen y la leyenda de al lado,

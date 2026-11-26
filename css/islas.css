@@ -1285,3 +1285,9 @@
 .hud-btn .kh{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);min-width:17px;height:17px;padding:0 4px;border-radius:5px;background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--line),0 1px 0 var(--line);font-family:var(--display);font-size:10.5px;line-height:17px;font-style:normal;text-align:center;color:var(--ink-2);pointer-events:none}
 .hud-btn.hide .kh,.hud-btn.off .kh{display:none}
 .cd-tip{font-style:normal;font-size:12.5px;font-weight:500;color:var(--ink-3);opacity:.85}
+/* sellos en el Resumen: a la izquierda de cada tipo, ocupando sus dos renglones */
+.cd-kind{grid-template-columns:auto 1fr auto;column-gap:14px}
+.cd-kind .sl{grid-row:1/4;width:58px;height:58px;align-self:center}
+.cd-kind .sl svg{width:100%;height:100%}
+.cd-kind .sl svg.on{filter:drop-shadow(0 3px 0 rgb(58 44 30 / .18));transform:rotate(-8deg)}
+.cd-kind .pr,.cd-kind small{grid-column:2/-1}

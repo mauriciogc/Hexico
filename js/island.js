@@ -10,6 +10,7 @@ import { sfx } from './sfx.js';
 import * as box from './store.js';
 import { checkUnlocks, unlocked, markOficio } from './especiales.js';
 import { createTutorial, TUTORIAL } from './tutorial.js';
+import { checkSellos, selloURL } from './sellos.js';
 
 let activeIsland = null;
 addEventListener('keydown', e => activeIsland?.key(e));
@@ -34,6 +35,13 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   const TUTO = !!opts.tutorial;
   const state = opts.state || 'CDMX';
   const markO = (st, id) => TUTO ? false : markOficio(st, id);
+  // sellos del estado recién completados (todos los oficios, rincones o joyas): se presentan una vez, en la cola
+  const showSello = (P, x) => P.showReveal(container.querySelector('.hud'), { tag: '¡Sello nuevo!', tier: x.id, name: x.name, img: selloURL(x.id), text: x.text(x.total), how: `Queda en la Colección de ${state}.` });
+  function sellosNuevos(delay) {
+    if (TUTO) return;
+    const fresh = checkSellos(state);
+    if (fresh.length) setTimeout(() => import('./especiales-panel.js').then(P => fresh.forEach(x => { sfx.perfect(); showSello(P, x); hud.log(`${x.name} de ${state}`); })), delay);
+  }
   // en el juego el cultivo base es el campo; milpa, hortalizas y nopalera son evoluciones de cada loseta
   const style = { ...STYLES[styleName], crop: 'campo' };
   container.classList.add('isla', 'ui-' + style.ui);
@@ -376,6 +384,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       hud.log(`Ganaste un oficio: ${BUILDINGS[t]?.name || t}`);
       setTimeout(() => sfx.earn(), 900 + i * 100); hud.earn(t, 900 + i * 100, markO(state, t));
     });
+    sellosNuevos(2200);
     sel = selValid() && !resetGhost ? sel : nextSel();
     refresh();
     // en el tutorial no hay final de isla: el guion sigue con sus pasos
@@ -393,6 +402,9 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
           const P = await import('./especiales-panel.js');
           for (const id of newPro) { sfx.perfect(); await P.revealPiece(container.querySelector('.hud'), world, state, 'jn', id); }
         }
+        // el sello de joyas sale con las estrellas del final (las joyas se abren aquí)
+        const fresh = checkSellos(state);
+        if (fresh.length) { const P = await import('./especiales-panel.js'); for (const x of fresh) { sfx.perfect(); await showSello(P, x); } }
         hud.gameOver({
           score: s, stars, goals: game.goals, best: was.newBest, record: Math.max(was.best, s), placed: game.placed, perfects: game.perfects,
           evolved: game.evolved, quests: game.questCount, newPro, retos: game.retos, retosN, tanda, nextJoya, gained: stars + tanda, total, state, breakdown: game.breakdown(), buildings: [...game.tiles.values()].filter(t => t.building).length,
