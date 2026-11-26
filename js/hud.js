@@ -715,7 +715,7 @@ export function createHud(root, style, world, cb) {
   }
 
   return {
-    setHand, setScore, setRetos, retoDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
+    log: logMsg, setHand, setScore, setRetos, retoDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
     setUndo(on, redo = false) { undoBtn.classList.toggle('off', !on); redoBtn.classList.toggle('off', !redo); },
     // qué edificios y evoluciones explica la ayuda (los del estado)
     setRules(b, e) { helpBuildings = b; helpEvos = e; },

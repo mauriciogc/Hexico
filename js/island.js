@@ -1,5 +1,5 @@
 // Une reglas (engine), mundo 3D (world) e interfaz (hud) en una isla jugable dentro de un contenedor.
-import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, retoLeft } from './engine.js';
+import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, retoLeft, QUEST_TERRAINS } from './engine.js';
 import { cdmxModels } from './cdmx.js';
 import { otrosModels } from './bld-otros.js';
 import { ESPECIALES } from './especiales.js';
@@ -95,6 +95,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     sel = nextSel();
     firstPlaced = shownEvo = resumed && game.placed > 0;
     hud.reset();
+    seen = null;
     if (TUTO) hud.setTutorial(true); // antes del primer refresh: así la tarjeta de retos no se abre sola
     if (firstPlaced) hud.hideHint();
     if (!resumed) store();
@@ -154,7 +155,19 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     return false;
   }
 
+  // Mensajes que salen de cómo va la isla (se anotan una vez): encargo nuevo en la mano, joya escondida que
+  // aparece y el montón que se acaba. Al empezar o cargar una isla, lo que ya había cuenta como visto.
+  let seen = null;
+  function watchNews(quiet = false) {
+    const q = game.hand.filter(t => t?.quest), j = game.joyaSpots;
+    if (!seen || quiet) { seen = { q: new Set(q.map(t => t.id)), j: new Set(j.map(x => x.id)), deck: game.deck }; return; }
+    for (const t of q) if (!seen.q.has(t.id)) { seen.q.add(t.id); hud.log(`Nuevo encargo: ${QUEST_TERRAINS[t.quest.t].toLowerCase()} de ${t.quest.n} uniones`); }
+    for (const x of j) if (!seen.j.has(x.id)) { seen.j.add(x.id); hud.log(`Apareció una joya escondida: ${pieceInfo(x.id)?.name || x.id}`); }
+    for (const n of [5, 1]) if (seen.deck > n && game.deck <= n && game.deck > 0) hud.flash(n === 1 ? 'Queda 1 loseta en el montón' : `Quedan ${game.deck} losetas en el montón`);
+    seen.deck = game.deck;
+  }
   function refresh() {
+    watchNews();
     if (tileLike()) world.setMarkers([...game.candidates()].map(unkey), 'tile');
     else if (sel?.kind === 'building') world.setMarkers([...game.tiles.values()].filter(t => !t.building && !t.rincon).map(t => [t.q, t.r]), 'building');
     else world.setMarkers([]);
@@ -299,6 +312,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   const revealingJ = new Set(); // joyas cuya presentación de logro ya está en camino
   function afterPlace(res, resetGhost = true) {
     store();
+    for (const q of res.questsDone || []) if (q.rincon) hud.log(`Ganaste un rincón: ${pieceInfo(q.rincon)?.name || q.rincon}`);
     // retos de la isla: cumplidos (letrero y +puntos) o perdidos (los de «con tus primeras N losetas»)
     const just = game.retosJust || []; game.retosJust = [];
     just.filter(r => r.done).forEach((r, i) => setTimeout(() => { sfx.earn(); hud.retoDone(r); }, 1000 + i * 300));
@@ -333,6 +347,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       // la joya de la isla se presenta en grande; los oficios vuelan a la mano
       if (t.startsWith('joya:')) { setTimeout(() => { sfx.perfect(); import('./especiales-panel.js').then(P => P.revealPiece(container.querySelector('.hud'), world, state, 'jg', t.slice(5))); }, 900); return; }
       // de uno en uno (cola de presentaciones); el primero de su tipo, en grande y vuela también a «Colección»
+      hud.log(`Ganaste un oficio: ${BUILDINGS[t]?.name || t}`);
       setTimeout(() => sfx.earn(), 900 + i * 100); hud.earn(t, 900 + i * 100, markO(state, t));
     });
     sel = selValid() && !resetGhost ? sel : nextSel();
