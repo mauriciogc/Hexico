@@ -27,6 +27,10 @@ export function createMap(root, gameEl) {
   // Al tocar un estado sale su ficha de la derecha; tocarlo otra vez (o el mar, o Esc) la guarda.
   root.innerHTML = `
     <header class="mp-head"><h1>Islas</h1><p>México por estados</p></header>
+    <div class="mp-fabs">
+      <button class="mp-gear" data-tuto aria-label="Tutorial" title="Tutorial">${BOOK}</button>
+      <button class="mp-gear" data-gear aria-label="Ajustes y partidas" title="Ajustes y partidas">${GEAR}</button>
+    </div>
     <div class="mp-board"><svg class="mp-svg" viewBox="22 14 566 436" aria-label="Mapa de México"></svg></div>
     <aside class="mp-card" aria-hidden="true"></aside>`;
   const svg = root.querySelector('.mp-svg'), card = root.querySelector('.mp-card');
@@ -37,7 +41,7 @@ export function createMap(root, gameEl) {
   // Tierra de un solo color sobre el mar azul; los que se juegan, en verde con su punto. Sin estrellas en el
   // mapa (con 32 estados sería ruido): el avance va en la tarjeta. El escogido sube y lleva un aro de tinta.
   function drawMap() {
-    let html = `<text class="sea" x="436" y="226">Golfo de México</text><text class="sea" x="28" y="352">Océano Pacífico</text>`;
+    let html = `<text class="sea" x="452" y="190">Golfo de México</text><text class="sea" x="28" y="352">Océano Pacífico</text>`;
     // el escogido al final, para que su aro quede encima
     const order = [...ESTADOS].sort((a, b) => (a[0] === selected) - (b[0] === selected));
     for (const [k, , col, row] of order) {
@@ -50,22 +54,14 @@ export function createMap(root, gameEl) {
         <text x="${cx}" y="${cy + 4}">${k}</text>
       </g>`;
     }
-    // islitas en el Golfo: dos celdas más de la misma cuadrícula, del mismo tamaño y color que los estados
-    // (sin letrero: el ícono dice qué son; el nombre sale al pasar el ratón)
-    const isl = (key, col, row, label, icon) => {
-      const cx = 60 + col * W, cy = 58 + row * R * 1.5;
-      return `<g class="isl" data-isl="${key}" tabindex="0" role="button" aria-label="${label}"><title>${label}</title>
-        <polygon points="${hex(cx, cy + 8, R - 2)}" class="side"/><polygon points="${hex(cx, cy, R - 2)}" class="top"/>
-        ${icon.replace('<svg ', `<svg x="${cx - 12}" y="${cy - 12}" width="24" height="24" class="ico" `)}</g>`;
-    };
-    html += isl('tutorial', 7, 2, 'Tutorial', BOOK) + isl('ajustes', 8, 2, 'Ajustes y partidas', GEAR);
     svg.innerHTML = html;
   }
   // tocar el escogido otra vez, o fuera de los estados, guarda la ficha
-  const islita = k => k === 'ajustes' ? showSettings() : playTutorial();
-  root.querySelector('.mp-board').addEventListener('click', e => { const il = e.target.closest('.isl'); if (il) { islita(il.dataset.isl); return; } const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); else if (selected) pick(null); });
+  root.querySelector('[data-gear]').onclick = () => showSettings();
+  root.querySelector('[data-tuto]').onclick = () => playTutorial();
+  root.querySelector('.mp-board').addEventListener('click', e => { const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); else if (selected) pick(null); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !root.hidden && selected && !root.querySelector('.sheet-wrap,.mp-intro')) pick(null); });
-  svg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.isl')) { islita(e.target.closest('.isl').dataset.isl); return; } if (e.key === 'Enter') { const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); } });
+  svg.addEventListener('keydown', e => { if (e.key === 'Enter') { const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); } });
 
   // Portada: las 4 primeras joyas del estado juntas, como una islita (una sola imagen, vista fija), todas a color.
   // Estado cerrado: solo un candado.
@@ -249,7 +245,8 @@ export function createMap(root, gameEl) {
     };
     show();
   }
-  if (!store.get('tutorial') && !store.get('bienvenida')) welcome();
+  // (pendiente: la bienvenida se replantea al final; por ahora la primera vez abre directo el tutorial al jugar)
+  void welcome;
   // la isla pesa: se va bajando en segundo plano mientras ves el mapa
   setTimeout(() => import('./island.js'), 600);
   return { pick, drawMap };

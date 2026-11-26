@@ -208,14 +208,17 @@
 .slot2 .mp-btn.sm{margin:0}
 .mapa .sheet-body .mp-btn{border-radius:0!important}
 
-/* ---------- islitas del Golfo (Ajustes, Tutorial) ---------- */
-.mp-svg .isl{cursor:pointer;outline:none}
-.mp-svg .isl .side{fill:#d8c6a2;stroke:#4a3a2a;stroke-width:1.5;stroke-linejoin:round}
-.mp-svg .isl .top{fill:#f3ead7;stroke:#4a3a2a;stroke-width:1.5;stroke-linejoin:round;transition:fill .15s}
-.mp-svg .isl:hover .top,.mp-svg .isl:focus-visible .top{fill:#fbf4e4}
-.mp-svg .isl .ico{color:#7a6a50;pointer-events:none}
-.mp-svg .isl:hover .ico{color:#4a3a2a}
-.mp-svg .isl:focus-visible .top{stroke:var(--gold);stroke-width:3}
+/* ---------- Tutorial y Ajustes: botones flotantes arriba a la derecha ---------- */
+.mp-fabs{position:absolute;right:24px;top:24px;z-index:3;display:flex;gap:4px;transition:right .45s var(--out)}
+.mp-gear{position:relative;width:52px;height:46px;border:none;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;isolation:isolate;filter:drop-shadow(0 5px 8px rgb(122 101 69 / .22));transition:transform .2s var(--t)}
+.mp-gear::before,.mp-gear::after{content:"";position:absolute;inset:0;z-index:-1;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+.mp-gear::before{background:var(--line)}
+.mp-gear::after{inset:1.5px;background:var(--paper)}
+.mp-gear svg{width:24px;height:24px;transition:transform .5s var(--out)}
+.mp-gear:hover svg{transform:rotate(45deg)}
+.mp-gear:active{transform:scale(.92)}
+.mapa.has-card .mp-fabs{right:424px}
+
 /* ---------- ficha: Jugar grande; Isla nueva y Colección como texto ---------- */
 .mp-links{display:flex;justify-content:center;align-items:center;gap:12px;margin:14px 10px 0}
 .mp-links i{font-style:normal;color:var(--ink-3)}
