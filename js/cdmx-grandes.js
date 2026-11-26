@@ -10,6 +10,7 @@ import { rng as rnd } from './engine.js';
 import { parkTrees } from './bld-otros.js';
 import { house, WALLS } from './decor-mx.js';
 import { bar } from './bld-kit.js';
+import { cdmxModels } from './cdmx.js';
 
 const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 const FLOWER7 = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]]; // la orilla i de una loseta mira a DIRS[i]
@@ -20,7 +21,14 @@ const E = (x, y, z) => new THREE.Euler(x, y, z);
 const PAVE = { grass: { top: '#d6cdb9', side: '#bcb096' } };
 
 // pieza del juego → su modelo a la medida (lo usan la isla, la Colección y el catálogo de dev)
-export const GRANDE_OF = { zocalo: 'zocalo7', tianguis: 'tianguis3', angel: 'angel7', bellas: 'bellas7', templo: 'templo7' };
+export const GRANDE_OF = {
+  zocalo: 'zocalo7', angel: 'angel7', bellas: 'bellas7', templo: 'templo7', torre: 'torre7', castillo: 'castillo7', antropologia: 'antropologia7',
+  basilica: 'basilica7', xochimilco: 'xochimilco7', hemiciclo: 'hemiciclo7', revolucion: 'revolucion7', lagoChapultepec: 'lago7', casaazul: 'casaazul7',
+  coyotes: 'coyotes7', garibaldi: 'garibaldi7', cu: 'cu7', estadio: 'estadio7', cuicuilco: 'cuicuilco7', insurgentes: 'insurgentes7', arenaMexico: 'arena7',
+  morisco: 'morisco7', munecas: 'munecas7',
+  tianguis: 'tianguis3', calle: 'calle3', vecindad: 'vecindad3', avenida: 'avenida3', glorieta: 'glorieta3', pulqueria: 'pulqueria3', jardin: 'jardin3',
+  metro: 'metro3', mercadoFlores: 'flores3', trajinera: 'trajinera3',
+};
 
 export function grandesModels(ctx) {
   const { tile, mesh, T } = ctx;
@@ -31,10 +39,10 @@ export function grandesModels(ctx) {
   // orilla que da afuera trae el terreno que diga outer(q, r, i): pueblo casi siempre y algunos jardines de
   // pradera, para que la silueta de la huella no se lea como una estrella y se una con las vecinas.
   const inFoot = cells => { const s = new Set(cells.map(c => c.join(','))); return (q, r) => s.has(q + ',' + r); };
-  function floorBlend(g, cells, outer, seed) {
+  function floorBlend(g, cells, outer, seed, inner = 'town') {
     const has = inFoot(cells);
     cells.forEach(([q, r], i) => {
-      const edges = DIRS.map(([dq, dr], k) => has(q + dq, r + dr) ? 'town' : outer(q, r, k));
+      const edges = DIRS.map(([dq, dr], k) => has(q + dq, r + dr) ? (typeof inner === 'function' ? inner(q, r, k) : inner) : outer(q, r, k));
       const t = tile(edges, seed + i, {}, { hasBuilding: true, bare: true }); const p = hexToWorld(q, r); t.position.set(p.x, 0, p.z); g.add(t);
     });
   }
@@ -351,6 +359,118 @@ export function grandesModels(ctx) {
     return g;
   }
 
+
+  // ---------- joyas de 7 y rincones de 3 a partir de su monumento de una loseta ----------
+  // El monumento conserva todo su detalle: se hace con su modelo de siempre (sin su loseta) y se agranda k veces
+  // en medio de la huella; el piso es del terreno de adentro (inner), las orillas de afuera traen el suyo (own) y
+  // se toman el de la vecina; lo que queda se llena con lo de cada terreno (casitas, árboles, surcos).
+  let single = null;
+  const singles = () => single ||= cdmxModels({ ...ctx, tile: () => new THREE.Group() });
+  // ¿(x, z) cae dentro de la huella (con un margen)? y qué tan cerca está de su orilla de afuera
+  const insideFoot = (cells, x, z, m = 0) => cells.some(([q, rr]) => { const c = hexToWorld(q, rr), dx = Math.abs(x - c.x), dz = Math.abs(z - c.z), S = Math.sqrt(3) / 2 - m; return dz <= S && Math.sqrt(3) * dx + dz <= Math.sqrt(3) * (1 - m); });
+  const COLONIAL = ['#e8c9a0', '#d98f6f', '#f2dfb8', '#c9a7e0', '#a6c9d8', '#e8a0a0', '#f4e3c4', '#b9d4a6'];
+  // Relleno del espacio que deja el monumento, según el tema de la joya: ciudad (cuadras bajitas de colores con
+  // ventanas y azotea), parque (árboles y bancas), bosque (árboles juntos) o agua (trajineras e islotes de
+  // chinampa con su árbol). Lo cercano a la orilla de afuera lo viste barrio() con el terreno de la vecina.
+  function fillTheme(b, cells, busy, r, theme, keepOut) {
+    const pts = [];
+    for (const [q, rr] of cells) { const c = hexToWorld(q, rr); for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) pts.push([c.x + i * .27 + (j % 2) * .135, c.z + j * .235]); }
+    const seen = new Set();
+    for (const [x0, z0] of pts) {
+      const kk = Math.round(x0 * 20) + ',' + Math.round(z0 * 20); if (seen.has(kk)) continue; seen.add(kk);
+      const x = x0 + (r() - .5) * .06, z = z0 + (r() - .5) * .06;
+      if (!insideFoot(cells, x, z, .32) || keepOut(x, z)) continue;
+      if (busy.some(B => Math.hypot(x - B.x, z - B.z) < B.r + .1)) continue;
+      if (theme === 'city') {
+        if (r() < .12) continue;
+        const w = .13 + r() * .07, d = .13 + r() * .07, h = .12 + r() * .22, col = COLONIAL[Math.floor(r() * COLONIAL.length)], a = r() < .5 ? 0 : Math.PI / 2;
+        b.shape('box', V(x, T, z), V(w, h, d), C(col), { rot: E(0, a, 0) });
+        b.shape('box', V(x, T + h, z), V(w + .01, .012, d + .01), C(col).multiplyScalar(.85), { rot: E(0, a, 0) });
+        for (let y = .05; y < h - .03; y += .07) b.shape('box', V(x, T + y, z), V(w + .004, .022, d * .7), C('#5f7385'), { rot: E(0, a, 0) });
+        if (r() < .3) b.shape('box', V(x + w * .2, T + h, z), V(.03, .04, .03), C('#e8e2d6')); // tinaco
+        busy.push({ x, z, r: .11 });
+      } else if (theme === 'park') {
+        if (r() < .25) continue;
+        (r() < .5 ? jacaranda : parkTree)(b, x, z, .9 + r() * .4, r);
+        if (r() < .2) b.shape('box', V(x + .07, T, z), V(.07, .02, .02), C('#7a5a3a'));
+        busy.push({ x, z, r: .1 });
+      } else if (theme === 'forest') {
+        for (let k = 0; k < 2; k++) parkTree(b, x + (r() - .5) * .12, z + (r() - .5) * .12, 1 + r() * .5, r);
+        busy.push({ x, z, r: .1 });
+      } else if (theme === 'water') {
+        const t = r();
+        if (t < .18) { // trajinera
+          const a = r() * 6.28, cols = ['#e84a8a', '#2fa3d9', '#f2c230', '#4caf50'];
+          b.shape('box', V(x, T - .05, z), V(.07, .025, .2), C('#3a7d5a'), { rot: E(0, a, 0) }); b.shape('box', V(x, T + .03, z), V(.08, .006, .17), C(cols[Math.floor(r() * 4)]), { rot: E(0, a, 0) });
+          busy.push({ x, z, r: .12 });
+        } else if (t < .38) { // islote de chinampa con su ahuejote
+          b.shape('box', V(x, T - .06, z), V(.2, .05, .12), C('#7fa85a'), { rot: E(0, r() * 3, 0) }); parkTree(b, x, z, .8, r);
+          busy.push({ x, z, r: .13 });
+        }
+      }
+    }
+  }
+  function fromSingle(C0, cells, cx, cz, nb) {
+    const g = new THREE.Group(), b = new Builder(), r = rnd(C0.seed);
+    const own = typeof C0.own === 'function' ? C0.own : () => C0.own || 'town';
+    const outer = (q, rr, k) => nb?.(q + DIRS[k][0], rr + DIRS[k][1], (k + 3) % 6) || own(q, rr, k);
+    const inner = C0.inner || 'town';
+    floorBlend(g, cells, outer, C0.seed * 10, inner);
+    const k = C0.k, theme = C0.fill || { town: 'city', grass: 'park', forest: 'forest', water: 'water' }[typeof inner === 'string' ? inner : 'town'];
+    const R0 = (C0.core ?? .78) * k; // lo que ocupa el monumento
+    // la plaza del monumento y, en ciudad, la calle que le da la vuelta (con coches)
+    if (C0.plaza !== false) { if (C0.square) b.shape('box', V(cx, T - .002, cz), V(R0 * 1.7, .012, R0 * 1.7), C(C0.plaza || '#d6cdb9')); else b.shape('cyl12', V(cx, T - .002, cz), V(R0, .012, R0), C(C0.plaza || '#d6cdb9')); }
+    if (theme === 'city' && C0.ringRoad) {
+      b.shape('cyl12', V(cx, T - .003, cz), V(R0 + .16, .01, R0 + .16), C('#8f8a80'));
+      for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + r(); car(b, cx + Math.cos(a) * (R0 + .08), cz + Math.sin(a) * (R0 + .08), Math.abs(Math.sin(a)) > .7, i); }
+    }
+    const core = singles()[C0.model](7);
+    core.scale.setScalar(k); core.position.set(cx, T - T * k, cz); if (C0.rot) core.rotation.y = C0.rot;
+    const busy = [{ x: cx, z: cz, r: R0 + (C0.ringRoad ? .17 : 0) }];
+    C0.extra?.(b, r, busy, { cx, cz, k, R0 });
+    fillTheme(b, cells, busy, r, theme, (x, z) => Math.hypot(x - cx, z - cz) < R0 + .12);
+    barrio(b, cells, busy, r, outer, { n: 3, inset: .64 });
+    g.add(mesh(b)); g.add(core);
+    if (core.userData.update) g.userData.update = t => core.userData.update(t);
+    return g;
+  }
+  // gente regada en un círculo (plazas, atrios)
+  const crowd = (b, r, x, z, rad, n, busy) => { for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * rad, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (busy.some(B => B.solid && Math.hypot(px - B.x, pz - B.z) < B.r)) continue; person(b, px, pz, i); } };
+  const ring7 = (q, rr) => (q === 0 && rr === 0) ? 'c' : 'o';
+  // cómo es cada joya de 7 (k = cuánto crece su monumento; own = terreno de sus orillas; inner = su piso)
+  const J7 = {
+    torre7: { model: 'torreLatino', seed: 87, k: 1.75, square: true, core: .62, extra: (b, r, busy, o) => { for (let i = 0; i < 8; i++) car(b, -1.9 + i * .5, 1.55, true, i); } },
+    castillo7: { model: 'castillo', seed: 83, k: 2.0, inner: 'forest', own: 'forest', plaza: false },
+    antropologia7: { model: 'antropologia', seed: 84, k: 1.85, fill: 'forest', own: (q, rr) => rr < 1 ? 'forest' : 'town' },
+    basilica7: { model: 'basilica', seed: 91, k: 1.8, square: true, core: .7, extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz + 1.25, .45, 30, busy) },
+    xochimilco7: { model: 'embarcadero', seed: 96, k: 2.0, inner: 'water', plaza: false, own: (q, rr) => (q + rr) % 2 ? 'field' : 'water' },
+    hemiciclo7: { model: 'hemiciclo', seed: 93, k: 1.7, inner: 'grass', own: 'grass', plaza: '#e6dcc6' },
+    revolucion7: { model: 'revolucion', seed: 85, k: 1.8, ringRoad: true, extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz, 1.6, 26, busy) },
+    lago7: { model: 'lagoChapultepec', seed: 101, k: 1.9, inner: 'water', plaza: false, own: 'forest' },
+    casaazul7: { model: 'casaAzul', seed: 99, k: 1.75, square: true, core: .62, own: (q, rr) => q > 0 ? 'grass' : 'town' },
+    coyotes7: { model: 'fuenteCoyotes', seed: 98, k: 1.7, inner: 'grass', core: .6, own: (q, rr) => rr > 0 ? 'grass' : 'town', extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz, 1.5, 22, busy) },
+    garibaldi7: { model: 'garibaldi', seed: 100, k: 1.75, square: true, core: .68, extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz, 1.5, 30, busy) },
+    cu7: { model: 'bibliotecaCU', seed: 94, k: 1.75, inner: 'grass', own: 'grass', plaza: '#e6dcc6' },
+    estadio7: { model: 'estadio', seed: 95, k: 2.0, core: .86, ringRoad: true, extra: (b, r, busy, o) => { for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28, d = 2.05 * .95; const x = o.cx + Math.cos(a) * d * 1.02, z = o.cz + Math.sin(a) * d * .9; if (busy.some(B => Math.hypot(x - B.x, z - B.z) < B.r)) continue; car(b, x, z, i % 2 === 0, i); } } },
+    cuicuilco7: { model: 'cuicuilco', seed: 102, k: 1.8, inner: 'grass', fill: 'park', own: (q, rr) => (q + 2 * rr) % 3 ? 'grass' : 'forest', plaza: false },
+    insurgentes7: { model: 'metroInsurgentes', seed: 92, k: 1.75, core: .9, ringRoad: false, extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz, 1.7, 26, busy) },
+    arena7: { model: 'arenaMexico', seed: 93, k: 1.75, square: true, core: .72, extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz + 1.2, .5, 24, busy) },
+    morisco7: { model: 'kioskoMorisco', seed: 103, k: 1.75, inner: 'grass', own: (q, rr) => rr < 0 ? 'town' : 'grass', plaza: '#e6dcc6' },
+    munecas7: { model: 'islaMunecas', seed: 97, k: 1.95, inner: 'water', plaza: false, own: (q, rr) => q < 0 ? 'forest' : 'water' },
+  };
+  // rincones de 3: el monumento en medio del triángulo (donde se juntan las tres)
+  const R3 = {
+    calle3: { model: 'calleTile', seed: 301, k: 1.35, core: .62, square: true },
+    vecindad3: { model: 'vecindadTile', seed: 302, k: 1.3, core: .6, square: true },
+    avenida3: { model: 'avenidaTile', seed: 303, k: 1.35, core: .62, square: true },
+    glorieta3: { model: 'glorietaTile', seed: 304, k: 1.4, core: .66 },
+    pulqueria3: { model: 'pulqueriaTile', seed: 305, k: 1.3, core: .6, square: true },
+    jardin3: { model: 'jardinTile', seed: 306, k: 1.4, inner: 'grass', own: 'grass', plaza: '#e6dcc6', core: .66 },
+    metro3: { model: 'metroTile', seed: 307, k: 1.35, core: .62, square: true },
+    flores3: { model: 'mercadoFloresTile', seed: 308, k: 1.4, inner: (q, rr, k) => k < 3 ? 'water' : 'town', own: (q, rr, k) => k >= 2 && k <= 4 ? 'water' : 'grass', plaza: false },
+    trajinera3: { model: 'trajineraTile', seed: 309, k: 1.4, inner: 'water', own: 'water', plaza: false },
+  };
+
   // las tres huellas: triángulo de 3, rombo de 4 y flor de 7
   const Z3 = { cells: [[0, 0], [1, 0], [0, 1]], cx: .5, cz: .866, P: .52, k: 1, templo: [1.55, .3], trees: [[-.55, .25], [1.95, .95], [.95, 1.75], [-.5, 1.75], [1.55, 1.45]] };
   const Z4 = { cells: [[0, 0], [1, 0], [0, 1], [1, 1]], cx: .75, cz: 1.299, P: .6, k: 1.15, templo: [1.92, .4], trees: [[-.5, -.15], [-.55, 2.0], [2.05, 2.55], [1.5, 3.05], [-.15, 2.5], [2.25, 1.25]] };
@@ -363,5 +483,7 @@ export function grandesModels(ctx) {
     angel7: { name: 'Ángel · 7', cells: FLOWER7, make: nb => angel7(nb) },
     bellas7: { name: 'Bellas Artes · 7', cells: FLOWER7, make: nb => bellas7(nb) },
     templo7: { name: 'Templo Mayor · 7', cells: FLOWER7, make: nb => templo7(nb) },
+    ...Object.fromEntries(Object.entries(J7).map(([id, C0]) => [id, { name: C0.model + ' · 7', cells: FLOWER7, make: nb => fromSingle(C0, FLOWER7, 0, 0, nb) }])),
+    ...Object.fromEntries(Object.entries(R3).map(([id, C0]) => [id, { name: C0.model + ' · 3', cells: T3, make: nb => fromSingle(C0, T3, .5, .866, nb) }])),
   };
 }

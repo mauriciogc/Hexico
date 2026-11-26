@@ -115,8 +115,8 @@ export const PIECES = { ...RINCONES, ...JOYAS };
 // una loseta, como antes (mientras se rehacen sus modelos).
 export const FLOWER = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 export const TRI = [[0, 0], [1, 0], [0, 1]];
-for (const id of ['zocalo', 'angel', 'bellas', 'templo']) JOYAS[id].cells = FLOWER;
-RINCONES.tianguis.cells = TRI;
+for (const id of Object.keys(JOYAS)) JOYAS[id].cells = FLOWER; // todas las joyas de CDMX: 7
+for (const id of ['calle', 'vecindad', 'avenida', 'glorieta', 'tianguis', 'pulqueria', 'jardin', 'metro', 'mercadoFlores', 'trajinera']) RINCONES[id].cells = TRI; // rincones de CDMX: 3
 const NONE6 = A6('x'); // orillas de una pieza grande: ningún terreno (neutrales)
 // gira una celda n sextos (igual que rotateEdges: la dirección i pasa a i + n)
 const rotCell = ([q, r], n) => { for (let i = 0; i < ((n % 6) + 6) % 6; i++) [q, r] = [-r, q + r]; return [q, r]; };
