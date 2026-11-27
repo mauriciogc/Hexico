@@ -4,6 +4,7 @@ import { ESPECIALES } from './especiales.js';
 import { fillSellos } from './sellos.js';
 import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE, GEAR, MSG_ICON, BOOK, HOME } from './iconos.js';
 import { openSheet } from './sheet.js';
+import { sfx } from './sfx.js';
 import { enqueue } from './cola.js';
 import * as box from './store.js';
 
@@ -628,6 +629,33 @@ export function createHud(root, style, world, cb) {
   function showHelp(start = 'combos') {
     import('./ajustes.js').then(A => A.openAjustes(ui, { where: 'isla', start, world, evos: helpEvos, pics: helpPics }));
   }
+  // Modo foto: se esconde toda la interfaz (la cámara sigue libre) y queda una barrita con «Tomar foto» y «Salir».
+  // La foto es el cuadro de la isla tal cual, en PNG, y se descarga. Espacio toma la foto y Esc sale.
+  function photoMode(state = '') {
+    if (ui.classList.contains('photo')) return;
+    ui.classList.add('photo');
+    const bar = h('div', 'photo-bar', `<span class="hint">Arrastra para girar · rueda para acercar</span><button class="go-b sm" data-shot>Tomar foto</button><button class="go-link" data-x>Salir</button>`);
+    ui.appendChild(bar);
+    const shot = () => {
+      const url = world.photo();
+      const d = new Date(), pad = n => String(n).padStart(2, '0');
+      const a = document.createElement('a');
+      a.href = url; a.download = `isla-${(state || 'mexico').toLowerCase()}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+      a.click();
+      sfx.select();
+      const fl = h('div', 'photo-flash'); ui.appendChild(fl); setTimeout(() => fl.remove(), 600);
+      const ok = bar.querySelector('.hint'); ok.textContent = 'Foto guardada en Descargas'; clearTimeout(shot.t); shot.t = setTimeout(() => { ok.textContent = 'Arrastra para girar · rueda para acercar'; }, 2200);
+    };
+    const exit = () => { ui.classList.remove('photo'); bar.remove(); removeEventListener('keydown', onKey, true); };
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); exit(); }
+      else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); shot(); }
+    }
+    addEventListener('keydown', onKey, true);
+    bar.querySelector('[data-shot]').onclick = shot;
+    bar.querySelector('[data-x]').onclick = exit;
+  }
+
   function gameOver(stats, onNew, onExit) { enqueue(() => gameOverShow(stats, onNew, onExit)); }
   // Final de la isla: estrellas arriba (se llenan una por una), el puntaje que sube, el récord y cuánto faltó
   // para la siguiente estrella; abajo los números de la isla y los dos botones lado a lado. Mientras está
@@ -666,13 +694,14 @@ export function createHud(root, style, world, cb) {
     const t0 = performance.now();
     const tick = now => { const k = Math.min(1, (now - t0) / 1200); el.textContent = Math.round((stats.score || 0) * (1 - (1 - k) ** 3)).toLocaleString('es-MX'); if (k < 1) requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
-    const leave = fn => { bg.remove(); ui.classList.remove('ended'); fn(); };
+    const leave = fn => { stats.onLook?.(false); bg.remove(); ui.classList.remove('ended'); fn(); };
     m.querySelector('[data-new]').onclick = () => leave(onNew);
     // Ver tu isla: el resumen se esconde y la cámara queda libre (arrastrar gira, rueda acerca); abajo, una barrita
     // para volver al resumen u otra isla. Esc también regresa al resumen.
-    const peek = h('div', 'go-peek', `<span><b>${fmt(stats.score)}</b> puntos · ${titles[stats.stars] || titles[0]}</span><button class="go-link" data-back>Ver resumen</button><button class="go-b sm" data-new2>Otra isla</button>`);
+    const peek = h('div', 'go-peek', `<span><b>${fmt(stats.score)}</b> puntos · ${titles[stats.stars] || titles[0]}</span><button class="go-link" data-photo>Modo foto</button><button class="go-link" data-back>Ver resumen</button><button class="go-b sm" data-new2>Otra isla</button>`);
     bg.appendChild(peek);
-    const look = on => { bg.classList.toggle('peek', on); if (on) world.recenter?.(); };
+    // mientras se ve la isla, las joyas y rincones dicen su nombre y con clic abren su ficha (stats.onLook)
+    const look = on => { bg.classList.toggle('peek', on); if (on) world.recenter?.(); stats.onLook?.(on); };
     m.querySelector('[data-look]').onclick = () => look(true);
     // Guardar esta isla (una por estado): si ya hay una, primero pregunta
     const sv = m.querySelector('.go-save');
@@ -684,20 +713,23 @@ export function createHud(root, style, world, cb) {
       sv.querySelector('[data-no]').onclick = () => { sv.innerHTML = '<button class="go-link" data-save>Guardar esta isla</button>'; sv.querySelector('[data-save]').onclick = () => saved(); };
     };
     peek.querySelector('[data-back]').onclick = () => look(false);
+    peek.querySelector('[data-photo]').onclick = () => photoMode(stats.state);
     peek.querySelector('[data-new2]').onclick = () => leave(onNew);
-    addEventListener('keydown', function esc(e) { if (!bg.isConnected) return removeEventListener('keydown', esc, true); if (e.key === 'Escape' && bg.classList.contains('peek')) { e.stopPropagation(); look(false); } }, true);
+    addEventListener('keydown', function esc(e) { if (!bg.isConnected) return removeEventListener('keydown', esc, true); if (e.key === 'Escape' && bg.classList.contains('peek') && !ui.classList.contains('photo')) { e.stopPropagation(); look(false); } }, true);
     const ex = m.querySelector('[data-exit]');
     if (ex) ex.onclick = () => leave(onExit);
   }
 
   return {
     toggleMsgs: () => msgB.click(),
+    get photo() { return ui.classList.contains('photo'); },
     // isla guardada: sin interfaz de juego, solo una barrita abajo con sus puntos y «Volver al mapa»
     viewBar(info, onExit) {
       ui.classList.add('ended', 'viewing');
       const fmt = n => (n || 0).toLocaleString('es-MX');
-      const bar = h('div', 'go-peek view-bar', `<span>Tu isla guardada · <b>${fmt(info.score)}</b> puntos · ${info.placed} losetas</span><button class="go-link" data-x>Volver al mapa</button>`);
+      const bar = h('div', 'go-peek view-bar', `<span>Tu isla guardada · <b>${fmt(info.score)}</b> puntos · ${info.placed} losetas</span><button class="go-link" data-photo>Modo foto</button><button class="go-link" data-x>Volver al mapa</button>`);
       ui.appendChild(bar); bar.querySelector('[data-x]').onclick = onExit;
+      bar.querySelector('[data-photo]').onclick = () => photoMode(info.state);
     },
     log: logMsg, note, noteEvo, setHand, setScore, setRetos, retoDone, tandaDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
     setUndo(on, redo = false) { undoBtn.classList.toggle('off', !on); redoBtn.classList.toggle('off', !redo); },

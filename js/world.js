@@ -651,6 +651,11 @@ export function createWorld(container, style) {
     x.drawImage(src, 0, 0, c.width, c.height);
     return c.toDataURL('image/jpeg', .78);
   }
+  // Modo foto: el cuadro tal cual, a su tamaño, en PNG (se dibuja y se lee en el mismo paso)
+  function photo() {
+    if (post && inkOn) post.render(); else renderer.render(scene, camera);
+    return renderer.domElement.toDataURL('image/png');
+  }
   function thumbBuilding(type) {
     const k = 'b' + type;
     if (thumbCache.has(k)) return thumbCache.get(k);
@@ -935,7 +940,7 @@ export function createWorld(container, style) {
     destroy() { dead = true; ro.disconnect(); io.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
     get litOn() { return litOn; }, setLitOn(on) { litOn = on; localStorage.setItem('islas-marcos', on ? '1' : '0'); litKey = ''; },
     get litByTerrain() { return litByTerrain; }, setLitByTerrain(on) { litByTerrain = on; localStorage.setItem('islas-marcos-color', on ? '1' : '0'); litKey = ''; },
-    addTile, addPart, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, modelCtx, viewBuilding, viewEvolution, postal, thumbBuilding,
+    addTile, addPart, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, modelCtx, viewBuilding, viewEvolution, postal, photo, thumbBuilding,
     get theta() { return cam.theta; }, get zoom() { return cam.zoom; }, setGhostTile, setGhostBuilding, setMarkers, confetti, project, clear, onFrame,
     hexCorner: corner,
     on(name, fn) { handlers[name] = fn; },

@@ -1315,3 +1315,11 @@
 .isla-tip.on{opacity:1}
 .isla-tip{display:flex;align-items:center;gap:8px}
 .isla-tip .tier{height:22px;padding:0 10px;font-size:12px}
+/* Modo foto: toda la interfaz se esconde (la cámara sigue libre) y queda solo la barrita de abajo */
+.hud.photo>:not(.photo-bar):not(.photo-flash){visibility:hidden!important}
+.isla:has(.hud.photo) .isla-tip{display:none}
+.photo-bar{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;padding:8px 10px 8px 20px;border-radius:var(--r-panel);background:var(--paper);box-shadow:var(--edge),var(--float);pointer-events:auto;white-space:nowrap;opacity:.55;transition:opacity .2s}
+.photo-bar:hover{opacity:1}
+.photo-bar .hint{font-size:13px;font-weight:600;color:var(--ink-3)}
+.photo-flash{position:absolute;inset:0;background:#fff;pointer-events:none;animation:photoFlash .5s ease-out forwards}
+@keyframes photoFlash{from{opacity:.7}to{opacity:0}}

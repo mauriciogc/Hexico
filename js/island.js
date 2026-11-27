@@ -476,6 +476,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
         hud.gameOver({
           score: s, stars, goals: game.goals, best: was.newBest, record: Math.max(was.best, s), placed: game.placed, perfects: game.perfects,
           evolved: game.evolved, quests: game.questCount, newPro, onSave: saveFavorite, hasFav: !!box.get(FAV), retos: game.retos, retosN, tanda, nextJoya, gained: stars + tanda, total, state, breakdown: game.breakdown(), buildings: [...game.tiles.values()].filter(t => t.building).length,
+          onLook: on => { looking = on; if (!on) viewHover(null); },
         }, () => newGame(nextSeed()), opts.onExit);
       }, 1400 + res.earned.length * 100);
     }
@@ -526,18 +527,18 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     refresh();
   }
 
-  // Isla guardada: al pasar el ratón por una joya o un rincón sale su nombre; con clic, su ficha con historia
+  // Isla guardada y «Ver tu isla» del final (looking; durante la partida no): al pasar el ratón por una joya o un rincón sale su nombre; con clic, su ficha con historia
   const pieceAt = cell => {
     let t = cell && game.tiles.get(key(cell[0], cell[1]));
     if (t?.part) t = game.tiles.get(t.part);
     const x = t?.rincon && pieceInfo(t.rincon);
     return x ? { ...x, tier: ESPECIALES[state]?.pro.some(p => p.id === x.id) ? 'j' : 'r' } : null;
   };
-  let tipEl = null, tipAt = null;
+  let tipEl = null, tipAt = null, looking = false;
   const mouse = { x: 0, y: 0 };
-  if (VIEW) container.addEventListener('pointermove', e => { const b = container.getBoundingClientRect(); mouse.x = e.clientX - b.left; mouse.y = e.clientY - b.top; if (tipEl) { tipEl.style.left = mouse.x + 'px'; tipEl.style.top = mouse.y + 'px'; } });
+  container.addEventListener('pointermove', e => { const b = container.getBoundingClientRect(); mouse.x = e.clientX - b.left; mouse.y = e.clientY - b.top; if (tipEl) { tipEl.style.left = mouse.x + 'px'; tipEl.style.top = mouse.y + 'px'; } });
   function viewHover(cell) {
-    const x = pieceAt(cell);
+    const x = hud.photo ? null : pieceAt(cell);
     if (x?.id === tipAt) return;
     tipAt = x?.id || null;
     container.style.cursor = x ? 'pointer' : '';
@@ -546,7 +547,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     tipEl.classList.toggle('on', !!x);
   }
   function viewTap(cell) {
-    const x = pieceAt(cell);
+    const x = hud.photo ? null : pieceAt(cell);
     if (!x) return;
     sfx.select(); viewHover(null);
     const img = world.thumbModel(photoKey(x.id), photoMake(x.id), 384);
@@ -554,7 +555,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   }
 
   world.on('hover', cell => {
-    if (VIEW) return viewHover(cell);
+    if (VIEW || looking) return viewHover(cell);
     activeIsland = api;
     const v = validCell(cell) ? cell : null;
     if ((v && ghostCell && v[0] === ghostCell[0] && v[1] === ghostCell[1]) || (!v && !ghostCell)) return;
@@ -563,7 +564,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     updateGhost();
   });
   world.on('tap', (cell, e) => {
-    if (VIEW) return viewTap(cell);
+    if (VIEW || looking) return viewTap(cell);
     sfx.unlock();
     activeIsland = api;
     if (e?.button === 2) { if (!tut || tut.allows('rotate')) rotate(1); return; }
@@ -688,7 +689,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   if (VIEW) {
     world.finish?.();
     sel = null; ghostCell = null; world.setMarkers([]); world.setGhostTile(null);
-    hud.viewBar?.({ score: game.score(), stars: game.stars(), placed: game.placed }, () => opts.onExit?.());
+    hud.viewBar?.({ score: game.score(), stars: game.stars(), placed: game.placed, state }, () => opts.onExit?.());
   }
   activeIsland = api; // el teclado sirve desde el principio, sin tener que pasar el mouse
   return api;
