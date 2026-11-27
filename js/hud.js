@@ -103,12 +103,10 @@ export function createHud(root, style, world, cb) {
   const pile = deck.querySelector('.pile');
   // botones de arriba: forma de loseta (hexágono alargado)
   const espB = h('button', 'hud-btn pill', 'Colección');
-  const help = h('button', 'hud-btn small hx', '?');
-  help.title = 'Ayuda: cómo se juega, combinaciones y controles';
   const exitB = h('button', 'hud-btn pill', 'Mapa');
-  const viewB = h('button', 'hud-btn small hx view', GEAR);
-  viewB.title = 'Vista'; viewB.setAttribute('aria-label', 'Vista');
-  viewB.onclick = () => showView();
+  const viewB = h('button', 'hud-btn small hx gear', GEAR);
+  viewB.title = 'Ajustes y ayuda'; viewB.setAttribute('aria-label', 'Ajustes y ayuda');
+  viewB.onclick = () => showHelp('config');
   if (cb.exit) top.append(exitB);
   if (cb.especiales) { top.append(espB); espB.onclick = () => { espB.classList.remove('news'); cb.especiales(); }; }
   top.append(viewB);
@@ -154,7 +152,7 @@ export function createHud(root, style, world, cb) {
   }, true);
   drawMsgs();
   msgB.classList.remove('small'); ui.appendChild(msgB); // abajo a la izquierda, como los de deshacer y girar
-  top.append(help); ui.appendChild(top); ui.appendChild(msgPop);
+  ui.appendChild(top); ui.appendChild(msgPop);
   exitB.onclick = () => cb.exit();
   // etiquetas de evolución, encima de cada loseta lista
   const evoLayer = h('div', 'hud-evos'); ui.appendChild(evoLayer);
@@ -188,7 +186,6 @@ export function createHud(root, style, world, cb) {
 
   rotBtn.onclick = () => cb.rotate(1);
   okBtn.onclick = () => cb.confirm();
-  help.onclick = () => showHelp();
 
   // ---------- mano ----------
   let lastHand = '';
@@ -623,117 +620,10 @@ export function createHud(root, style, world, cb) {
     return { m, close };
   }
   let helpBuildings = Object.keys(BUILDINGS), helpEvos = Object.keys(EVOLUTIONS);
-  const HEXI = c => `<svg class="hexi" viewBox="0 0 24 24"><polygon points="6,3 18,3 23,12 18,21 6,21 1,12" fill="${c}" stroke="#4a3a2a" stroke-width="1.5"/></svg>`;
-  // Ayuda: subventana con pestañas (lo esencial primero, sin muro de texto)
-  // Combinaciones: cada evolución del estado como fórmula de losetas (terreno + terreno → resultado), separadas
-  // en mezclas (terrenos distintos juntos: no marcan raya, pero evolucionan) y grupos de iguales.
-  const TCOL = { grass: '#cfe29f', forest: '#7fae6a', field: '#f2d27a', water: '#9fd3e6', town: '#e9dcc4', hill: '#c9b38f' };
-  const TNAME = { grass: 'pradera', forest: 'bosque', field: 'campo', water: 'canal', town: 'pueblo', hill: 'cerro' };
-  const tchip = (t, n = '') => `<span class="tc">${HEXI(TCOL[t] || '#ddd')}<span>${n ? `<b>${n}</b> ` : ''}${TNAME[t] || t}</span></span>`;
-  function comboHelp() {
-    const row = k => {
-      const E = EVOLUTIONS[k];
-      let f;
-      if (E.touch) f = `${tchip(E.from)}<i>+</i>${tchip(E.touch)}`;
-      else if (E.around) f = `${tchip(E.from)}<i>+</i>${tchip(E.around[0], E.around[1] + '×')}`;
-      else if (E.near) f = `${tchip(E.from, E.size[0] + '–' + E.size[1])}<i>+</i>${E.near.filter(t => TNAME[t] && t !== 'hill').map(t => tchip(t)).join('<i>o</i>')}`;
-      else f = tchip(E.from, E.size[0] + '+');
-      const img = world.viewEvolution(E.from, k, 160).after;
-      return `<li><img src="${img}" alt=""><div><b>${E.name} <em>+${E.points}${E.size ? ' c/u' : ''}</em></b><div class="fx">${f}</div><span>${E.text}</span></div></li>`;
-    };
-    const mix = helpEvos.filter(k => EVOLUTIONS[k].touch || EVOLUTIONS[k].around || EVOLUTIONS[k].near);
-    const same = helpEvos.filter(k => !mix.includes(k));
-    return `<p class="note lead">Juntar orillas iguales da puntos. Pero también conviene <b>mezclar</b>: estas combinaciones hacen que una loseta evolucione (brilla y tú decides). Al poner una loseta, la orilla que hace una mezcla útil se marca en <b>dorado</b>.</p>
-      <h4>Mezclas</h4><ul class="rows combos">${mix.map(row).join('')}</ul>
-      <h4>Grupos de iguales</h4><ul class="rows combos">${same.map(row).join('')}</ul>`;
-  }
-  // Premios: igual que Combinaciones (pieza a la izquierda, nombre, fórmula en chips y una línea),
-  // con chips de lo que pide: para abrirse (una vez) y para llegar a la isla (cada vez)
   let helpPics = null;
-  const kchip = (t, cls = '') => `<span class="tc k ${cls}">${t}</span>`;
-  function premioHelp() {
-    const P = helpPics?.() || {};
-    const row = (img, name, fx, text) => `<li>${img?.startsWith('<') ? `<span class="pic">${img}</span>` : img ? `<img src="${img}" alt="">` : `<span class="pic">${STAR}</span>`}<div><b>${name}</b><div class="fx">${fx}</div><span>${text}</span></div></li>`;
-    const ofs = [0, 1, 2, 3].map(i => oficioAt(i)).join(' · ');
-    const goals = (P.goals || []).join(' · ');
-    const evo = helpEvos[0] && world.viewEvolution(EVOLUTIONS[helpEvos[0]].from, helpEvos[0], 160).after;
-    return `<p class="note lead">Unas cosas se forman en la isla y se quedan en ella; otras se <b>abren una vez</b> y desde entonces pueden llegar a cualquier isla del estado.</p>
-      <h4>Se forma en cada isla</h4><ul class="rows combos">
-        ${row(evo, 'Evoluciones', `${kchip('mezcla')}<i>o</i>${kchip('grupo de iguales')}<i>→</i>${kchip('tú decides', 'ok')}`, 'La loseta brilla cuando ya puede evolucionar. Dan puntos solo en esa isla (las recetas están en «Combinaciones»).')}
-      </ul>
-      <h4>Se gana y se guarda en tu colección</h4><ul class="rows combos">
-        ${row(P.oficio, `Oficios <em>hasta ${MAX_OFICIOS}</em>`, `${kchip('puntos')}<i>→</i>${kchip(ofs + '…', 'n')}`, 'Llegan a tu mano; ponlos sobre una loseta y suman por los terrenos de alrededor.')}
-        ${row(P.rincon, `Rincones <em>hasta ${MAX_RINCONES}</em>`, `${kchip('abrir: un logro')}<i>→</i>${kchip('cumplir un encargo')}`, 'Cada uno dice en la Colección qué logro lo abre. Ya abierto, llega como loseta para un hueco.')}
-        ${row(P.joya, `Joyas <em>+${JOYA_TILES} losetas</em>`, `${kchip('abrir: estrellas')}<i>→</i>${kchip('loseta junto a ella')}`, 'Aparecen escondidas cerca de la isla cuando crece; pon una loseta a su lado y es tuya.')}
-        ${row(null, 'Estrellas', `${kchip(goals ? goals + ' puntos' : 'puntos', 'n')}<i>+</i>${kchip(`tanda de ${RETOS_N} retos`, 'rt')}`, `Hasta tres por puntos en cada isla, y una estrella de reto (verde) por cada tanda de ${RETOS_N} retos cumplida. Todas suman para abrir joyas.`)}
-        ${row(P.sello, 'Sellos <em>3 por estado</em>', `${kchip('todos los oficios')}<i>·</i>${kchip('todos los rincones')}<i>·</i>${kchip('todas las joyas')}`, 'Cuando completas un tipo de pieza del estado, ganas su sello. Los ves en la Colección.')}
-      </ul>`;
-  }
-  // Controles: un teclado dibujado; las teclas que sirven van del color de lo que hacen y la leyenda de al lado,
-  // al pasar el ratón por un grupo, levanta sus teclas
-  function keysHelp() {
-    const AR = d => `<svg viewBox="0 0 24 24"><path d="${{ l: 'M15 5l-7 7 7 7', r: 'M9 5l7 7-7 7', u: 'M5 15l7-7 7 7', d: 'M5 9l7 7 7-7' }[d]}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    const G = { gira: 'q e r', mano: '1 2 3 4 5 6 7 8 9 tab', lugar: 'left right up down enter space esc', undo: 'z x back', vista: 'a d w s c shift', ver: 'b' };
-    const grp = k => Object.keys(G).find(g => G[g].split(' ').includes(k)) || '';
-    const key = (k, label = k.toUpperCase(), w = 1) => `<span class="k ${grp(k)}" style="--w:${w}">${label}</span>`;
-    const row = list => `<div class="kr">${list.map(x => Array.isArray(x) ? key(...x) : key(x)).join('')}</div>`;
-    const kb = `<div class="kb">
-      ${row([['esc', 'Esc', 1.25], '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', ['back', 'Borrar', 2]])}
-      ${row([['tab', 'Tab', 1.6], 'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', ['enter', 'Enter', 1.9]])}
-      ${row([['caps', 'Bloq', 1.9], 'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ñ', ['-', '', 1.6]])}
-      ${row([['shift', 'Mayús', 2.4], 'z', 'x', 'c', 'v', 'b', 'n', 'm', [',', ',', 1], ['.', '.', 1], ['shift2', 'Mayús', 2.1]])}
-      <div class="kr">${key('ctl', 'Ctrl', 1.5)}${key('alt', 'Alt', 1.3)}${key('space', 'espacio', 6.3)}${key('alt2', 'Alt', 1.3)}
-        <span class="arrows">${key('up', AR('u'))}<span>${key('left', AR('l'))}${key('down', AR('d'))}${key('right', AR('r'))}</span></span></div></div>`;
-    const leg = [
-      ['gira', 'Girar la loseta', 'Q, E o R. También tocando otra vez su pieza.'],
-      ['mano', 'Escoger de la mano', 'Del 1 al 9 cada pieza; Tab pasa a la siguiente.'],
-      ['lugar', 'Mover el lugar y poner', 'Flechas para moverte; Enter o espacio la pone; Esc cancela.'],
-      ['undo', 'Deshacer y rehacer', 'Z o Borrar deshace; X rehace.'],
-      ['vista', 'Mover la vista', 'A y D giran, W y S acercan, C centra la isla. Mayús + arrastrar mueve.'],
-      ['ver', 'Bitácora', 'B la abre y la cierra.'],
-    ];
-    const MOUSE = '<svg viewBox="0 0 40 52"><rect x="4" y="3" width="32" height="46" rx="16" fill="#fffaf0" stroke="#4a3a2a" stroke-width="2.4"/><path d="M20 3v17M4 20h32" stroke="#4a3a2a" stroke-width="2.4"/><rect x="17.5" y="9" width="5" height="8" rx="2.5" fill="#d9982f"/></svg>';
-    const PAD = '<svg viewBox="0 0 52 40"><rect x="3" y="3" width="46" height="34" rx="7" fill="#fffaf0" stroke="#4a3a2a" stroke-width="2.4"/><circle cx="21" cy="18" r="3.2" fill="#d9982f"/><circle cx="30" cy="18" r="3.2" fill="#d9982f"/></svg>';
-    return `<div class="keys2"><div class="kb-wrap">${kb}</div>
-      <ul class="kb-leg">${leg.map(([g, t, d]) => `<li data-g="${g}"><i class="sw ${g}"></i><div><b>${t}</b><span>${d}</span></div></li>`).join('')}</ul></div>
-      <div class="kb-ptr"><div>${MOUSE}<ul><li><b>Arrastrar</b> gira la vista</li><li><b>Clic derecho</b> y arrastrar la mueve</li><li><b>Rueda</b> acerca y aleja</li></ul></div>
-        <div>${PAD}<ul><li><b>Dos dedos</b> mueven la vista</li><li><b>Pellizcar</b> acerca y aleja</li><li><b>Clic y arrastrar</b> gira</li></ul></div></div>`;
-  }
-  function showHelp() {
-    const tabs = {
-      combos: ['Combinaciones', comboHelp()],
-      // qué necesita cada cosa: lo que se forma en la isla y lo que se gana para la colección
-      gana: ['Premios', premioHelp()],
-      teclas: ['Controles', keysHelp()],
-    };
-    // Ventana completa como la Colección: menú a la izquierda y la página con sus cuadros a la derecha
-    const sh = openSheet(ui, { title: 'Ayuda', size: 'full', body: `<div class="cat2 help">
-      <nav class="cat-nav"><h6 class="cat-kind">Ayuda</h6><ul>${Object.entries(tabs).map(([k, [t]]) => `<li><button class="cat-it" data-t="${k}"><span>${t}</span></button></li>`).join('')}</ul></nav>
-      <section class="help-page tab-body"></section></div>` });
-    const page = sh.body.querySelector('.help-page');
-    const show = k => {
-      page.innerHTML = `<h3>${tabs[k][0]}</h3>${tabs[k][1]}`; page.scrollTop = 0; fillSellos(page);
-      const kb = page.querySelector('.kb');
-      page.querySelectorAll('.kb-leg li').forEach(li => { li.onmouseenter = () => kb.dataset.hl = li.dataset.g; li.onmouseleave = () => delete kb.dataset.hl; });
-      sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', b.dataset.t === k));
-    };
-    sh.body.querySelectorAll('.cat-it').forEach(b => b.onclick = () => show(b.dataset.t));
-    show('combos');
-  }
-  // Vista: opciones de cómo se ve
-  function showView() {
-    const draw = () => `
-      ${world.hasInk ? `<button class="opt" data-ink><div><b>Línea de contorno</b><span>La tinta alrededor de todo, estilo ilustración.</span></div><i class="sw ${world.ink ? 'on' : ''}"></i></button>` : ''}
-      <button class="opt" data-lit><div><b>Marcos de unión</b><span>Al colocar, se marcan las losetas que quedarían unidas a la nueva.</span></div><i class="sw ${world.litOn ? 'on' : ''}"></i></button>
-      ${world.litOn ? `<button class="opt" data-litc><div><b>Por color</b><span>Cada marco con un tono oscuro de su terreno; apagado, todos blancos.</span></div><i class="sw ${world.litByTerrain ? 'on' : ''}"></i></button>` : ''}
-      <button class="opt" data-center><div><b>Centrar la isla</b><span>Regresa la cámara al centro y al acercamiento normal (tecla C).</span></div></button>`;
-    const sh = openSheet(ui, { title: 'Vista', size: 'narrow', body: draw() });
-    sh.body.addEventListener('click', e => {
-      if (e.target.closest('[data-ink]')) { world.setInk(!world.ink); sh.body.innerHTML = draw(); }
-      if (e.target.closest('[data-center]')) { world.recenter(); sh.close(); }
-      if (e.target.closest('[data-lit]')) { world.setLitOn(!world.litOn); sh.body.innerHTML = draw(); }
-      if (e.target.closest('[data-litc]')) { world.setLitByTerrain(!world.litByTerrain); sh.body.innerHTML = draw(); }
-    });
+  // Ajustes y ayuda: la misma ventana que el engrane del mapa (js/ajustes.js); aquí con la isla (fotos y vista en vivo)
+  function showHelp(start = 'combos') {
+    import('./ajustes.js').then(A => A.openAjustes(ui, { start, world, evos: helpEvos, pics: helpPics, onTutorial: cb.tutorial }));
   }
   function gameOver(stats, onNew, onExit) { enqueue(() => gameOverShow(stats, onNew, onExit)); }
   // Final de la isla: estrellas arriba (se llenan una por una), el puntaje que sube, el récord y cuánto faltó

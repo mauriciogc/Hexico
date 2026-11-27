@@ -66,6 +66,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     confirm() { if (ghostCell) place(); },
     evolve(ids) { sfx.unlock(); evolveMany(ids); },
     exit: opts.onExit && (() => { savePostal(); opts.onExit(); }),
+    tutorial: opts.onTutorial && (() => { savePostal(); opts.onTutorial(); }),
     especiales() { import('./especiales-panel.js').then(m => m.openEspeciales(container.querySelector('.hud'), state)); },
   });
   let shownEvo = false;

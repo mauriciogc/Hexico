@@ -132,7 +132,7 @@ export function createMap(root, gameEl) {
       await document.fonts.ready;
       // semilla del día: cada día una isla distinta (la misma para todos ese día)
       const d = new Date(), seed = +(`${d.getFullYear()}${d.getMonth() + 1}${d.getDate()}`);
-      island = createIsland(gameEl, 'paper', seed, { state: k, onExit: back });
+      island = createIsland(gameEl, 'paper', seed, { state: k, onExit: back, onTutorial: () => { back(); playTutorial(); } });
       island.state = k;
       window.I = island;
       loading = false;
@@ -191,77 +191,8 @@ export function createMap(root, gameEl) {
     pick(selected);
   }
 
-  // ---------- ajustes (engrane) ----------
-  // Ventana completa como la Ayuda y la Colección: menú a la izquierda (Tu partida, Partidas, Sonido, Tutorial)
-  // y cada página con secciones de línea, sin tarjetas.
-  const sumText = id => { const m = store.slotSummary(id); return m.played ? `${m.stars} ${m.stars === 1 ? 'estrella juntada' : 'estrellas juntadas'} · ${m.played} ${m.played === 1 ? 'isla jugada' : 'islas jugadas'}` : 'Sin jugar todavía'; };
-  function showSettings(startOn = 'partida') {
-    const cur = () => store.slots().find(x => x.id === store.slot()) || { id: store.slot(), name: 'Partida ' + store.slot() };
-    let askDel = null;
-    const fmt = n => (n || 0).toLocaleString('es-MX');
-    const pages = {
-      partida: ['Tu partida', () => {
-        const st = OPEN.filter(k => ESPECIALES[k]).map(k => ({ k, name: ESTADOS.find(x => x[0] === k)?.[1] || k, R: resumen(k), SL: sellosDe(k) }));
-        const tot = st.reduce((a, x) => ({ stars: a.stars + x.R.stars, have: a.have + x.R.have, total: a.total + x.R.total, played: a.played + x.R.played, tiles: a.tiles + x.R.tiles, sellos: a.sellos + x.SL.filter(y => y.done).length, retos: a.retos + x.R.retos }), { stars: 0, have: 0, total: 0, played: 0, tiles: 0, sellos: 0, retos: 0 });
-        const n = (v, l) => `<div><b>${fmt(v)}</b><span>${l}</span></div>`;
-        return `<p class="set-lead">Estás jugando <b>${cur().name}</b>.</p>
-          <div class="cd-nums set-nums">${n(tot.stars, 'estrellas juntadas')}${n(tot.have, `piezas abiertas de ${fmt(tot.total)}`)}${n(tot.sellos, 'sellos')}${n(tot.played, 'islas jugadas')}${n(tot.tiles, 'losetas puestas')}${n(tot.retos, 'retos cumplidos')}</div>
-          <h4>Por estado</h4>
-          <ul class="set-states">${st.map(x => `<li><div class="nm"><b>${x.name}</b><span>${x.R.best ? `Mejor isla: ${fmt(x.R.best)} puntos` : 'Sin jugar todavía'}</span></div>
-            <span class="sls">${x.SL.map(y => `<i title="${y.name}">${selloHTML(x.k, y.id, y.done, y.have / Math.max(1, y.total), true)}</i>`).join('')}</span>
-            <span class="st">${STAR}<b>${x.R.stars}</b></span><button class="go-link" data-col="${x.k}">Colección</button></li>`).join('')}</ul>`;
-      }],
-      partidas: ['Partidas', () => `<p class="set-lead">Cada partida es un avance completo: sus estrellas, su colección y sus islas. Sirve, por ejemplo, para que cada quien juegue la suya.</p>
-        <ul class="set-slots">${store.slots().map(sl => { const on = sl.id === store.slot(); return `<li class="${on ? 'cur' : ''}">
-          <div class="nm"><b>${sl.name}</b><span>${sumText(sl.id)}</span></div>
-          ${on ? '<em>Jugando ahora</em>' : `<button class="go-link" data-use="${sl.id}">Jugar esta</button>`}
-          <div class="del">${askDel === sl.id ? `<span>Se pierde todo su avance.</span><button class="go-link" data-del-no>No</button><button class="go-link bad" data-del-yes="${sl.id}">Sí, borrar</button>` : `<button class="go-link quiet" data-del="${sl.id}">Borrar</button>`}</div></li>`; }).join('')}</ul>
-        <div class="set-act"><button class="mp-btn" data-new-slot>Empezar una partida nueva</button><p>La partida de ahora se queda guardada; puedes volver a ella aquí.</p></div>`],
-      config: ['Configuración', () => {
-        // lo general (vale para todas las islas); dentro de la isla, «Vista» cambia lo mismo
-        const on = (k, def) => (localStorage.getItem(k) ?? def) === '1';
-        const sw = (attr, t, d, v) => `<button class="opt big" ${attr}><div><b>${t}</b><span>${d}</span></div><i class="sw ${v ? 'on' : ''}"></i></button>`;
-        return `<h4>Sonido</h4><div class="set-opts">${sw('data-snd', 'Efectos', 'Golpes de loseta, campanitas y fanfarrias.', !sfx.muted)}</div>
-          <h4>Vista</h4><div class="set-opts">${sw('data-v="islas-tinta"', 'Línea de contorno', 'La tinta alrededor de todo, estilo ilustración.', on('islas-tinta', '1'))}
-          ${sw('data-v="islas-marcos"', 'Marcos de unión', 'Al colocar, se marcan las losetas que quedarían unidas a la nueva.', on('islas-marcos', '1'))}
-          ${sw('data-v="islas-marcos-color"', 'Marcos por color', 'Cada marco con un tono oscuro de su terreno; apagado, todos blancos.', on('islas-marcos-color', '0'))}</div>
-          <p class="set-note">Esto vale para todas tus islas. Dentro de una isla también se cambia, en «Vista».</p>`;
-      }],
-      tutorial: ['Tutorial', () => `<p class="set-lead">Una isla de práctica con la guía paso a paso: poner, girar, mezclar, evolucionar, encargos, rincones y joyas. No toca tus islas ni tu colección.</p>
-        <div class="set-act"><button class="mp-btn" data-intro>Jugar el tutorial</button><p>Lo puedes saltar cuando quieras.</p></div>`],
-    };
-    const sh = openSheet(root, { title: 'Ajustes', size: 'full', body: `<div class="cat2 help set2">
-      <nav class="cat-nav"><h6 class="cat-kind">Ajustes</h6><ul>${Object.entries(pages).map(([k, [t]]) => `<li><button class="cat-it" data-p="${k}"><span>${t}</span></button></li>`).join('')}</ul></nav>
-      <section class="help-page tab-body"></section></div>` });
-    const page = sh.body.querySelector('.help-page');
-    let now = startOn in pages ? startOn : 'partida';
-    const show = (k = now) => {
-      now = k; page.innerHTML = `<h3>${pages[k][0]}</h3>${pages[k][1]()}`;
-      sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', b.dataset.p === k));
-      fillSellos(page);
-    };
-    sh.body.querySelectorAll('.cat-it').forEach(b => b.onclick = () => { askDel = null; show(b.dataset.p); page.scrollTop = 0; });
-    show();
-    page.addEventListener('click', e => {
-      const t = e.target;
-      if (t.closest('[data-snd]')) { sfx.setMuted(!sfx.muted); show(); }
-      const v = t.closest('[data-v]');
-      if (v) {
-        // se guarda para todas las islas; si hay una abierta detrás, se le aplica ya
-        const k = v.dataset.v, val = !((localStorage.getItem(k) ?? (k === 'islas-marcos-color' ? '0' : '1')) === '1'), W = island?._world;
-        localStorage.setItem(k, val ? '1' : '0');
-        if (W) { if (k === 'islas-tinta') W.setInk(val); if (k === 'islas-marcos') W.setLitOn(val); if (k === 'islas-marcos-color') W.setLitByTerrain(val); }
-        show();
-      }
-      if (t.closest('[data-intro]')) { sh.close(); playTutorial(); }
-      const c = t.closest('[data-col]'); if (c) import('./especiales-panel.js').then(m => m.openEspeciales(root, c.dataset.col));
-      const u = t.closest('[data-use]'); if (u) { store.useSlot(+u.dataset.use); location.reload(); }
-      const d = t.closest('[data-del]'); if (d) { askDel = +d.dataset.del; show(); }
-      if (t.closest('[data-del-no]')) { askDel = null; show(); }
-      const y = t.closest('[data-del-yes]'); if (y) { const id = +y.dataset.delYes, was = id === store.slot(); store.deleteSlot(id); if (was) location.reload(); else { askDel = null; show(); } }
-      if (t.closest('[data-new-slot]')) { store.newSlot(); location.reload(); }
-    });
-  }
+  // ---------- ajustes (engrane): la misma ventana que dentro de la isla (js/ajustes.js) ----------
+  const showSettings = (start = 'partida') => import('./ajustes.js').then(A => A.openAjustes(root, { start, island, onTutorial: playTutorial }));
   const showSlots = () => showSettings('partidas');
 
   drawMap();

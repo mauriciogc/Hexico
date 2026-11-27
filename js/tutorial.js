@@ -165,8 +165,8 @@ const STEPS = [
   {
     allow: ['help'],
     id: 'ayuda', title: 'Ayuda', button: 'Siguiente',
-    text: () => 'Todas las combinaciones, qué necesita cada premio y los controles.',
-    anchor: c => ({ el: c.ui.querySelector('.hud-top .hud-btn.hx:not(.view)'), side: 'bottom' }),
+    text: () => 'En el engrane están la ayuda (combinaciones, qué necesita cada premio y los controles) y los ajustes: sonido, vista y tu partida.',
+    anchor: c => ({ el: c.ui.querySelector('.hud-top .hud-btn.gear'), side: 'bottom' }),
   },
   {
     allow: [],
@@ -200,7 +200,7 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
     const b = t.closest('button, .rg');
     if (!b) return 'free';
     if (b.classList.contains('msgs')) return 'free';
-    if (b.classList.contains('view')) return 'view';
+    if (b.classList.contains('gear')) return 'help';
     if (b.closest('.hud-top')) return { Mapa: 'exit', Vista: 'view', 'Colección': 'col' }[b.textContent] || 'help';
     if (b.classList.contains('rg')) return 'rings';
     for (const [c, a] of [['undo', 'undo'], ['redo', 'redo'], ['rot', 'rotate'], ['ok', 'place']]) if (b.classList.contains(c) && b.classList.contains('hud-btn')) return a;
