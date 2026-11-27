@@ -56,7 +56,7 @@ export function drawVariant(b, id, tile, ctx) {
   const v = INFO[id]; if (!v) return;
   const { T, WY, terr, gy, spot, avoid, hexDist, s } = ctx;
   const r = rng(((tile.seed || 1) ^ 0x27d4eb2d) >>> 0);
-  if (v.center && terr(0, 0) !== v.terr) return;
+  if (v.center && (terr(0, 0) !== v.terr || tile.roads?.length)) return; // con camino, el centro es del camino
   // busca un lugar del terreno (lejos del centro si min) que no choque con lo ya puesto
   const find = (rad, { min = 0, max = .82, tries = 40 } = {}) => {
     for (let i = 0; i < tries; i++) {
@@ -90,7 +90,7 @@ export function drawVariant(b, id, tile, ctx) {
       const a = r() * Math.PI, dx = Math.cos(a), dz = Math.sin(a), off = (r() - .5) * .3, ox = -dz * off, oz = dx * off;
       for (let t = -.85; t <= .85; t += .052) {
         const x = ox + dx * t, z = oz + dz * t;
-        if (terr(x, z) !== 'grass' || hexDist(x, z, s) > .88) continue;
+        if (terr(x, z) !== 'grass' || hexDist(x, z, s) > .88 || avoid.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < pr)) continue;
         const y = yAt(x, z), g = r() < .5 ? '#a39a8e' : '#8f857a';
         b.shape('ico0', V(x, y + .016, z), V(.03, .024, .026), C(g), { rot: E(r(), r(), r()), jitter: .12, rand: r });
         if (r() < .3) b.shape('ico0', V(x + (r() - .5) * .01, y + .036, z), V(.02, .015, .018), C(g), { rot: E(r(), r(), r()), jitter: .12, rand: r });

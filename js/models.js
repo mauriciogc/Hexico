@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { rng } from './engine.js';
 import { BUILDERS } from './buildings.js';
 import { variantOf, drawVariant } from './variantes.js';
+import { drawRoads } from './caminos.js';
 import { saguaro, barrel, snowFir, snowRock, palm, ceiba, bigLeaf, foam, mangrove, headframe, mineMouth, pier, boat, palapa, coffee, puff, cow, fence, hacienda, butterfly, monarchFir, whaleBack, whaleTail, turtle, nest, macaw, monkey, giantCeiba, cornLite, nopal, lettuce, agave, CROPS, pumpkin, house, house2, chapel, parish, kiosk, cityBlock, fir, chinampaPlot, WALLS, CITY, fruitTree, haciendaCasco, papelPicado, canoaRed, tule, rowHouse, streetLamp } from './decor-mx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -677,6 +678,8 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
     : t => tile.edges.filter(e => e === t).length;
   // con edificio, el centro queda libre (más en bosque: los árboles altos lo tapaban)
   const clear = count('forest') ? .64 : .52;
+  // caminos que unen pueblos, rincones y joyas (tile.roads, los decide world.js): van primero, lo demás se hace a un lado
+  if (style.mx) drawRoads(b, tile, { T, s, terr, gy, avoid });
   // variante de la loseta genérica (pedregal, pirul, garzas…): solo sin evolución ni oficio; lo que ocupa va en avoid
   if (style.mx && !U && !hasBuilding) { const vr = variantOf(tile); if (vr) drawVariant(b, vr, tile, { T, WY, s, terr, gy, spot, avoid, hexDist }); }
   // bosque tupido: árboles de varias bolas, juntos

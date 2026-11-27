@@ -124,7 +124,7 @@ export const JOYAS = {
 export const PIECES = { ...RINCONES, ...JOYAS };
 // Piezas grandes (26 nov): la huella en celdas (q, r) desde el ancla. Joyas de 7 (flor) y rincones de 3
 // (triángulo). Ocupan todas sus celdas; sus orillas son NEUTRALES (como el cerro: no dan ni quitan
-// coincidencias; se dibujan con el terreno de la vecina) y cierran los grupos. Las que no traen huella son de
+// coincidencias; se dibujan con el terreno de la vecina) y son PUENTE del grupo de su terreno (ver area). Las que no traen huella son de
 // una loseta, como antes (mientras se rehacen sus modelos).
 export const FLOWER = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 export const TRI = [[0, 0], [1, 0], [0, 1]];
@@ -592,9 +592,31 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   // Devuelve las losetas, el tamaño en losetas (size), en orillas (pieces) y sus uniones (links: orillas
   // de ese terreno que coinciden entre dos losetas del grupo; cada unión cuenta una vez).
   // También cuenta sus salidas: orillas de ese terreno que dan a un lugar vacío (0 = grupo cerrado, ya no crece).
+  // Pieza grande (rincón de 3, joya de 7) como PUENTE (27 nov, decidido por el usuario): si es del mismo terreno
+  // (su terreno = el que más trae en PIECES.edges), el grupo sigue del otro lado. Sus celdas no suman al tamaño,
+  // a las orillas ni a las uniones; sus lados vacíos sí cuentan como salidas.
+  function bridgeOf(n) {
+    const a = n.part ? g.tiles.get(n.part) : n.multi ? n : null;
+    if (!a?.cells) return null;
+    const e = PIECES[a.rincon]?.edges || [], cnt = t => e.filter(x => x === t).length;
+    return { a, terr: [...new Set(e)].sort((x, y) => cnt(y) - cnt(x))[0] };
+  }
   function area(t0, terr) {
-    const seen = new Set([key(t0.q, t0.r)]), tiles = [], stack = [t0];
+    const seen = new Set([key(t0.q, t0.r)]), tiles = [], stack = [t0], crossed = new Set();
     let pieces = 0, open = 0, links2 = 0;
+    // cruza la pieza: sigue por sus vecinas que dan ese terreno hacia ella
+    const cross = n => {
+      const br = bridgeOf(n); if (!br || br.terr !== terr) return;
+      const ak = key(br.a.q, br.a.r); if (crossed.has(ak)) return; crossed.add(ak);
+      const own = new Set(br.a.cells.map(c => key(c.q, c.r)));
+      for (const c of br.a.cells) DIRS.forEach(([dq, dr], j) => {
+        const mk = key(c.q + dq, c.r + dr); if (own.has(mk)) return;
+        const m = tileAt(c.q + dq, c.r + dr);
+        if (!m) { open++; return; }
+        if (m.ghost || m.edges[(j + 3) % 6] !== terr || seen.has(mk)) return;
+        seen.add(mk); stack.push(m);
+      });
+    };
     while (stack.length) {
       const c = stack.pop(); tiles.push(c);
       pieces += c.edges.filter(e => e === terr).length;
@@ -602,6 +624,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
         if (c.edges[k] !== terr) return;
         const n = tileAt(c.q + dq, c.r + dr);
         if (!n) { open++; return; }
+        if (!n.ghost && n.edges[(k + 3) % 6] === 'x') { cross(n); return; }
         if (n.ghost || n.edges[(k + 3) % 6] !== terr) return;
         links2++; // cada unión se ve desde sus dos lados
         const nk = key(n.q, n.r);

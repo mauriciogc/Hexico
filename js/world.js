@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { DIRS, key, rotateEdges } from './engine.js';
 import { createInk } from './ink.js';
+import { computeRoads, ROAD_COST } from './caminos.js';
 import { buildTile, buildTileOrganic, buildBuilding, makeLandMaterial, makeWaterMaterial, hexToWorld, worldToHex, corner, setGround } from './models.js';
 
 const ease = {
@@ -132,6 +133,36 @@ export function createWorld(container, style) {
     rec.lm = lm; rec.wm = wm;
   }
 
+  // Caminos: pueblos (losetas con 3+ orillas de pueblo), rincones y joyas se unen por la pradera, el campo, el
+  // bosque o el agua. Se recalculan una vez por cambio (al terminar lo que se está haciendo) y solo se redibujan
+  // las losetas cuyo camino cambió. No cruzan cerros, oficios ni evoluciones con casco (hacienda, rancho…).
+  let roadsQueued = false;
+  function queueRoads() { if (roadsQueued || !style.organic) return; roadsQueued = true; queueMicrotask(() => { roadsQueued = false; if (!dead) refreshRoads(); }); }
+  function refreshRoads() {
+    const cells = new Map();
+    for (const [k, rec] of tiles) {
+      const c = { q: rec.q, r: rec.r };
+      if (rec.t.part) c.settle = rec.t.part;
+      else if (rec.t.make) c.settle = k;
+      else {
+        const we = rotateEdges(rec.t.edges, rec.rot);
+        const cnt = t => we.filter(e => e === t).length;
+        if (cnt('town') >= 3) c.settle = 'town';
+        else if (rec.t.peak || rec.building || (rec.kind && !CROP_UP[rec.kind]) || cnt('hill')) continue;
+        else { const top = Object.keys(ROAD_COST).sort((a, b) => cnt(b) - cnt(a))[0]; c.cost = ROAD_COST[top]; }
+      }
+      cells.set(k, c);
+    }
+    const roads = computeRoads(cells);
+    for (const [k, rec] of tiles) {
+      if (rec.t.part || rec.t.make) continue;
+      const loc = (roads.get(k) || []).map(e => (e - rec.rot + 6) % 6).sort();
+      if (loc.join() === (rec.t.roads || []).join()) continue;
+      rec.t.roads = loc.length ? loc : undefined;
+      rebuildTile(rec);
+    }
+  }
+
   const tweens = [];
   const tween = (dur, fn, done) => tweens.push({ t: 0, dur, fn, done });
   // Piezas grandes: su orilla toma el terreno de sus vecinas; make.sig() dice qué tiene alrededor y, si cambió,
@@ -151,7 +182,7 @@ export function createWorld(container, style) {
     const rec = { q, r, group, inner, lm: new THREE.Group(), wm: null, foam: null, t: { edges: Array(6).fill('x'), part: anchorKey }, rot: 0, building: null };
     tiles.set(key(q, r), rec);
     DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n && !n.t.part && !n.t.make?.multi && (style.organic || n.t.make)) rebuildTile(n); });
-    refreshMulti();
+    refreshMulti(); queueRoads();
     return rec;
   }
 
@@ -172,7 +203,7 @@ export function createWorld(container, style) {
     // las vecinas se redibujan para que sus orillas embonen con la nueva
     // (y los rincones vecinos, para que sus calles se conecten)
     DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n && !n.t.part && !n.t.make?.multi && (style.organic || n.t.make)) rebuildTile(n); });
-    refreshMulti();
+    refreshMulti(); queueRoads();
     if (animate) {
       group.position.y = 1.7;
       inner.rotation.y += .35;
@@ -201,7 +232,7 @@ export function createWorld(container, style) {
     rec.t.crop = CROP_UP[kind]; rec.t.upgrade = CROP_UP[kind] ? undefined : kind || undefined;
     rec.t.center = center;
     setReady(q, r, false);
-    rebuildTile(rec);
+    rebuildTile(rec); queueRoads();
     if (!animate) return;
     const { x, z } = hexToWorld(q, r);
     rec.lm.scale.set(1, .05, 1);
@@ -216,7 +247,7 @@ export function createWorld(container, style) {
     setReady(q, r, false);
     tiles.delete(k);
     DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n && !n.t.part && !n.t.make?.multi && (style.organic || n.t.make)) rebuildTile(n); });
-    refreshMulti();
+    refreshMulti(); queueRoads();
     const y0 = rec.group.position.y;
     tween(.25, kk => { rec.group.position.y = y0 + 1.2 * ease.in(kk); rec.group.scale.setScalar(1 - .7 * kk); }, () => {
       world.remove(rec.group);
@@ -230,7 +261,7 @@ export function createWorld(container, style) {
     rec.inner.remove(rec.building);
     rec.building.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
     rec.building = null; rec.btype = null;
-    rebuildTile(rec);
+    rebuildTile(rec); queueRoads();
   }
   // Lo que el dibujo tiene en cada loseta (para emparejarlo con las reglas después de deshacer).
   const tileState = () => [...tiles.values()].map(t => ({ q: t.q, r: t.r, building: t.btype || null, kind: t.kind || null, center: t.t.center, nb: t.t.nbMake?.map(m => m?.street ? 'S' : m?.model || '').join() }));
@@ -239,7 +270,7 @@ export function createWorld(container, style) {
     const rec = tiles.get(key(q, r));
     if (!rec) return;
     rec.building = true;
-    rebuildTile(rec);
+    rebuildTile(rec); queueRoads();
     const b = buildBuilding(type, style, mats, rec.t.seed + 17);
     rec.btype = type;
     b.userData.size = BLD_SCALE;
@@ -978,7 +1009,7 @@ export function createWorld(container, style) {
     setInk(on) { inkOn = !!on; localStorage.setItem('islas-tinta', on ? '1' : '0'); meter.lastActive = time; },
     hasInk: !!post,
     // números para revisar rendimiento (dev)
-    stats() { const q = quality.level; let land = 0; for (const t of tiles.values()) if (t.lm.geometry) land += t.lm.geometry.attributes.position.count / 3; return { ms: +perf.ms.toFixed(2), calls: perf.calls, tris: perf.tris, tiles: tiles.size, landTris: land, pixelRatio: renderer.getPixelRatio(), quality: q, size: renderer.getDrawingBufferSize(new THREE.Vector2()).toArray() }; },
+    stats() { const q = quality.level; let land = 0; for (const t of tiles.values()) if (t.lm.geometry) land += t.lm.geometry.attributes.position.count / 3; return { ms: +perf.ms.toFixed(2), calls: perf.calls, tris: perf.tris, tiles: tiles.size, landTris: land, pixelRatio: renderer.getPixelRatio(), quality: q, roads: [...tiles.values()].filter(t => t.t.roads).length, size: renderer.getDrawingBufferSize(new THREE.Vector2()).toArray() }; },
     // termina de golpe las animaciones pendientes (pruebas)
     finish() { for (const tw of tweens.splice(0)) { tw.fn(1); tw.done?.(); } for (const tw of tweens.splice(0)) { tw.fn(1); tw.done?.(); } },
   };
