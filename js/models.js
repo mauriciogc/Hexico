@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { rng } from './engine.js';
 import { BUILDERS } from './buildings.js';
+import { variantOf, drawVariant } from './variantes.js';
 import { saguaro, barrel, snowFir, snowRock, palm, ceiba, bigLeaf, foam, mangrove, headframe, mineMouth, pier, boat, palapa, coffee, puff, cow, fence, hacienda, butterfly, monarchFir, whaleBack, whaleTail, turtle, nest, macaw, monkey, giantCeiba, cornLite, nopal, lettuce, agave, CROPS, pumpkin, house, house2, chapel, parish, kiosk, cityBlock, fir, chinampaPlot, WALLS, CITY, fruitTree, haciendaCasco, papelPicado, canoaRed, tule, rowHouse, streetLamp } from './decor-mx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -664,16 +665,20 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
       const d = hexDist(x, z, s);
       if (d > .9) continue;
       if (hasBuilding && Math.hypot(x, z) < clear) continue;
+      if (avoid.some(([ax, az, ar]) => Math.hypot(ax - x, az - z) < ar)) continue;
       return [x, z];
     }
     return null;
   };
   const U = tile.upgrade, CEN = tile.center !== false;
+  const avoid = []; // lo que ocupa la variante de la loseta (abajo)
   // cenote y cañón cambian el terreno de la loseta: los adornos siguen al terreno que se ve
   const count = U === 'cenote' ? t => (t === 'jungle' ? 4 : 0) : U === 'canon' ? t => (t === 'desert' ? 2 : 0)
     : t => tile.edges.filter(e => e === t).length;
   // con edificio, el centro queda libre (más en bosque: los árboles altos lo tapaban)
   const clear = count('forest') ? .64 : .52;
+  // variante de la loseta genérica (pedregal, pirul, garzas…): solo sin evolución ni oficio; lo que ocupa va en avoid
+  if (style.mx && !U && !hasBuilding) { const vr = variantOf(tile); if (vr) drawVariant(b, vr, tile, { T, WY, s, terr, gy, spot, avoid, hexDist }); }
   // bosque tupido: árboles de varias bolas, juntos
   const nTrees = Math.round(count('forest') * (U === 'monarca' ? 3 : 4.6)); // los oyameles con mariposas pesan más: menos y más grandes
   for (let i = 0, placed = 0; i < nTrees * 4 && placed < nTrees; i++) {
@@ -694,7 +699,7 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
     const p = spot(); if (!p || hexDist(p[0], p[1], s) > .7) continue;
     puff(b, p[0], gy(p[0], p[1]) + .2 + rand() * .1, p[1], 1.3 + rand() * .6, '#f4f6f4', rand); n++;
   }
-  if (style.mx) decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, count, gy });
+  if (style.mx) decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, count, gy, avoid });
   // desierto: sahuaros, biznagas, nopales, piedras rojizas y matas secas
   if (count('desert')) {
     const dk = U === 'dunas' ? .3 : U === 'canon' ? .5 : 1;
@@ -882,7 +887,7 @@ function barrioStreets(b, tile, rand, { T, s, terr, free, placed, center, hasBui
 }
 
 // Lo mexicano: milpa, pueblo o ciudad, y chinampas cuando el agua se transforma.
-function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, count, gy }) {
+function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, count, gy, avoid = [] }) {
   const U = tile.upgrade;
   // cultivo (milpa por omisión; style.crop o tile.crop —la evolución de cada loseta— lo cambian a campo, nopalera, hortalizas o magueyal)
   const cropK = tile.crop || style.crop || 'milpa';
@@ -907,7 +912,7 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
       let k = 0;
       for (let a = -s; a <= s; a += crop.step, k++) {
         const x = row * c - a * sn, z = row * sn + a * c;
-        if (hexDist(x, z, s) > .86 || terr(x, z) !== 'field' || (hasBuilding && Math.hypot(x, z) < .46)) continue;
+        if (hexDist(x, z, s) > .86 || terr(x, z) !== 'field' || (hasBuilding && Math.hypot(x, z) < .46) || avoid.some(([ax, az, ar]) => Math.hypot(ax - x, az - z) < ar)) continue;
         // surco (en el campo normal es solo una raya pintada, casi plana)
         if (!crop.noFurrow && (crop.flat || k % 2 === 0)) {
           const len = crop.flat ? crop.step : crop.step * 2, off = crop.flat ? 0 : crop.step / 2;

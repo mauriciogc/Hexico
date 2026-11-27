@@ -65,7 +65,7 @@ export function createViewer(stage, makeModels) {
   function clear() { holder.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); holder.clear(); animObj = null; buildingAnims = []; }
   // receta de evolución: varias losetas juntas ({ q, r, edges, crop, upgrade, center }); la primera es la que se mide
   function showGroup(tiles) {
-    const all = tiles.map((t, i) => ({ q: t.q, r: t.r, t: { id: 100 + i, seed: t.seed || 500 + i * 97, edges: t.edges, upgrade: t.upgrade || null, center: t.center }, crop: t.crop }));
+    const all = tiles.map((t, i) => ({ q: t.q, r: t.r, t: { id: 100 + i, seed: t.seed || 500 + i * 97, edges: t.edges, upgrade: t.upgrade || null, center: t.center, variant: t.variant ?? 'none' }, crop: t.crop }));
     const at = (q, rr) => all.find(a => a.q === q && a.r === rr);
     let n = 0, cx = 0, cz = 0;
     for (const a of all) { const p = hexToWorld(a.q, a.r); cx += p.x / all.length; cz += p.z / all.length; }
@@ -83,7 +83,7 @@ export function createViewer(stage, makeModels) {
   function showTile(piso, mode) {
     if (piso.tiles) { const n = showGroup(piso.tiles); if (piso.radius) radius = piso.radius; return n; }
     const st = { ...style, crop: piso.crop || style.crop };
-    const center = { id: 1, seed: piso.seed || 777, edges: piso.edges, upgrade: piso.upgrade };
+    const center = { id: 1, seed: piso.seed || 777, edges: piso.edges, upgrade: piso.upgrade, variant: piso.variant ?? 'none' };
     let n = 0;
     if (mode === 'isla') {
       const r = rng(4242);
