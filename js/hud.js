@@ -766,7 +766,7 @@ export function createHud(root, style, world, cb) {
           <div class="bar"><i style="--k:${Math.round(100 * (stats.nextJoya.have - stats.nextJoya.prev) / Math.max(1, stats.nextJoya.need - stats.nextJoya.prev))}%"></i></div>
           <em>${stats.nextJoya.need - stats.nextJoya.have === 1 ? 'Te falta 1 estrella' : `Te faltan ${stats.nextJoya.need - stats.nextJoya.have} estrellas`}</em></div></div>` : ''}
       </section>
-      <div class="go-foot"><div class="go-links"><button class="go-link" data-look>Ver tu isla</button>${onExit ? '<i>·</i><button class="go-link" data-exit>Volver al mapa</button>' : ''}</div><button class="go-b main" data-new>Otra isla</button></div></div>`);
+      <div class="go-foot"><div class="go-links">${stats.onSave ? `<span class="go-save"><button class="go-link" data-save>Guardar esta isla</button></span><i>·</i>` : ''}<button class="go-link" data-look>Ver tu isla</button>${onExit ? '<i>·</i><button class="go-link" data-exit>Volver al mapa</button>' : ''}</div><button class="go-b main" data-new>Otra isla</button></div></div>`);
     const bg = m.parentElement;
     bg.classList.add('locked', 'go-bg');
     const el = m.querySelector('.go-score b');
@@ -781,6 +781,15 @@ export function createHud(root, style, world, cb) {
     bg.appendChild(peek);
     const look = on => { bg.classList.toggle('peek', on); if (on) world.recenter?.(); };
     m.querySelector('[data-look]').onclick = () => look(true);
+    // Guardar esta isla (una por estado): si ya hay una, primero pregunta
+    const sv = m.querySelector('.go-save');
+    const saved = () => { stats.onSave(); sv.innerHTML = '<em class="go-ok">Guardada: la ves desde el mapa</em>'; };
+    if (sv) sv.querySelector('[data-save]').onclick = () => {
+      if (!stats.hasFav) return saved();
+      sv.innerHTML = '<span class="go-ask">Ya tienes una guardada de este estado. ¿La reemplazas?</span><button class="go-link" data-yes>Sí</button><button class="go-link" data-no>No</button>';
+      sv.querySelector('[data-yes]').onclick = saved;
+      sv.querySelector('[data-no]').onclick = () => { sv.innerHTML = '<button class="go-link" data-save>Guardar esta isla</button>'; sv.querySelector('[data-save]').onclick = () => saved(); };
+    };
     peek.querySelector('[data-back]').onclick = () => look(false);
     peek.querySelector('[data-new2]').onclick = () => leave(onNew);
     addEventListener('keydown', function esc(e) { if (!bg.isConnected) return removeEventListener('keydown', esc, true); if (e.key === 'Escape' && bg.classList.contains('peek')) { e.stopPropagation(); look(false); } }, true);
@@ -790,6 +799,13 @@ export function createHud(root, style, world, cb) {
 
   return {
     toggleMsgs: () => msgB.click(),
+    // isla guardada: sin interfaz de juego, solo una barrita abajo con sus puntos y «Volver al mapa»
+    viewBar(info, onExit) {
+      ui.classList.add('ended', 'viewing');
+      const fmt = n => (n || 0).toLocaleString('es-MX');
+      const bar = h('div', 'go-peek view-bar', `<span>Tu isla guardada · <b>${fmt(info.score)}</b> puntos · ${info.placed} losetas</span><span class="hint">Arrastra para girar · rueda para acercar</span><button class="go-link" data-x>Volver al mapa</button>`);
+      ui.appendChild(bar); bar.querySelector('[data-x]').onclick = onExit;
+    },
     log: logMsg, note, noteEvo, setHand, setScore, setRetos, retoDone, tandaDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
     setUndo(on, redo = false) { undoBtn.classList.toggle('off', !on); redoBtn.classList.toggle('off', !redo); },
     // qué edificios y evoluciones explica la ayuda (los del estado)

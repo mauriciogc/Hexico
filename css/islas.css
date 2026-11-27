@@ -1291,3 +1291,10 @@
 .cd-kind .sl{grid-row:1/4;width:52px;height:52px;align-self:center}
 .cd-kind .sl svg{width:100%;height:100%}
 .cd-kind .pr,.cd-kind small{grid-column:2/-1}
+/* isla guardada (favorita): guardar desde el final y verla sin jugar */
+.go-save{display:inline-flex;align-items:center;gap:8px}
+.go-ok{font-style:normal;font-size:15px;font-weight:600;color:var(--ok)}
+.go-ask{font-size:14px;font-weight:600;color:var(--ink-2)}
+.go-peek.view-bar{opacity:1;pointer-events:auto;transform:translate(-50%,0);gap:18px}
+.go-peek.view-bar .hint{font-size:13px;color:var(--ink-3)}
+.hud.viewing .msgs,.hud.viewing .msg-pop{display:none}

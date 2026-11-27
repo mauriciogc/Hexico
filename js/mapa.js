@@ -106,6 +106,7 @@ export function createMap(root, gameEl) {
       })()}
         <button class="mp-btn" data-play>${loading ? 'Cargando…' : midGame ? 'Seguir jugando' : 'Jugar'}</button>
         ${ESPECIALES[k] ? (() => { const R = resumen(k), SL = sellosDe(k); return `<button class="mp-col" data-col><span class="t">Colección</span><span class="sls">${SL.map(x => `<i title="${x.name}${x.done ? '' : ` · ${x.have} de ${x.total}`}">${selloHTML(k, x.id, x.done, x.have / Math.max(1, x.total), true)}</i>`).join('')}</span><span class="n"><b>${R.have}</b> de ${R.total} piezas</span><span class="bar"><i style="width:${Math.round(100 * R.have / Math.max(1, R.total))}%"></i></span></button>`; })() : ''}
+        ${(() => { const F = store.getJSON('isla-guardada-' + k); return F ? `<button class="mp-fav" data-fav><img src="${F.postal}" alt=""><span><b>Tu isla guardada</b><small>${(F.score || 0).toLocaleString('es-MX')} puntos · ${F.placed} losetas</small></span><em>Verla</em></button>` : ''; })()}
         ${midGame ? '<div class="mp-links"><button class="mp-link" data-new>Empezar otra isla</button></div>' : ''}
 `
       : `<div class="mp-rec none mp-shut"><span class="lbl">Isla cerrada por ahora</span><span class="pts">Se abre al ganar estrellas en los estados vecinos. Mientras, juega las islas abiertas (en verde en el mapa).</span></div>`}`;
@@ -114,6 +115,7 @@ export function createMap(root, gameEl) {
     card.querySelector('[data-close]').onclick = () => pick(null);
     card.querySelector('[data-play]')?.addEventListener('click', () => play(k, false));
     card.querySelector('[data-new]')?.addEventListener('click', () => play(k, true));
+    card.querySelector('[data-fav]')?.addEventListener('click', () => viewSaved(k));
     // la misma Colección que dentro de la isla (se abre sobre el mapa)
     card.querySelector('[data-col]')?.addEventListener('click', () => import('./especiales-panel.js').then(m => m.openEspeciales(root, k)));
   }
@@ -142,6 +144,22 @@ export function createMap(root, gameEl) {
   }
   // Tutorial: su propia isla en su propio contenedor; al terminar o saltarlo se cierra del todo y regresa al mapa.
   let tuto = null;
+  // Ver la isla guardada de un estado: en su propio contenedor (no toca la partida); al salir se destruye
+  let vista = null;
+  async function viewSaved(k) {
+    const F = store.getJSON('isla-guardada-' + k);
+    if (!F || loading || vista) return;
+    loading = true;
+    const el = h('div', ''); el.id = 'vista'; document.body.appendChild(el);
+    const { createIsland } = await import('./island.js');
+    await document.fonts.ready;
+    const close = () => { if (!vista) return; const v = vista; vista = null; window.I = island; root.hidden = false; requestAnimationFrame(() => root.classList.remove('out')); el.classList.add('out'); setTimeout(() => { v.destroy(); el.remove(); }, 350); };
+    vista = createIsland(el, 'paper', F.data.seed, { state: k, view: F.data, onExit: close });
+    window.I = vista;
+    loading = false;
+    root.classList.add('out');
+    setTimeout(() => { root.hidden = true; }, 350);
+  }
   async function playTutorial() {
     if (loading || tuto) return;
     loading = true;

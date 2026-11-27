@@ -34,6 +34,9 @@ function saveProgress(state, score, stars, retos = 0, game = null) {
 // nada ni toca el progreso del estado; al terminar o saltarla llama onExit)
 export function createIsland(container, styleName, seed = 2026, opts = {}) {
   const TUTO = !!opts.tutorial;
+  // Ver una isla guardada (opts.view = lo que guardó game.save()): solo se mira (la cámara se mueve), no se juega
+  // ni se guarda nada
+  const VIEW = opts.view || null;
   const state = opts.state || 'CDMX';
   const markO = (st, id) => TUTO ? false : markOficio(st, id);
   // sellos del estado recién completados (todos los oficios, rincones o joyas): se presentan una vez, en la cola
@@ -67,13 +70,18 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   });
   let shownEvo = false;
   // postal: cómo quedó la isla (la usa la tarjeta del estado en el mapa)
-  const savePostal = () => { if (game?.placed && !TUTO) box.set('postal-' + state, world.postal()); };
+  const savePostal = () => { if (game?.placed && !TUTO && !VIEW) box.set('postal-' + state, world.postal()); };
+  // Isla favorita: una por estado. Se guarda tal cual (para verla después) con su foto y sus puntos.
+  const FAV = 'isla-guardada-' + state;
+  function saveFavorite() {
+    box.setJSON(FAV, { data: game.save(), score: game.score(), stars: game.stars(), placed: game.placed, forma: game.forma, date: Date.now(), postal: world.postal(640) });
+  }
 
   // La partida se guarda sola después de cada jugada (y al deshacer); al volver, sigue donde iba.
   const SAVE = 'partida-' + state;
   const readSave = () => box.getJSON(SAVE);
   function store() {
-    if (TUTO) return;
+    if (TUTO || VIEW) return;
     if (game.over) box.del(SAVE); else box.setJSON(SAVE, game.save());
   }
 
@@ -91,8 +99,9 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   function newGame(s = seed, saved = null) {
     tut?.finish(false);
     if (TUTO) saved = null;
+    if (VIEW) saved = VIEW;
     const forma = TUTO ? TUTORIAL.forma : opts.forma || (saved ? saved.forma || 'llano' : nextForma());
-    if (!TUTO) box.set('forma-ultima-' + state, forma);
+    if (!TUTO && !VIEW) box.set('forma-ultima-' + state, forma);
     game = createGame(saved?.seed ?? s, state, TUTO ? TUTORIAL.game : { rincones: [...unlocked(state)], forma });
     const resumed = !!saved && game.load(saved);
     hud.setRules(game.rules.buildings, game.rules.evolutions, () => {
@@ -466,7 +475,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
         if (fresh.length) { const P = await import('./especiales-panel.js'); for (const x of fresh) { sfx.perfect(); await showSello(P, x); } }
         hud.gameOver({
           score: s, stars, goals: game.goals, best: was.newBest, record: Math.max(was.best, s), placed: game.placed, perfects: game.perfects,
-          evolved: game.evolved, quests: game.questCount, newPro, retos: game.retos, retosN, tanda, nextJoya, gained: stars + tanda, total, state, breakdown: game.breakdown(), buildings: [...game.tiles.values()].filter(t => t.building).length,
+          evolved: game.evolved, quests: game.questCount, newPro, onSave: saveFavorite, hasFav: !!box.get(FAV), retos: game.retos, retosN, tanda, nextJoya, gained: stars + tanda, total, state, breakdown: game.breakdown(), buildings: [...game.tiles.values()].filter(t => t.building).length,
         }, () => newGame(nextSeed()), opts.onExit);
       }, 1400 + res.earned.length * 100);
     }
@@ -518,6 +527,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   }
 
   world.on('hover', cell => {
+    if (VIEW) return;
     activeIsland = api;
     const v = validCell(cell) ? cell : null;
     if ((v && ghostCell && v[0] === ghostCell[0] && v[1] === ghostCell[1]) || (!v && !ghostCell)) return;
@@ -526,6 +536,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     updateGhost();
   });
   world.on('tap', (cell, e) => {
+    if (VIEW) return;
     sfx.unlock();
     activeIsland = api;
     if (e?.button === 2) { if (!tut || tut.allows('rotate')) rotate(1); return; }
@@ -567,6 +578,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       if (container.closest('[hidden]') || !container.getClientRects().length || container.querySelector('.modal-bg')) return;
       if (e.target.closest?.('input,textarea,select')) return;
       const k = e.key, mod = e.metaKey || e.ctrlKey;
+      // isla guardada: solo la cámara (y Esc regresa)
+      if (VIEW) { const kl = k.toLowerCase(); if (kl === 'a') world.orbit(.25); else if (kl === 'd') world.orbit(-.25); else if (kl === 'w' || k === '+') world.zoomBy(.88); else if (kl === 's' || k === '-') world.zoomBy(1.14); else if (kl === 'c') world.recenter(); else if (k === 'Escape') opts.onExit?.(); return; }
       sfx.unlock();
       if (tut && mod && 'zZyY'.includes(k) && !tut.allows('undo')) { e.preventDefault(); tut.nope(); return; }
       if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -644,7 +657,12 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       if (!animate) world.finish();
     },
   };
-  newGame(seed, TUTO ? null : readSave());
+  newGame(seed, TUTO ? null : VIEW || readSave());
+  if (VIEW) {
+    world.finish?.();
+    sel = null; ghostCell = null; world.setMarkers([]); world.setGhostTile(null);
+    hud.viewBar?.({ score: game.score(), stars: game.stars(), placed: game.placed }, () => opts.onExit?.());
+  }
   activeIsland = api; // el teclado sirve desde el principio, sin tener que pasar el mouse
   return api;
 }
