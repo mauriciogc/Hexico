@@ -607,7 +607,16 @@ export function createWorld(container, style) {
     if (thumbCache.has(k)) return thumbCache.get(k);
     let url = '';
     // las grandes (presentación, colección) van con tinta, como todo lo que se presenta
-    try { const g = make(modelCtx); url = g ? snap(g, tTilt, size, size > 192) : ''; } catch (e) { console.warn('pieza', key, e); }
+    try {
+      let g = make(modelCtx);
+      // pieza grande (varias losetas): se centra y se achica para que quepa entera en el cuadro de una loseta
+      if (g) {
+        const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3());
+        const rad = Math.max(bb.max.x - c.x, c.x - bb.min.x, bb.max.z - c.z, c.z - bb.min.z);
+        if (rad > 1.15) { const s = 1.02 / rad, w = new THREE.Group(); g.scale.multiplyScalar(s); g.position.set(-c.x * s, 0, -c.z * s); w.add(g); g = w; }
+      }
+      url = g ? snap(g, tTilt, size, size > 192) : '';
+    } catch (e) { console.warn('pieza', key, e); }
     setGround(null);
     thumbCache.set(k, url);
     return url;

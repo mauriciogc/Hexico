@@ -60,7 +60,10 @@ export async function revealPiece(host, world, state, kind, id) {
   const E = ESPECIALES[state], x = (kind === 'r' ? E.medianos : E.pro).find(m => m.id === id);
   if (!x) return;
   const m = (await loadModels())(world.modelCtx), fn = m[x.model];
-  const src = fn ? world.thumbModel(x.model, () => fn(7), 384) : '';
+  // la pieza grande completa (joya de 7, rincón de 3) si tiene; si no, la de una loseta
+  let src = '';
+  if (GRANDE_OF[id]) { const { grandesModels } = await import('./cdmx-grandes.js'); const G = grandesModels(world.modelCtx)[GRANDE_OF[id]]; src = world.thumbModel('g-' + id, () => G.make(null), 384); }
+  else if (fn) src = world.thumbModel(x.model, () => fn(7), 384);
   const how = got ? 'La conectaste por primera vez. Ya es parte de tu isla y suma sus puntos.' : kind === 'r' ? 'Ya puede salir al cumplir encargos.' : 'Todavía no es tuya: aparecerá escondida cerca de tu próxima isla. Conéctala y te da 5 losetas más.';
   // desbloquear no es encontrar: lo recién abierto (rincón o joya) sale con candado, el candado se rompe y la
   // pieza se pinta; la joya conectada ('jg') sale directo

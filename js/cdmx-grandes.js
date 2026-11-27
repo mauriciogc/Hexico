@@ -151,7 +151,7 @@ export function grandesModels(ctx) {
   const T3 = [[0, 0], [1, 0], [0, 1]];
   function tianguis3(nb) {
     const g = new THREE.Group(), b = new Builder(), r = rnd(312);
-    const own = () => 'town', outer = (q, rr, k) => nb?.(q + DIRS[k][0], rr + DIRS[k][1], (k + 3) % 6) || own();
+    const own = () => 'town', outer = (q, rr, k) => { const v = nb?.(q + DIRS[k][0], rr + DIRS[k][1], (k + 3) % 6); return v === 'street' ? 'town' : v || own(); };
     floorBlend(g, T3, outer, 3120);
     const cx = .5, cz = .866, LONA = ['#e84a8a', '#2fa3d9', '#e84a8a', '#f2c230', '#2fa3d9'], GOODS = ['#e9542f', '#f2c230', '#4caf50', '#f07a3a', '#c9a27a', '#8e5bb5'];
     const busy = [{ x: cx, z: cz, r: .2 }];
@@ -397,15 +397,33 @@ export function grandesModels(ctx) {
       } else if (theme === 'forest') {
         for (let k = 0; k < 2; k++) parkTree(b, x + (r() - .5) * .12, z + (r() - .5) * .12, 1 + r() * .5, r);
         busy.push({ x, z, r: .1 });
-      } else if (theme === 'water') {
-        const t = r();
-        if (t < .18) { // trajinera
-          const a = r() * 6.28, cols = ['#e84a8a', '#2fa3d9', '#f2c230', '#4caf50'];
-          b.shape('box', V(x, T - .05, z), V(.07, .025, .2), C('#3a7d5a'), { rot: E(0, a, 0) }); b.shape('box', V(x, T + .03, z), V(.08, .006, .17), C(cols[Math.floor(r() * 4)]), { rot: E(0, a, 0) });
-          busy.push({ x, z, r: .12 });
-        } else if (t < .38) { // islote de chinampa con su ahuejote
-          b.shape('box', V(x, T - .06, z), V(.2, .05, .12), C('#7fa85a'), { rot: E(0, r() * 3, 0) }); parkTree(b, x, z, .8, r);
+      } else if (theme === 'water' || theme === 'lake') {
+        const t = r(), cols = ['#e84a8a', '#2fa3d9', '#f2c230', '#4caf50', '#f07a3a'];
+        if (theme === 'lake' && t < .3) { // lancha de remos con alguien remando
+          const a = r() * 6.28, col = cols[Math.floor(r() * 5)];
+          b.shape('box', V(x, T - .045, z), V(.06, .03, .14), C(col), { rot: E(0, a, 0) });
+          b.shape('box', V(x, T - .02, z), V(.045, .01, .1), C('#f4efe2'), { rot: E(0, a, 0) });
+          person(b, x, z, Math.floor(r() * 6), -.04);
+          busy.push({ x, z, r: .11 });
+        } else if (theme === 'lake' && t < .42) { // patos
+          for (let k = 0; k < 3; k++) { const px = x + (r() - .5) * .14, pz = z + (r() - .5) * .14; b.shape('oct1', V(px, T - .03, pz), V(.02, .015, .026), C('#f4f0e6')); b.shape('oct1', V(px, T - .01, pz + .02), V(.01, .01, .01), C('#4f8a5a')); }
+          busy.push({ x, z, r: .1 });
+        } else if (theme === 'water' && t < .26) { // trajinera con su arco de colores
+          const a = r() * 6.28, col = cols[Math.floor(r() * 5)], ca = Math.cos(a), sa = Math.sin(a);
+          b.shape('box', V(x, T - .05, z), V(.08, .028, .22), C('#3a7d5a'), { rot: E(0, a, 0) });
+          b.shape('box', V(x, T + .035, z), V(.09, .006, .18), C(col), { rot: E(0, a, 0) });
+          for (const e of [-1, 1]) for (const f of [-1, 1]) b.shape('box', V(x + ca * e * .035 + sa * f * .07, T - .03, z - sa * e * .035 + ca * f * .07), V(.006, .065, .006), C('#ffffff'));
+          b.shape('box', V(x + sa * .1, T + .01, z + ca * .1), V(.09, .035, .006), C('#f2c230'), { rot: E(0, a, 0) });
           busy.push({ x, z, r: .13 });
+        } else if (t < .5) { // islote de chinampa: tierra, surcos y su ahuejote
+          const a = r() * 3;
+          b.shape('box', V(x, T - .06, z), V(.22, .06, .14), C('#7fa85a'), { rot: E(0, a, 0) });
+          for (let k = -1; k <= 1; k++) b.shape('box', V(x + Math.cos(a) * k * .05, T, z - Math.sin(a) * k * .05), V(.018, .012, .12), C(['#5f9a4a', '#c9a24a', '#e84a6a'][(k + 1) % 3]), { rot: E(0, a, 0) });
+          b.shape('cyl6', V(x + Math.sin(a) * .09, T - .01, z + Math.cos(a) * .09), V(.008, .14, .008), C('#6e5640'));
+          b.shape('oct1', V(x + Math.sin(a) * .09, T + .16, z + Math.cos(a) * .09), V(.03, .08, .03), C('#4f8f62'));
+          busy.push({ x, z, r: .15 });
+        } else if (t < .68) { // lirios
+          for (let k = 0; k < 4; k++) b.shape('cyl6', V(x + (r() - .5) * .16, T - .035, z + (r() - .5) * .16), V(.02, .004, .02), C(k % 3 ? '#5f9a4a' : '#e8a0c8'));
         }
       }
     }
@@ -413,7 +431,9 @@ export function grandesModels(ctx) {
   function fromSingle(C0, cells, cx, cz, nb) {
     const g = new THREE.Group(), b = new Builder(), r = rnd(C0.seed);
     const own = typeof C0.own === 'function' ? C0.own : () => C0.own || 'town';
-    const outer = (q, rr, k) => nb?.(q + DIRS[k][0], rr + DIRS[k][1], (k + 3) % 6) || own(q, rr, k);
+    // 'street' = al lado hay otro rincón de calle: esa orilla es pueblo y la calle sigue hasta ella
+    const raw = (q, rr, k) => nb?.(q + DIRS[k][0], rr + DIRS[k][1], (k + 3) % 6);
+    const outer = (q, rr, k) => { const v = raw(q, rr, k); return v === 'street' ? 'town' : v || own(q, rr, k); };
     const inner = C0.inner || 'town';
     floorBlend(g, cells, outer, C0.seed * 10, inner);
     const k = C0.k, theme = C0.fill || { town: 'city', grass: 'park', forest: 'forest', water: 'water' }[typeof inner === 'string' ? inner : 'town'];
@@ -427,6 +447,13 @@ export function grandesModels(ctx) {
     const core = singles()[C0.model](7);
     core.scale.setScalar(k); core.position.set(cx, T - T * k, cz); if (C0.rot) core.rotation.y = C0.rot;
     const busy = [{ x: cx, z: cz, r: R0 + (C0.ringRoad ? .17 : 0) }];
+    // calles hacia los rincones de calle vecinos: del monumento a la mitad de esa orilla, con su raya
+    for (const [q, rr] of cells) for (const [kk, [dq, dr]] of DIRS.entries()) {
+      if (cells.some(([a, c]) => a === q + dq && c === rr + dr) || raw(q, rr, kk) !== 'street') continue;
+      const c = hexToWorld(q, rr), o = hexToWorld(dq, dr), ex = c.x + o.x / 2, ez = c.z + o.z / 2;
+      strip(b, cx, cz, ex, ez, .22, '#8f8a80', T + .001); strip(b, cx, cz, ex, ez, .012, '#f2efe6', T + .009, .003);
+      for (let t = .15; t <= 1; t += .15) busy.push({ x: cx + (ex - cx) * t, z: cz + (ez - cz) * t, r: .16 });
+    }
     C0.extra?.(b, r, busy, { cx, cz, k, R0 });
     fillTheme(b, cells, busy, r, theme, (x, z) => Math.hypot(x - cx, z - cz) < R0 + .12);
     barrio(b, cells, busy, r, outer, { n: 3, inset: .64 });
@@ -443,10 +470,10 @@ export function grandesModels(ctx) {
     castillo7: { model: 'castillo', seed: 83, k: 2.0, inner: 'forest', own: 'forest', plaza: false },
     antropologia7: { model: 'antropologia', seed: 84, k: 1.85, fill: 'forest', own: (q, rr) => rr < 1 ? 'forest' : 'town' },
     basilica7: { model: 'basilica', seed: 91, k: 1.8, square: true, core: .7, extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz + 1.25, .45, 30, busy) },
-    xochimilco7: { model: 'embarcadero', seed: 96, k: 2.0, inner: 'water', plaza: false, own: (q, rr) => (q + rr) % 2 ? 'field' : 'water' },
+    xochimilco7: { model: 'embarcadero', seed: 96, k: 1.5, inner: 'water', plaza: false, own: (q, rr) => (q + rr) % 2 ? 'field' : 'water' },
     hemiciclo7: { model: 'hemiciclo', seed: 93, k: 1.7, inner: 'grass', own: 'grass', plaza: '#e6dcc6' },
     revolucion7: { model: 'revolucion', seed: 85, k: 1.8, ringRoad: true, extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz, 1.6, 26, busy) },
-    lago7: { model: 'lagoChapultepec', seed: 101, k: 1.9, inner: 'water', plaza: false, own: 'forest' },
+    lago7: { model: 'lagoChapultepec', seed: 101, k: 1.9, inner: 'water', plaza: false, own: 'forest', fill: 'lake' },
     casaazul7: { model: 'casaAzul', seed: 99, k: 1.75, square: true, core: .62, own: (q, rr) => q > 0 ? 'grass' : 'town' },
     coyotes7: { model: 'fuenteCoyotes', seed: 98, k: 1.7, inner: 'grass', core: .6, own: (q, rr) => rr > 0 ? 'grass' : 'town', extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz, 1.5, 22, busy) },
     garibaldi7: { model: 'garibaldi', seed: 100, k: 1.75, square: true, core: .68, extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz, 1.5, 30, busy) },
@@ -468,7 +495,7 @@ export function grandesModels(ctx) {
     jardin3: { model: 'jardinTile', seed: 306, k: 1.4, inner: 'grass', own: 'grass', plaza: '#e6dcc6', core: .66 },
     metro3: { model: 'metroTile', seed: 307, k: 1.35, core: .62, square: true },
     flores3: { model: 'mercadoFloresTile', seed: 308, k: 1.4, inner: (q, rr, k) => k < 3 ? 'water' : 'town', own: (q, rr, k) => k >= 2 && k <= 4 ? 'water' : 'grass', plaza: false },
-    trajinera3: { model: 'trajineraTile', seed: 309, k: 1.4, inner: 'water', own: 'water', plaza: false },
+    trajinera3: { model: 'trajineraTile', seed: 309, k: 1.1, inner: 'water', own: 'water', plaza: false },
   };
 
   // las tres huellas: triángulo de 3, rombo de 4 y flor de 7

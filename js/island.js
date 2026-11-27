@@ -98,7 +98,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     hud.setRules(game.rules.buildings, game.rules.evolutions, () => {
       // las piezas de ejemplo de «Premios» en la Ayuda: el primer oficio, rincón y joya del estado
       const b = game.rules.buildings[0], E = ESPECIALES[state] || {}, r = E.medianos?.[0], j = E.pro?.[0];
-      const pic = x => { try { return x && world.thumbModel('r-' + x.id, makeRincon(x.id, 7), 240); } catch { return null; } };
+      const pic = x => { try { return x && world.thumbModel(photoKey(x.id), photoMake(x.id), 240); } catch { return null; } };
       return { goals: game.goals, sello: ESPECIALES[state] ? selloHTML(state, 'j', true) : null, oficio: b && world.viewBuilding(b, Array(6).fill(BUILDINGS[b].rules.find(u => u.t)?.t || 'grass'), 240), rincon: pic(r), joya: pic(j) };
     });
     hud.setForma(FORMAS[game.forma]);
@@ -157,13 +157,21 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   // orilla de afuera (la pieza lo toma); sig() es la firma de eso, para redibujarla cuando cambie.
   let grandes = null;
   const TERRS = new Set(['grass', 'forest', 'field', 'water', 'town']);
+  const STREET_IDS = new Set(['calle', 'avenida', 'tianguis', 'vecindad', 'pulqueria', 'jardin', 'metro', 'glorieta']);
   // celda (q, r) del modelo girada n sextos (igual que el motor)
   const rotC = (a, b, n) => { for (let i = 0; i < ((n % 6) + 6) % 6; i++) [a, b] = [-b, a + b]; return [a, b]; };
   function makeGrande(id, q, r, rot = 0) {
     grandes ||= grandesModels(world.modelCtx);
     const G = grandes[GRANDE_OF[id]];
     // el modelo está en su marco (sin girar): su celda y su orilla se pasan al mundo con el giro
-    const nbAt = (qL, rL, e) => { const [a, b] = rotC(qL, rL, rot), n = game.tileAt(q + a, r + b), ew = (e + rot) % 6; return n && !n.ghost && !n.fixed && TERRS.has(n.edges[ew]) ? n.edges[ew] : null; };
+    const nbAt = (qL, rL, e) => {
+      const [a, b] = rotC(qL, rL, rot), n = game.tileAt(q + a, r + b), ew = (e + rot) % 6;
+      if (!n || n.ghost) return null;
+      // otro rincón de calle al lado (de cualquier tamaño): la calle sigue hasta allá
+      const pid = n.rincon || n.piece;
+      if (pid && STREET_IDS.has(pid) && STREET_IDS.has(id)) return 'street';
+      return !n.fixed && TERRS.has(n.edges[ew]) ? n.edges[ew] : null;
+    };
     const make = () => G.make(nbAt);
     make.model = 'grande'; make.multi = true;
     make.sig = () => G.cells.flatMap(([a, b]) => DIRS.map(([dq, dr], k) => nbAt(a + dq, b + dr, (k + 3) % 6) || '-')).join('');
@@ -177,13 +185,16 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     make.model = model;
     return make;
   };
+  // la pieza para fotos (miniaturas, tarjetas, final): la grande completa si tiene, si no la de una loseta
+  const photoMake = id => { if (!GRANDE_OF[id]) return makeRincon(id, 7); grandes ||= grandesModels(world.modelCtx); const G = grandes[GRANDE_OF[id]]; return () => G.make(null); };
+  const photoKey = id => (GRANDE_OF[id] ? 'g-' : 'r-') + id;
   // Dibuja una loseta del motor: las partes de una pieza grande no se dibujan (las dibuja su ancla)
   function drawTile(t, animate = false) {
     if (t.part) return world.addPart(t.q, t.r, t.part);
     return world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, fixed: t.fixed && !t.multi, make: t.rincon ? (t.multi ? makeRincon(t.rincon, t.seed, t.q, t.r, t.rot || 0) : makeRincon(t.rincon, t.seed)) : undefined }, animate);
   }
   // un rincón de la mano visto como loseta (para la vista previa y la miniatura)
-  const rinconTile = (id, i) => ({ id: 'r-' + id + '-' + i, seed: 7, edges: PIECES[id].edges, joya: !RINCONES[id], rincon: id, make: makeRincon(id, 7) });
+  const rinconTile = (id, i) => ({ id: 'r-' + id + '-' + i, seed: 7, edges: PIECES[id].edges, joya: !RINCONES[id], rincon: id, make: GRANDE_OF[id] && isMulti(id) ? photoMake(id) : makeRincon(id, 7) });
   const tileLike = () => sel?.kind === 'tile' || sel?.kind === 'rincon';
   const curTile = () => sel?.kind === 'tile' ? game.hand[sel.index] : sel?.kind === 'rincon' && game.rinconHand[sel.index] ? rinconTile(game.rinconHand[sel.index], sel.index) : null;
   const curBuilding = () => sel?.kind === 'building' ? game.buildingHand[sel.index] : null;
@@ -347,7 +358,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       sfx.place(res.matches.length); sfx.build();
       hud.popup(q, r, '+' + (res.points + res.own), 'bld big', 300, 1);
       res.bumps.forEach((b, i) => { hud.popup(b.q, b.r, '+' + b.delta, 'bld small', 800 + i * 150, 1); setTimeout(() => sfx.bump(), 800 + i * 150); });
-      res.questsDone.forEach((q2, i) => hud.questDone({ ...q2, rinconName: q2.rincon && (ESPECIALES[state]?.medianos.find(m => m.id === q2.rincon)?.name || q2.rincon), rinconImg: q2.rincon && world.thumbModel('r-' + q2.rincon, makeRincon(q2.rincon, 7), 384) }, 700 + i * 1200));
+      res.questsDone.forEach((q2, i) => hud.questDone({ ...q2, rinconName: q2.rincon && (ESPECIALES[state]?.medianos.find(m => m.id === q2.rincon)?.name || q2.rincon), rinconImg: q2.rincon && world.thumbModel(photoKey(q2.rincon), photoMake(q2.rincon), 384) }, 700 + i * 1200));
       res.questsFailed.forEach((q2, i) => hud.questFailed(q2, 600 + i * 900));
       afterPlace(res);
       return;
@@ -369,7 +380,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       res.questsFailed.forEach((q, i) => { hud.questFailed(q, 600 + i * 900); });
       // a un encargo le quedó una sola salida: aviso
       if (res.quests?.some(q => q.state === 'warn')) setTimeout(() => hud.flash('Cuidado: a un encargo le queda una sola salida'), 900);
-      res.questsDone.forEach((q, i) => { hud.questDone({ ...q, rinconName: q.rincon && (ESPECIALES[state]?.medianos.find(m => m.id === q.rincon)?.name || q.rincon), rinconImg: q.rincon && world.thumbModel('r-' + q.rincon, makeRincon(q.rincon, 7), 384) }, 700 + i * 1200); setTimeout(() => sfx.perfect(), 700 + i * 1200); });
+      res.questsDone.forEach((q, i) => { hud.questDone({ ...q, rinconName: q.rincon && (ESPECIALES[state]?.medianos.find(m => m.id === q.rincon)?.name || q.rincon), rinconImg: q.rincon && world.thumbModel(photoKey(q.rincon), photoMake(q.rincon), 384) }, 700 + i * 1200); setTimeout(() => sfx.perfect(), 700 + i * 1200); });
       // lo que crece solo con una ciudad, nopalera o rancho que ya estaba
       res.grown.forEach((g, i) => { animateEvolution(g, 520 + i * 260); hud.popup(q, r, '+' + g.points, '', 760 + i * 380); hud.log(`${EVOLUTIONS[g.kind].name} crece · ${g.tiles.length === 1 ? 'una loseta' : g.tiles.length + ' losetas'}: +${g.points}`); });
       // la primera vez que algo puede evolucionar, se avisa
@@ -442,7 +453,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       const s = game.score(), stars = game.stars(), retosN = game.retosDone(), tanda = game.tanda, before = unlocked(state), was = saveProgress(state, s, stars, tanda, game);
       // la siguiente joya por abrir: cuántas estrellas llevas y cuántas pide
       const total = was.starsTotal + stars + tanda, nj = (ESPECIALES[state]?.pro || []).filter(x => x.stars > total).sort((a, b) => a.stars - b.stars)[0];
-      const nextJoya = nj && { name: nj.name, need: nj.stars, have: total, prev: Math.max(0, ...(ESPECIALES[state].pro.filter(x => x.stars <= total).map(x => x.stars))), img: world.thumbModel('r-' + nj.id, makeRincon(nj.id, 7)) };
+      const nextJoya = nj && { name: nj.name, need: nj.stars, have: total, prev: Math.max(0, ...(ESPECIALES[state].pro.filter(x => x.stars <= total).map(x => x.stars))), img: world.thumbModel(photoKey(nj.id), photoMake(nj.id)) };
       const newPro = [...unlocked(state)].filter(id => !before.has(id));
       // joyas abiertas con las estrellas de esta isla: primero se presentan (una por una, en grande) y luego el final
       setTimeout(async () => {
