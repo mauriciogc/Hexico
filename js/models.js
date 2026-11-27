@@ -4,9 +4,10 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { rng } from './engine.js';
 import { BUILDERS } from './buildings.js';
-import { saguaro, barrel, snowFir, snowRock, palm, ceiba, bigLeaf, foam, mangrove, headframe, mineMouth, pier, boat, palapa, coffee, puff, cow, fence, hacienda, butterfly, monarchFir, whaleBack, whaleTail, turtle, nest, macaw, monkey, giantCeiba, cornLite, nopal, lettuce, agave, CROPS, pumpkin, house, house2, chapel, parish, kiosk, cityBlock, fir, chinampaPlot, WALLS, CITY, fruitTree, haciendaCasco, papelPicado, canoaRed, tule } from './decor-mx.js';
+import { saguaro, barrel, snowFir, snowRock, palm, ceiba, bigLeaf, foam, mangrove, headframe, mineMouth, pier, boat, palapa, coffee, puff, cow, fence, hacienda, butterfly, monarchFir, whaleBack, whaleTail, turtle, nest, macaw, monkey, giantCeiba, cornLite, nopal, lettuce, agave, CROPS, pumpkin, house, house2, chapel, parish, kiosk, cityBlock, fir, chinampaPlot, WALLS, CITY, fruitTree, haciendaCasco, papelPicado, canoaRed, tule, rowHouse, streetLamp } from './decor-mx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const E = (x, y, z) => new THREE.Euler(x, y, z);
 export const SQ3 = Math.sqrt(3);
 export const hexToWorld = (q, r) => ({ x: 1.5 * q, z: SQ3 * (r + q / 2) });
 export function worldToHex(x, z) {
@@ -838,6 +839,45 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
   }
 }
 
+// Barrio: calles empedradas del centro a cada orilla de pueblo (hasta 3), con fachadas pegadas de colores a los dos
+// lados, papel picado cruzando la calle, faroles y gente. En la del centro las calles salen del atrio.
+const BARRIO_WALLS = ['#e9a3b8', '#7fc0d8', '#f2c94c', '#9ed09a', '#f0a070', '#c9a8e0', '#f4ead8', '#e8735a', '#5fb0a8'];
+function barrioStreets(b, tile, rand, { T, s, terr, free, placed, center, hasBuilding }) {
+  const ks = [0, 1, 2, 3, 4, 5].filter(k => tile.edges[k] === 'town');
+  // hasta 2 calles: de preferencia una calle derecha que cruza la loseta (orillas opuestas de pueblo)
+  const opp = ks.find(k => ks.includes((k + 3) % 6));
+  const pick = opp !== undefined ? [opp, (opp + 3) % 6] : ks.slice(0, 2);
+  const r0 = center ? .27 : hasBuilding ? .46 : .08;
+  const STONE = C('#c4b69c'), STONE2 = C('#a89a80');
+  if (!center && !hasBuilding && pick.length > 1 && opp === undefined) b.shape('cyl12', V(0, T - .003, 0), V(.1, .01, .1), STONE);
+  const segs = pick.map(k => { const c0 = corner(k, s), c1 = corner((k + 1) % 6, s), mx = (c0[0] + c1[0]) / 2, mz = (c0[1] + c1[1]) / 2, L = Math.hypot(mx, mz); return { ux: mx / L, uz: mz / L, len: L }; });
+  // primero las calles empedradas (para que las casas no las pisen)
+  for (const { ux, uz, len } of segs) {
+    const a = r0 * .9, e = len, cx = ux * (a + e) / 2, cz = uz * (a + e) / 2, rot = Math.atan2(ux, uz);
+    b.shape('box', V(cx, T - .003, cz), V(.15, .011, e - a), STONE, { rot: E(0, rot, 0) });
+    for (let t = a + .08; t < e - .03; t += .16) b.shape('box', V(ux * t + uz * (rand() - .5) * .08, T + .004, uz * t - ux * (rand() - .5) * .08), V(.03, .004, .022), STONE2, { rot: E(0, rand() * 3, 0) });
+    for (let t = a; t < e; t += .06) placed.push([ux * t, uz * t, .08]);
+  }
+  segs.forEach(({ ux, uz, len }, si) => {
+    const nx = uz, nz = -ux; // normal a la calle
+    for (const sd of [-1, 1]) {
+      // casas con aire entre ellas: a veces un jardincito con árbol en lugar de casa
+      for (let t = r0 + .1; t < len - .04; t += .2 + rand() * .04) {
+        const off = .17, x = ux * t + nx * off * sd, z = uz * t + nz * off * sd;
+        if (terr(x, z) !== 'town' || hexDist(x, z, s) > .88 || !free(x, z, .07)) continue;
+        if (rand() < .3) { b.shape('trunk', V(x, T, z), V(.01, .06, .01), C('#6a4a30')); b.shape('oct1', V(x, T + .09, z), V(.055, .045, .055), C(rand() < .5 ? '#9a7fd0' : '#5f9e6a'), { sway: .6 }); placed.push([x, z, .06]); continue; }
+        rowHouse(b, x, T, z, .13, .11, .1 + rand() * .06, BARRIO_WALLS[Math.floor(rand() * BARRIO_WALLS.length)], Math.atan2(-nx * sd, -nz * sd), rand);
+        placed.push([x, z, .08]);
+      }
+    }
+    // un papel picado cruzando la calle y un farol
+    const tm = r0 + (len - r0) * .5;
+    if (si === 0 || opp === undefined) papelPicado(b, ux * tm + nx * .1, uz * tm + nz * .1, ux * tm - nx * .1, uz * tm - nz * .1, T + .2);
+    streetLamp(b, ux * (tm + .12) + nx * .085, T, uz * (tm + .12) + nz * .085);
+    for (let i = 0; i < 2; i++) { const t = r0 + .05 + rand() * (len - r0 - .1), o = (rand() - .5) * .07, x = ux * t + nx * o, z = uz * t + nz * o; b.shape('cyl6', V(x, T, z), V(.012, .04, .012), C(['#3b6e8f', '#c8352e', '#fbf6ec', '#f6d36b', '#7fb8e0', '#e98a5b'][Math.floor(rand() * 6)])); b.shape('ico0', V(x, T + .05, z), V(.011, .011, .011), C('#c9926a')); }
+  });
+}
+
 // Lo mexicano: milpa, pueblo o ciudad, y chinampas cuando el agua se transforma.
 function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, count, gy }) {
   const U = tile.upgrade;
@@ -913,10 +953,13 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
         if (terr(px, pz) === 'town') { parish(b, px, T, pz, 1.25, -pa - Math.PI / 2); placed.push([px, pz, .26]); }
         placed.push([0, 0, .32]);
       } else if (barrio) {
-        // barrio: capilla con su atrio empedrado y una jacaranda
-        b.shape('cyl12', V(0, T - .004, 0), V(.26, .008, .26), C('#d9ccb0'));
-        chapel(b, 0, T, -.03, 1.35, '#f6e7c8');
-        b.shape('trunk', V(.17, T, .12), V(.014, .08, .014), C('#6a4a30')); b.shape('oct1', V(.17, T + .12, .12), V(.075, .055, .075), C('#9a7fd0'), { sway: .6 });
+        // barrio: la capilla al fondo de su atrio, con barda, arco de entrada y dos jacarandas
+        const ar = (tile.seed % 6) * Math.PI / 3, ca = Math.cos(ar), sa = Math.sin(ar), P = (f, sd) => [ca * f - sa * sd, sa * f + ca * sd];
+        b.shape('cyl12', V(0, T - .004, 0), V(.27, .008, .27), C('#d9ccb0'));
+        { const [px, pz] = P(-.06, 0); chapel(b, px, T, pz, 1.3, '#f6e7c8'); }
+        for (let i = 0; i < 10; i++) { if (i === 0) continue; const a = ar + i / 10 * 6.28, x0 = Math.cos(a) * .27, z0 = Math.sin(a) * .27; b.shape('box', V(x0, T, z0), V(.012, .035, .16), C('#efe2c6'), { rot: E(0, -a, 0) }); }
+        { const [px, pz] = P(.27, 0); for (const sd of [-1, 1]) { const [qx, qz] = P(.27, sd * .06); b.shape('box', V(qx, T, qz), V(.022, .1, .022), C('#e2cfa6')); } b.shape('box', V(px, T + .1, pz), V(.03, .022, .14), C('#e2cfa6'), { rot: E(0, -ar, 0) }); }
+        for (const sd of [-1, 1]) { const [px, pz] = P(.12, sd * .15); b.shape('trunk', V(px, T, pz), V(.012, .08, .012), C('#6a4a30')); b.shape('oct1', V(px, T + .12, pz), V(.07, .05, .07), C(sd > 0 ? '#9a7fd0' : '#a98ad8'), { sway: .6 }); }
         placed.push([0, 0, .3]);
       } else { chapel(b, 0, T, 0, 1.35); placed.push([0, 0, .27]); }
     }
@@ -940,8 +983,9 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
     }
     // si no cabe ninguna con la regla normal (poco pueblo en la loseta), se busca con menos exigencia:
     // toda loseta con pueblo lleva al menos una casita
-    let houses = 0;
-    for (let i = 0, n = 0; (i < want * 8 && n < want) || (houses === 0 && i < want * 8 + 160); i++) {
+    let houses = barrio ? 1 : 0; // el barrio pone sus casas a lo largo de sus calles (abajo)
+    if (barrio) barrioStreets(b, tile, rand, { T, s, terr, free, placed, center: !hasBuilding && nTown >= 3 && terr(0, 0) === 'town' && tile.center !== false, hasBuilding });
+    else for (let i = 0, n = 0; (i < want * 8 && n < want) || (houses === 0 && i < want * 8 + 160); i++) {
       const p = spot(); if (!p) continue;
       const late = i >= want * 8;
       const [x, z] = p, rad = (city ? .125 : villa ? .13 : .135) * (late ? .6 : 1);
@@ -951,18 +995,10 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
       const rot = Math.round(rand() * 3) * Math.PI / 2 + (rand() - .5) * .3;
       if (mine) { house(b, x, gy(x, z) - .05, z, (.11 + rand() * .03) * HS, (.1 + rand() * .03) * HS, (.13 + rand() * .04) * HS, WALLS[Math.floor(rand() * WALLS.length)], rot, rand); placed.push([x, z, rad * .85]); n++; continue; }
       if (city) cityBlock(b, x, T, z, (.14 + rand() * .05) * 1.35, .3 + rand() ** 1.6 * .85, CITY[Math.floor(rand() * CITY.length)], rot, rand);
-      else if (barrio) house(b, x, T, z, (.12 + rand() * .04) * HS, (.11 + rand() * .03) * HS, (.09 + rand() * .04) * HS, ['#e9a3b8', '#7fc0d8', '#f2c94c', '#9ed09a', '#f0a070', '#c9a8e0'][Math.floor(rand() * 6)], rot, rand, houses === 1 ? 'gable' : true);
       else if (villa) house2(b, x, T, z, (.13 + rand() * .04) * HS, (.11 + rand() * .03) * HS, (.14 + rand() * .05) * HS, WALLS[Math.floor(rand() * WALLS.length)], rot, rand);
       else house(b, x, T, z, (.13 + rand() * .05) * HS, (.11 + rand() * .04) * HS, (.08 + rand() * .05) * HS, WALLS[Math.floor(rand() * WALLS.length)], rot, rand, houses === 1 ? 'gable' : true);
       placed.push([x, z, rad]); n++;
     }
-  }
-  // barrio: papel picado colgado de casa en casa (dos cordones, entre las que queden más cerca)
-  if (U === 'barrio' && nTown) {
-    const hs = [];
-    // las casas ya puestas no se guardan aquí: se buscan puntos de pueblo cerca de la orilla, unos frente a otros
-    for (let i = 0; i < 40 && hs.length < 4; i++) { const p = spot(); if (p && terr(p[0], p[1]) === 'town' && hexDist(p[0], p[1], s) > .45 && hexDist(p[0], p[1], s) < .8) hs.push(p); }
-    for (let i = 0; i + 1 < hs.length; i += 2) { const [a, c] = [hs[i], hs[i + 1]], L = Math.hypot(a[0] - c[0], a[1] - c[1]); if (L > .3 && L < .9) papelPicado(b, a[0], a[1], c[0], c[1], T + .26); }
   }
   // lago: canoas de pescadores con su red de mariposa y matas de tule en la orilla
   if (U === 'lago' && count('water')) {

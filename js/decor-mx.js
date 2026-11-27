@@ -400,7 +400,7 @@ export function haciendaCasco(b, x, y, z, rot, k = 1) {
 }
 // papel picado: un cordón entre dos puntos con banderitas de colores
 export function papelPicado(b, x0, z0, x1, z1, y) {
-  const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(3, Math.round(L / .045)), rot = Math.atan2(x1 - x0, z1 - z0);
+  const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(3, Math.round(L / .055)), rot = Math.atan2(x1 - x0, z1 - z0);
   const cols = ['#e84a8a', '#2fa3d9', '#f2c230', '#5aa860', '#f07a3a', '#8e5bb5'];
   for (let i = 1; i < n; i++) { const t = i / n, sag = Math.sin(t * Math.PI) * .02; b.shape('box', V(x0 + (x1 - x0) * t, y - sag - .018, z0 + (z1 - z0) * t), V(.026, .028, .003), C(cols[i % cols.length]), { rot: E(0, rot + Math.PI / 2, 0), sway: .6 }); }
   for (const [px, pz] of [[x0, z0], [x1, z1]]) b.shape('cyl6', V(px, y - .13, pz), V(.004, .13, .004), C('#6e5640'));
@@ -418,4 +418,20 @@ export function canoaRed(b, x, y, z, rot) {
 // mata de tule a la orilla del agua
 export function tule(b, x, y, z, sc, r) {
   for (let i = 0; i < 5; i++) b.shape('cone4', V(x + (r() - .5) * .04 * sc, y, z + (r() - .5) * .04 * sc), V(.006 * sc, (.07 + r() * .05) * sc, .006 * sc), C(i % 2 ? '#6f8f3e' : '#86a04a'), { rot: E((r() - .5) * .4, 0, (r() - .5) * .4), sway: .9 });
+}
+
+// casa de barrio pegada a la calle: azotea con pretil, rodapié, puerta y ventana con herrería; a veces bugambilia
+export function rowHouse(b, x, y, z, w, d, h, wall, rot, r) {
+  const c = Math.cos(rot), s = Math.sin(rot), col = C(wall), F = (f, sd) => [x + s * f + c * sd, z + c * f - s * sd];
+  b.shape('box', V(x, y, z), V(w, h, d), col, { rot: E(0, rot, 0) });
+  b.shape('box', V(x, y + h, z), V(w * 1.03, .014, d * 1.03), col.clone().multiplyScalar(.82), { rot: E(0, rot, 0) });
+  const sd = (r() - .5) * w * .4;
+  { const [px, pz] = F(d * .51, sd); b.shape('box', V(px, y, pz), V(w * .24, h * .55, .006), C(r() < .5 ? '#6b4226' : '#3f5f7a'), { rot: E(0, rot, 0) }); }
+  { const [px, pz] = F(d * .51, sd > 0 ? -w * .28 : w * .28); b.shape('box', V(px, y + h * .42, pz), V(w * .2, h * .26, .008), C('#2f3a44'), { rot: E(0, rot, 0) }); }
+  if (r() < .4) { const [px, pz] = F(d * .52, (r() < .5 ? -1 : 1) * w * .45); b.shape('ico0', V(px, y + h * .9, pz), V(.035, .03, .03), C(r() < .5 ? '#d6337f' : '#e0559a'), { sway: .5 }); b.shape('ico0', V(px, y + h * .55, pz), V(.022, .03, .02), C('#c42a70'), { sway: .4 }); }
+}
+// farol de calle
+export function streetLamp(b, x, y, z) {
+  b.shape('cyl6', V(x, y, z), V(.005, .13, .005), C('#3a3a3a'));
+  b.shape('box', V(x, y + .13, z), V(.018, .022, .018), C('#f6d36b'));
 }
