@@ -844,17 +844,20 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
 const BARRIO_WALLS = ['#e9a3b8', '#7fc0d8', '#f2c94c', '#9ed09a', '#f0a070', '#c9a8e0', '#f4ead8', '#e8735a', '#5fb0a8'];
 function barrioStreets(b, tile, rand, { T, s, terr, free, placed, center, hasBuilding }) {
   const ks = [0, 1, 2, 3, 4, 5].filter(k => tile.edges[k] === 'town');
-  // hasta 2 calles: de preferencia una calle derecha que cruza la loseta (orillas opuestas de pueblo)
+  // las calles van hacia las vecinas de pueblo (tile.nb): así se encuentran en la orilla con la calle de la vecina
+  // y el barrio se lee como una red de calles. Sin vecinas de pueblo, una calle derecha que cruza.
+  const linked = tile.nb ? ks.filter(k => tile.nb[k] === 'town') : [];
   const opp = ks.find(k => ks.includes((k + 3) % 6));
-  const pick = opp !== undefined ? [opp, (opp + 3) % 6] : ks.slice(0, 2);
+  const pick = linked.length >= 2 ? linked.slice(0, 3) : linked.length === 1 ? (ks.includes((linked[0] + 3) % 6) ? [linked[0], (linked[0] + 3) % 6] : linked) : opp !== undefined ? [opp, (opp + 3) % 6] : ks.slice(0, 2);
   const r0 = center ? .27 : hasBuilding ? .46 : .08;
   const STONE = C('#c4b69c'), STONE2 = C('#a89a80');
-  if (!center && !hasBuilding && pick.length > 1 && opp === undefined) b.shape('cyl12', V(0, T - .003, 0), V(.1, .01, .1), STONE);
+  const straight = pick.length === 2 && (pick[0] + 3) % 6 === pick[1];
+  if (!center && !hasBuilding && pick.length > 1 && !straight) b.shape('cyl12', V(0, T - .003, 0), V(.12, .01, .12), STONE);
   const segs = pick.map(k => { const c0 = corner(k, s), c1 = corner((k + 1) % 6, s), mx = (c0[0] + c1[0]) / 2, mz = (c0[1] + c1[1]) / 2, L = Math.hypot(mx, mz); return { ux: mx / L, uz: mz / L, len: L }; });
   // primero las calles empedradas (para que las casas no las pisen)
   for (const { ux, uz, len } of segs) {
     const a = r0 * .9, e = len, cx = ux * (a + e) / 2, cz = uz * (a + e) / 2, rot = Math.atan2(ux, uz);
-    b.shape('box', V(cx, T - .003, cz), V(.15, .011, e - a), STONE, { rot: E(0, rot, 0) });
+    b.shape('box', V(cx, T - .003, cz), V(.17, .011, e - a), STONE, { rot: E(0, rot, 0) });
     for (let t = a + .08; t < e - .03; t += .16) b.shape('box', V(ux * t + uz * (rand() - .5) * .08, T + .004, uz * t - ux * (rand() - .5) * .08), V(.03, .004, .022), STONE2, { rot: E(0, rand() * 3, 0) });
     for (let t = a; t < e; t += .06) placed.push([ux * t, uz * t, .08]);
   }
@@ -862,18 +865,18 @@ function barrioStreets(b, tile, rand, { T, s, terr, free, placed, center, hasBui
     const nx = uz, nz = -ux; // normal a la calle
     for (const sd of [-1, 1]) {
       // casas con aire entre ellas: a veces un jardincito con árbol en lugar de casa
-      for (let t = r0 + .1; t < len - .04; t += .2 + rand() * .04) {
-        const off = .17, x = ux * t + nx * off * sd, z = uz * t + nz * off * sd;
-        if (terr(x, z) !== 'town' || hexDist(x, z, s) > .88 || !free(x, z, .07)) continue;
-        if (rand() < .3) { b.shape('trunk', V(x, T, z), V(.01, .06, .01), C('#6a4a30')); b.shape('oct1', V(x, T + .09, z), V(.055, .045, .055), C(rand() < .5 ? '#9a7fd0' : '#5f9e6a'), { sway: .6 }); placed.push([x, z, .06]); continue; }
-        rowHouse(b, x, T, z, .13, .11, .1 + rand() * .06, BARRIO_WALLS[Math.floor(rand() * BARRIO_WALLS.length)], Math.atan2(-nx * sd, -nz * sd), rand);
-        placed.push([x, z, .08]);
+      for (let t = r0 + .14; t < len - .06; t += .27 + rand() * .05) {
+        const off = .2, x = ux * t + nx * off * sd, z = uz * t + nz * off * sd;
+        if (terr(x, z) !== 'town' || hexDist(x, z, s) > .86 || !free(x, z, .1)) continue;
+        if (rand() < .25) { b.shape('trunk', V(x, T, z), V(.012, .07, .012), C('#6a4a30')); b.shape('oct1', V(x, T + .11, z), V(.07, .055, .07), C(rand() < .5 ? '#9a7fd0' : '#5f9e6a'), { sway: .6 }); placed.push([x, z, .08]); continue; }
+        rowHouse(b, x, T, z, .19, .16, .14 + rand() * .09, BARRIO_WALLS[Math.floor(rand() * BARRIO_WALLS.length)], Math.atan2(-nx * sd, -nz * sd), rand);
+        placed.push([x, z, .12]);
       }
     }
     // un papel picado cruzando la calle y un farol
     const tm = r0 + (len - r0) * .5;
-    if (si === 0 || opp === undefined) papelPicado(b, ux * tm + nx * .1, uz * tm + nz * .1, ux * tm - nx * .1, uz * tm - nz * .1, T + .2);
-    streetLamp(b, ux * (tm + .12) + nx * .085, T, uz * (tm + .12) + nz * .085);
+    if (si === 0 || !straight) papelPicado(b, ux * tm + nx * .11, uz * tm + nz * .11, ux * tm - nx * .11, uz * tm - nz * .11, T + .26);
+    streetLamp(b, ux * (tm + .13) + nx * .09, T, uz * (tm + .13) + nz * .09);
     for (let i = 0; i < 2; i++) { const t = r0 + .05 + rand() * (len - r0 - .1), o = (rand() - .5) * .07, x = ux * t + nx * o, z = uz * t + nz * o; b.shape('cyl6', V(x, T, z), V(.012, .04, .012), C(['#3b6e8f', '#c8352e', '#fbf6ec', '#f6d36b', '#7fb8e0', '#e98a5b'][Math.floor(rand() * 6)])); b.shape('ico0', V(x, T + .05, z), V(.011, .011, .011), C('#c9926a')); }
   });
 }
