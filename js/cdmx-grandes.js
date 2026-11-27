@@ -177,6 +177,12 @@ export function grandesModels(ctx) {
       for (let k = 0; k < 6; k++) { const d = .25 + r() * (len - .35), o = (r() - .5) * .1, x = cx + ux * d + px * o, z = cz + uz * d + pz * o; b.shape('cyl6', V(x, T, z), V(.012, .04, .012), C(['#3b6e8f', '#c8352e', '#fbf6ec', '#f6d36b', '#7fb8e0', '#e98a5b'][(k + i) % 6])); b.shape('oct1', V(x, T + .05, z), V(.011, .011, .011), C('#c9926a')); }
       busy.push({ x: cx + ux * len * .5, z: cz + uz * len * .5, r: .12 });
     });
+    // calles hacia los rincones de calle vecinos: del centro de su loseta a la mitad de esa orilla
+    for (const [q, rr] of T3) for (const [k, [dq, dr]] of DIRS.entries()) {
+      if (T3.some(([a, c]) => a === q + dq && c === rr + dr) || nb?.(q + dq, rr + dr, (k + 3) % 6) !== 'street') continue;
+      const c = hexToWorld(q, rr), o = hexToWorld(dq, dr), ex = c.x + o.x / 2, ez = c.z + o.z / 2;
+      strip(b, c.x, c.z, ex, ez, .2, '#cfc6b2'); busy.push({ x: (c.x + ex) / 2, z: (c.z + ez) / 2, r: .14 });
+    }
     // lo que queda: casitas o lo que traiga cada orilla
     barrio(b, T3, busy, r, outer, { n: 2, inset: .6 });
     g.add(mesh(b));

@@ -106,7 +106,8 @@ export function createWorld(container, style) {
   // Rincones conectables: qué rincón tiene cada vecina de frente, en el marco propio (girado) de la loseta.
   // make.model dice qué pieza es; el rincón decide con eso hacia dónde van sus calles.
   function neighborMakes(q, r, rot) {
-    const world = DIRS.map(([dq, dr]) => tiles.get(key(q + dq, r + dr))?.t.make || null);
+    // una parte de pieza grande cuenta como su ancla (la calle sigue hasta un rincón grande de calle)
+    const world = DIRS.map(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); return (n?.t.part ? tiles.get(n.t.part)?.t.make : n?.t.make) || null; });
     return world.map((_, kl) => world[(kl + rot) % 6]);
   }
   const makesKey = nb => nb.map(m => m?.model || '').join();
@@ -149,7 +150,7 @@ export function createWorld(container, style) {
     const inner = new THREE.Group(); group.add(inner); world.add(group);
     const rec = { q, r, group, inner, lm: new THREE.Group(), wm: null, foam: null, t: { edges: Array(6).fill('x'), part: anchorKey }, rot: 0, building: null };
     tiles.set(key(q, r), rec);
-    DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n && style.organic && !n.t.make && !n.t.part) rebuildTile(n); });
+    DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n && !n.t.part && !n.t.make?.multi && (style.organic || n.t.make)) rebuildTile(n); });
     refreshMulti();
     return rec;
   }
@@ -166,6 +167,8 @@ export function createWorld(container, style) {
     world.add(group);
     const rec = { q, r, group, inner, lm, wm, foam, t, rot, building: null, sig: make?.multi ? make.sig?.() || '' : undefined };
     tiles.set(key(q, r), rec);
+    // pieza grande: los rincones junto a sus partes (puestas antes que el ancla) se redibujan para conectar sus calles
+    if (make?.multi) for (const p of tiles.values()) if (p.t.part === key(q, r)) DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(p.q + dq, p.r + dr)); if (n?.t.make && !n.t.make.multi && !n.t.part) rebuildTile(n); });
     // las vecinas se redibujan para que sus orillas embonen con la nueva
     // (y los rincones vecinos, para que sus calles se conecten)
     DIRS.forEach(([dq, dr]) => { const n = tiles.get(key(q + dq, r + dr)); if (n && !n.t.part && !n.t.make?.multi && (style.organic || n.t.make)) rebuildTile(n); });
@@ -230,7 +233,7 @@ export function createWorld(container, style) {
     rebuildTile(rec);
   }
   // Lo que el dibujo tiene en cada loseta (para emparejarlo con las reglas después de deshacer).
-  const tileState = () => [...tiles.values()].map(t => ({ q: t.q, r: t.r, building: t.btype || null, kind: t.kind || null, center: t.t.center }));
+  const tileState = () => [...tiles.values()].map(t => ({ q: t.q, r: t.r, building: t.btype || null, kind: t.kind || null, center: t.t.center, nb: t.t.nbMake?.map(m => m?.street ? 'S' : m?.model || '').join() }));
 
   function setBuilding(q, r, type, animate = true) {
     const rec = tiles.get(key(q, r));

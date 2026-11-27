@@ -150,7 +150,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   function connFor(model, nb) {
     if (!Array.isArray(nb) || !(STREET_M.has(model) || DOOR_M.has(model))) return undefined;
     const conn = [];
-    nb.forEach((o, k) => { const m = o?.model; if (m && (STREET_M.has(m) || DOOR_M.has(m)) && (STREET_M.has(model) || STREET_M.has(m))) conn.push(k); });
+    // o.street = pieza grande de calle (tianguis, calle… de 3): cuenta como calle
+    nb.forEach((o, k) => { const m = o?.street ? 'calleTile' : o?.model; if (m && (STREET_M.has(m) || DOOR_M.has(m)) && (STREET_M.has(model) || STREET_M.has(m))) conn.push(k); });
     if (!conn.length) return undefined;
     // la avenida sigue siendo avenida (con 3 salidas se dibujaría como glorieta): se queda con 2, primero hacia
     // otra avenida o glorieta y de preferencia derecho
@@ -183,7 +184,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       return !n.fixed && TERRS.has(n.edges[ew]) ? n.edges[ew] : null;
     };
     const make = () => G.make(nbAt);
-    make.model = 'grande'; make.multi = true;
+    make.model = 'grande'; make.multi = true; make.street = STREET_IDS.has(id);
     make.sig = () => G.cells.flatMap(([a, b]) => DIRS.map(([dq, dr], k) => nbAt(a + dq, b + dr, (k + 3) % 6) || '-')).join('');
     return make;
   }
