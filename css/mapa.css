@@ -291,3 +291,4 @@
 .mp-fav b{display:block;font-family:var(--display);font-weight:400;font-size:16px;color:var(--ink)}
 .mp-fav small{font-size:13px;font-weight:600;color:var(--ink-3)}
 .mp-fav em{font-style:normal;font-family:var(--display);font-size:15px;color:var(--ink-2);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;text-decoration-thickness:2px}
+.set2 .help-page.wide{max-width:none}

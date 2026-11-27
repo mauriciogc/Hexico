@@ -2,7 +2,7 @@
 import { BUILDINGS, EVOLUTIONS, QUEST_TERRAINS, QUEST_TILES, QUEST_POINTS, RETO_POINTS, RETOS_N, retoText, retoHave, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES } from './especiales.js';
 import { fillSellos } from './sellos.js';
-import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE, GEAR, MSG_ICON } from './iconos.js';
+import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE, GEAR, MSG_ICON, BOOK, HOME } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { enqueue } from './cola.js';
 import * as box from './store.js';
@@ -102,8 +102,11 @@ export function createHud(root, style, world, cb) {
   const deck = h('div', 'hand-deck', `<div class="pile"></div><b>0</b><span>losetas</span>`);
   const pile = deck.querySelector('.pile');
   // botones de arriba: forma de loseta (hexágono alargado)
-  const espB = h('button', 'hud-btn pill', 'Colección');
-  const exitB = h('button', 'hud-btn pill', 'Mapa');
+  // arriba: tres botones de hexágono con ícono (sin texto): mapa (casa), colección (libro) y ajustes (engrane)
+  const espB = h('button', 'hud-btn small hx col', BOOK);
+  espB.title = 'Colección'; espB.setAttribute('aria-label', 'Colección');
+  const exitB = h('button', 'hud-btn small hx home', HOME);
+  exitB.title = 'Volver al mapa'; exitB.setAttribute('aria-label', 'Volver al mapa');
   const viewB = h('button', 'hud-btn small hx gear', GEAR);
   viewB.title = 'Ajustes y ayuda'; viewB.setAttribute('aria-label', 'Ajustes y ayuda');
   viewB.onclick = () => showHelp('config');
@@ -623,7 +626,7 @@ export function createHud(root, style, world, cb) {
   let helpPics = null;
   // Ajustes y ayuda: la misma ventana que el engrane del mapa (js/ajustes.js); aquí con la isla (fotos y vista en vivo)
   function showHelp(start = 'combos') {
-    import('./ajustes.js').then(A => A.openAjustes(ui, { start, world, evos: helpEvos, pics: helpPics, onTutorial: cb.tutorial }));
+    import('./ajustes.js').then(A => A.openAjustes(ui, { where: 'isla', start, world, evos: helpEvos, pics: helpPics }));
   }
   function gameOver(stats, onNew, onExit) { enqueue(() => gameOverShow(stats, onNew, onExit)); }
   // Final de la isla: estrellas arriba (se llenan una por una), el puntaje que sube, el récord y cuánto faltó

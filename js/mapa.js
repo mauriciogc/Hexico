@@ -132,7 +132,7 @@ export function createMap(root, gameEl) {
       await document.fonts.ready;
       // semilla del día: cada día una isla distinta (la misma para todos ese día)
       const d = new Date(), seed = +(`${d.getFullYear()}${d.getMonth() + 1}${d.getDate()}`);
-      island = createIsland(gameEl, 'paper', seed, { state: k, onExit: back, onTutorial: () => { back(); playTutorial(); } });
+      island = createIsland(gameEl, 'paper', seed, { state: k, onExit: back });
       island.state = k;
       window.I = island;
       loading = false;

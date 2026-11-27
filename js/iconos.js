@@ -22,6 +22,8 @@ export const CLOSE = W('<path d="M7 7l10 10M17 7L7 17" fill="none" stroke="curre
 export const GEAR = W(`<path d="${(() => { const P = []; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; for (const [da, rr] of [[-.24, 7.2], [-.15, 9.6], [.15, 9.6], [.24, 7.2]]) P.push([12 + rr * Math.cos(a + da), 12 + rr * Math.sin(a + da)]); } return 'M' + P.map(p => p.map(v => v.toFixed(2)).join(' ')).join('L') + 'Z'; })()}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>`);
 
 // libro abierto (tutorial): dos hojas con su lomo
+// casa clásica (regresar al mapa, el «inicio» del juego)
+export const HOME = W('<path d="M3.5 11.5L12 4l8.5 7.5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9.5h4.5V15h3v4.5H18V10" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/>');
 export const BOOK = W('<path d="M12 6.5C10 5 7.2 4.6 4 5v13c3.2-.4 6 0 8 1.5 2-1.5 4.8-1.9 8-1.5V5c-3.2-.4-6 0-8 1.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 6.5v13" fill="none" stroke="currentColor" stroke-width="2.2"/>');
 // globito de diálogo (mensajes de la isla)
 export const BUBBLE = W('<path d="M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4.5 3.5V17.5H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M8 10.5h8M8 13.5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>');

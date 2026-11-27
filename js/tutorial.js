@@ -160,7 +160,7 @@ const STEPS = [
     allow: ['col'],
     id: 'coleccion', title: 'Colección', button: 'Siguiente',
     text: () => 'Aquí está todo lo que se gana en cada estado: oficios, rincones y joyas, y cómo se abre cada uno.',
-    anchor: c => ({ el: [...c.ui.querySelectorAll('.hud-top .hud-btn')].find(b => b.textContent === 'Colección'), side: 'bottom' }),
+    anchor: c => ({ el: c.ui.querySelector('.hud-top .hud-btn.col'), side: 'bottom' }),
   },
   {
     allow: ['help'],
@@ -201,6 +201,8 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
     if (!b) return 'free';
     if (b.classList.contains('msgs')) return 'free';
     if (b.classList.contains('gear')) return 'help';
+    if (b.classList.contains('col')) return 'col';
+    if (b.classList.contains('home')) return 'exit';
     if (b.closest('.hud-top')) return { Mapa: 'exit', Vista: 'view', 'Colección': 'col' }[b.textContent] || 'help';
     if (b.classList.contains('rg')) return 'rings';
     for (const [c, a] of [['undo', 'undo'], ['redo', 'redo'], ['rot', 'rotate'], ['ok', 'place']]) if (b.classList.contains(c) && b.classList.contains('hud-btn')) return a;

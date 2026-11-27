@@ -133,14 +133,16 @@ export function openAjustes(host, C = {}) {
       gana: ['Premios', () => premioHelp()],
       teclas: ['Controles', () => keysHelp()],
     };
-    const GROUPS = [['Ajustes', ['partida', 'partidas', 'config', 'tutorial']], ['Ayuda', ['combos', 'gana', 'teclas']]];
-    const sh = openSheet(host, { title: 'Ajustes y ayuda', size: 'full', body: `<div class="cat2 help set2">
+    // mismo acceso, distintas secciones: en la isla, configuración y ayuda; en el mapa, la partida y el tutorial
+    const GROUPS = C.where === 'isla' ? [['Ajustes', ['config']], ['Ayuda', ['combos', 'gana', 'teclas']]] : [['Ajustes', ['partida', 'partidas', 'config', 'tutorial']]];
+    const allowed = GROUPS.flatMap(g => g[1]);
+    const sh = openSheet(host, { title: C.where === 'isla' ? 'Ajustes y ayuda' : 'Ajustes', size: 'full', body: `<div class="cat2 help set2">
       <nav class="cat-nav">${GROUPS.map(([g, ks]) => `<h6 class="cat-kind">${g}</h6><ul>${ks.map(k => `<li><button class="cat-it" data-p="${k}"><span>${pages[k][0]}</span></button></li>`).join('')}</ul>`).join('')}</nav>
       <section class="help-page tab-body"></section></div>` });
     const page = sh.body.querySelector('.help-page');
-    let now = startOn in pages ? startOn : 'partida';
+    let now = allowed.includes(startOn) ? startOn : allowed[0];
     const show = (k = now) => {
-      now = k; page.innerHTML = `<h3>${pages[k][0]}</h3>${pages[k][1]()}`;
+      now = k; page.innerHTML = `<h3>${pages[k][0]}</h3>${pages[k][1]()}`; page.classList.toggle('wide', k === 'teclas');
       sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', b.dataset.p === k));
       fillSellos(page);
       // Controles: pasar por un grupo de la leyenda levanta sus teclas
