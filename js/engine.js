@@ -602,13 +602,14 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     return { a, terr: [...new Set(e)].sort((x, y) => cnt(y) - cnt(x))[0] };
   }
   function area(t0, terr) {
-    const seen = new Set([key(t0.q, t0.r)]), tiles = [], stack = [t0], crossed = new Set();
+    const seen = new Set([key(t0.q, t0.r)]), tiles = [], stack = [t0], crossed = new Set(), bridges = [];
     let pieces = 0, open = 0, links2 = 0;
     // cruza la pieza: sigue por sus vecinas que dan ese terreno hacia ella
     const cross = n => {
       const br = bridgeOf(n); if (!br || br.terr !== terr) return;
       const ak = key(br.a.q, br.a.r); if (crossed.has(ak)) return; crossed.add(ak);
       const own = new Set(br.a.cells.map(c => key(c.q, c.r)));
+      bridges.push(...br.a.cells);
       for (const c of br.a.cells) DIRS.forEach(([dq, dr], j) => {
         const mk = key(c.q + dq, c.r + dr); if (own.has(mk)) return;
         const m = tileAt(c.q + dq, c.r + dr);
@@ -631,7 +632,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
         if (!seen.has(nk)) { seen.add(nk); stack.push(n); }
       });
     }
-    return { tiles, size: tiles.length, pieces, links: links2 / 2, open };
+    return { tiles, size: tiles.length, pieces, links: links2 / 2, open, bridges };
   }
 
   // ---------- evoluciones ----------
@@ -765,7 +766,10 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
       }
       // las losetas que quedan unidas a esta por orillas iguales (se «prenden» en la vista previa)
       const lk = new Map();
-      for (const k of matches) for (const t of area(sim, edges[k]).tiles) if (t !== sim && !lk.has(key(t.q, t.r))) lk.set(key(t.q, t.r), { q: t.q, r: t.r, t: edges[k] });
+      // (también a través de una pieza grande del mismo terreno, que hace de puente: ella se prende y lo de su otro lado)
+      const terrs = new Set(matches.map(k => edges[k]));
+      DIRS.forEach(([dq, dr], k) => { const n = tileAt(q + dq, r + dr); if (n && !n.ghost && n.edges[(k + 3) % 6] === 'x' && bridgeOf(n)?.terr === edges[k]) terrs.add(edges[k]); });
+      for (const tt of terrs) { const a = area(sim, tt); for (const t of [...a.tiles, ...a.bridges]) if (t !== sim && !lk.has(key(t.q, t.r))) lk.set(key(t.q, t.r), { q: t.q, r: t.r, t: tt }); }
       linked = [...lk.values()];
       const tk = c => key(c.q, c.r);
       // nuevas: de una clase que antes no estaba lista en ninguna de esas losetas
