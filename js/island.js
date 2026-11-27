@@ -542,7 +542,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     tipAt = x?.id || null;
     container.style.cursor = x ? 'pointer' : '';
     if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'isla-tip'; container.appendChild(tipEl); }
-    if (x) { tipEl.innerHTML = `${x.name}<small>${x.tier === 'j' ? 'Joya' : 'Rincón'} · clic para ver su historia</small>`; tipEl.style.left = mouse.x + 'px'; tipEl.style.top = mouse.y + 'px'; }
+    if (x) { tipEl.innerHTML = `<span class="tier t-${x.tier}">${x.tier === 'j' ? 'Joya' : 'Rincón'}</span>${x.name}`; tipEl.style.left = mouse.x + 'px'; tipEl.style.top = mouse.y + 'px'; }
     tipEl.classList.toggle('on', !!x);
   }
   function viewTap(cell) {
