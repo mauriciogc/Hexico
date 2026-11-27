@@ -1350,3 +1350,10 @@
 .il-tag{z-index:15;font-size:13px;padding:4px 10px;opacity:.92}
 .il-tag.hl{font-size:16px;padding:7px 14px;opacity:1;z-index:16}
 .photo-bar .hint:empty{display:none}
+/* barrita de ver la isla: el dato en dos renglones (cabe más) y los enlaces más juntos */
+.go-peek{gap:14px}
+.go-peek.view-bar{gap:14px}
+.go-peek .vb-info{display:flex;flex-direction:column;line-height:1.15;padding-right:14px;margin-right:2px;border-right:1.5px solid var(--paper-3)}
+.go-peek .vb-info small{font-size:12.5px;font-weight:600;color:var(--ink-3)}
+.go-peek .vb-info b{font-size:18px}
+.go-peek .go-link{font-size:16px;padding:6px 2px}

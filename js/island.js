@@ -627,7 +627,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     updateGhost();
   });
   world.on('tap', (cell, e) => {
-    if (VIEW || looking) return viewTap(cell);
+    // al ver la isla, un clic en ella (sin arrastrar) cierra las hojas de lado (En tu isla, Vista)
+    if (VIEW || looking) { const open = container.querySelectorAll('.sheet-wrap.modeless'); if (open.length) { open.forEach(w => w._close?.()); return; } return viewTap(cell); }
     sfx.unlock();
     activeIsland = api;
     if (e?.button === 2) { if (!tut || tut.allows('rotate')) rotate(1); return; }

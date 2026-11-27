@@ -709,7 +709,7 @@ export function createHud(root, style, world, cb) {
     m.querySelector('[data-new]').onclick = () => leave(onNew);
     // Ver tu isla: el resumen se esconde y la cámara queda libre (arrastrar gira, rueda acerca); abajo, una barrita
     // para volver al resumen u otra isla. Esc también regresa al resumen.
-    const peek = h('div', 'go-peek', `<span><b>${fmt(stats.score)}</b> puntos · ${titles[stats.stars] || titles[0]}</span><button class="go-link" data-list>En tu isla</button><button class="go-link" data-vista>Vista</button><button class="go-link" data-photo>Modo foto</button><button class="go-link" data-back>Ver resumen</button><button class="go-b sm" data-new2>Otra isla</button>`);
+    const peek = h('div', 'go-peek', `<span class="vb-info"><small>${titles[stats.stars] || titles[0]}</small><span><b>${fmt(stats.score)}</b> puntos</span></span><button class="go-link" data-list>En tu isla</button><button class="go-link" data-vista>Vista</button><button class="go-link" data-photo>Modo foto</button><button class="go-link" data-back>Ver resumen</button><button class="go-b sm" data-new2>Otra isla</button>`);
     bg.appendChild(peek);
     // mientras se ve la isla, las joyas y rincones dicen su nombre y con clic abren su ficha (stats.onLook)
     const look = on => { bg.classList.toggle('peek', on); if (on) world.recenter?.(); stats.onLook?.(on); };
@@ -740,7 +740,7 @@ export function createHud(root, style, world, cb) {
     viewBar(info, onExit) {
       ui.classList.add('ended', 'viewing');
       const fmt = n => (n || 0).toLocaleString('es-MX');
-      const bar = h('div', 'go-peek view-bar', `<span>Tu isla guardada · <b>${fmt(info.score)}</b> puntos · ${info.placed} losetas</span><button class="go-link" data-list>En tu isla</button><button class="go-link" data-vista>Vista</button><button class="go-link" data-photo>Modo foto</button><button class="go-link" data-x>Volver al mapa</button>`);
+      const bar = h('div', 'go-peek view-bar', `<span class="vb-info"><small>Tu isla guardada</small><span><b>${fmt(info.score)}</b> puntos · ${info.placed} losetas</span></span><button class="go-link" data-list>En tu isla</button><button class="go-link" data-vista>Vista</button><button class="go-link" data-photo>Modo foto</button><button class="go-link" data-x>Volver al mapa</button>`);
       ui.appendChild(bar); bar.querySelector('[data-x]').onclick = onExit;
       bar.querySelector('[data-photo]').onclick = () => photoMode(info.state);
       bar.querySelector('[data-list]').onclick = () => info.onList?.();
