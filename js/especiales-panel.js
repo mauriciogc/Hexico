@@ -14,6 +14,7 @@ import { LOCK } from './iconos.js';
 import { sfx } from './sfx.js';
 import * as store from './store.js';
 import { GENERIC } from './buildings.js';
+import { historiaDe } from './historias.js';
 // descripción de cada oficio (la del catálogo de genéricos, sin la «Propuesta» de puntos)
 const ODESC = Object.fromEntries(GENERIC.flatMap(([, , list]) => list.map(([id, , t]) => [id, t.split(' Propuesta')[0]])));
 
@@ -71,19 +72,23 @@ export async function revealPiece(host, world, state, kind, id) {
 }
 // tarjeta de presentación (también para la primera evolución: antes → después). Detrás, ondas de hexágono.
 export function showReveal(host, opts) { return enqueue(() => revealNow(host, opts)); }
+// ficha de una pieza puesta en la isla (clic sobre ella): foto, qué es y su historia
+export function showFicha(host, state, x, img) {
+  return revealNow(host, { tag: x.tier === 'j' ? 'Joya' : 'Rincón', tier: x.tier, name: x.name, img, text: x.desc || '', story: historiaDe(state, x.id), btn: 'Cerrar' });
+}
 // candado en dos piezas (arco y cuerpo) para que se rompa
 const LOCK_BREAK = `<div class="rv-lock"><svg class="sh" viewBox="0 0 48 48"><path d="M16 24v-7a8 8 0 0 1 16 0v7" fill="none" stroke="#4a3a2a" stroke-width="5" stroke-linecap="round"/></svg>
   <svg class="bd" viewBox="0 0 48 48"><rect x="9" y="22" width="30" height="21" rx="5" fill="#4a3a2a"/><circle cx="24" cy="31" r="3.2" fill="#fffaf0"/><path d="M24 33v4" stroke="#fffaf0" stroke-width="2.6" stroke-linecap="round"/></svg>
   <i></i><i></i><i></i><i></i><i></i><i></i></div>`;
-function revealNow(host, { tag, tier = 'r', name, img = '', before = '', text = '', how = '', locked = false }) {
+function revealNow(host, { tag, tier = 'r', name, img = '', before = '', text = '', how = '', story = '', btn = '¡Qué bien!', locked = false }) {
   return new Promise(done => {
     const el = document.createElement('div');
     el.className = 'reveal';
-    el.innerHTML = `<div class="rv-hexes"><i></i><i></i><i></i></div><div class="rv-card${before ? ' wide' : ''}">
+    el.innerHTML = `<div class="rv-hexes"><i></i><i></i><i></i></div><div class="rv-card${before ? ' wide' : ''}${story ? ' ficha' : ''}">
         <div class="rv-img${before ? ' pair' : ''}${locked && img ? ' locked' : ''}">${locked && img ? LOCK_BREAK : ''}${before ? `<img class="b" src="${before}" alt=""><svg class="arrow" viewBox="0 0 24 24"><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ''}${img ? `<img class="a" src="${img}" alt="">` : ''}</div>
         <span class="tier t-${tier}">${tag}</span>
-        <h3>${name}</h3>${text ? `<p>${text}</p>` : ''}${how ? `<p class="how">${how}</p>` : ''}
-        <button class="hud-btn wide">¡Qué bien!</button></div>`;
+        <h3>${name}</h3>${text ? `<p>${text}</p>` : ''}${how ? `<p class="how">${how}</p>` : ''}${story ? `<section class="ci-story"><h5>Historia</h5><p>${story}</p></section>` : ''}
+        <button class="hud-btn wide">${btn}</button></div>`;
     host.appendChild(el);
     requestAnimationFrame(() => el.classList.add('on'));
     // el candado: tiembla, se rompe y la pieza se pinta
@@ -187,6 +192,7 @@ export function openEspeciales(host, state) {
     info.innerHTML = `<div class="ci-head"><span class="tier t-${x.tier}">${ONE[x.tier]}</span><span class="state ${x.open ? 'ok' : ''}">${x.open ? 'Abierto' : `${LOCK}Cerrado`}</span></div>
       <h3>${x.name}</h3>
       ${x.desc ? `<p class="desc">${x.desc}</p>` : ''}
+      ${historiaDe(state, x.id) ? `<section class="ci-story"><h5>Historia</h5><p>${historiaDe(state, x.id)}</p></section>` : ''}
       ${x.rule ? `<div class="ci-box"><h5>Suma</h5><p>${x.rule}</p></div>` : ''}
       <div class="ci-box${x.open ? '' : ' how'}"><h5>${x.open ? 'Cómo sale en la isla' : 'Cómo se abre'}</h5><p>${how}</p>
         ${x.tier === 'j' && !x.open ? `<div class="meter"><i style="--p:${pct}%"></i><span>${starsTotal} de ${x.stars} estrellas en ${state}</span></div>` : ''}</div>

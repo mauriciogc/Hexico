@@ -1298,3 +1298,14 @@
 .go-peek.view-bar{opacity:1;pointer-events:auto;transform:translate(-50%,0);gap:18px}
 .go-peek.view-bar .hint{font-size:13px;color:var(--ink-3)}
 .hud.viewing .msgs,.hud.viewing .msg-pop{display:none}
+
+/* Fichas con historia (Colección y clic sobre una pieza de la isla) */
+.ci-story{padding-top:14px;border-top:1.5px solid var(--paper-3)}
+.ci-story h5{margin:0 0 6px;font-family:var(--display);font-weight:400;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink-3)}
+.cat2 .cat-info .ci-story p,.rv-card .ci-story p{margin:0;font-size:16px;font-weight:500;line-height:1.55;color:var(--ink);text-wrap:pretty}
+.rv-card.ficha{width:min(520px,calc(100% - 32px));max-height:calc(100% - 48px);overflow:auto}
+.rv-card.ficha .ci-story{margin:14px 0 16px;text-align:left}
+/* isla guardada: nombre de la pieza al pasar el ratón */
+.isla-tip{position:absolute;z-index:20;pointer-events:none;padding:6px 12px;border-radius:10px;background:var(--paper,#fffaf0);box-shadow:var(--edge),var(--lift);font-family:var(--display);font-size:15px;color:var(--ink);white-space:nowrap;transform:translate(-50%,calc(-100% - 14px));opacity:0;transition:opacity .15s}
+.isla-tip.on{opacity:1}
+.isla-tip small{display:block;font-family:var(--body);font-size:12px;color:var(--ink-3)}

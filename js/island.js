@@ -526,8 +526,35 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     refresh();
   }
 
+  // Isla guardada: al pasar el ratón por una joya o un rincón sale su nombre; con clic, su ficha con historia
+  const pieceAt = cell => {
+    let t = cell && game.tiles.get(key(cell[0], cell[1]));
+    if (t?.part) t = game.tiles.get(t.part);
+    const x = t?.rincon && pieceInfo(t.rincon);
+    return x ? { ...x, tier: ESPECIALES[state]?.pro.some(p => p.id === x.id) ? 'j' : 'r' } : null;
+  };
+  let tipEl = null, tipAt = null;
+  const mouse = { x: 0, y: 0 };
+  if (VIEW) container.addEventListener('pointermove', e => { const b = container.getBoundingClientRect(); mouse.x = e.clientX - b.left; mouse.y = e.clientY - b.top; if (tipEl) { tipEl.style.left = mouse.x + 'px'; tipEl.style.top = mouse.y + 'px'; } });
+  function viewHover(cell) {
+    const x = pieceAt(cell);
+    if (x?.id === tipAt) return;
+    tipAt = x?.id || null;
+    container.style.cursor = x ? 'pointer' : '';
+    if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'isla-tip'; container.appendChild(tipEl); }
+    if (x) { tipEl.innerHTML = `${x.name}<small>${x.tier === 'j' ? 'Joya' : 'Rincón'} · clic para ver su historia</small>`; tipEl.style.left = mouse.x + 'px'; tipEl.style.top = mouse.y + 'px'; }
+    tipEl.classList.toggle('on', !!x);
+  }
+  function viewTap(cell) {
+    const x = pieceAt(cell);
+    if (!x) return;
+    sfx.select(); viewHover(null);
+    const img = world.thumbModel(photoKey(x.id), photoMake(x.id), 384);
+    import('./especiales-panel.js').then(P => P.showFicha(container.querySelector('.hud'), state, x, img));
+  }
+
   world.on('hover', cell => {
-    if (VIEW) return;
+    if (VIEW) return viewHover(cell);
     activeIsland = api;
     const v = validCell(cell) ? cell : null;
     if ((v && ghostCell && v[0] === ghostCell[0] && v[1] === ghostCell[1]) || (!v && !ghostCell)) return;
@@ -536,7 +563,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     updateGhost();
   });
   world.on('tap', (cell, e) => {
-    if (VIEW) return;
+    if (VIEW) return viewTap(cell);
     sfx.unlock();
     activeIsland = api;
     if (e?.button === 2) { if (!tut || tut.allows('rotate')) rotate(1); return; }
