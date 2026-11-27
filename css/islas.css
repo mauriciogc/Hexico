@@ -408,7 +408,7 @@
 .ui-pastel .hud-btn.pill.hx{padding:0 22px}
 .ui-pastel .hud-btn.small.hx{--hx:11px;width:46px}
 /* acción: hexágono de loseta (el ancho es 1.15 el alto) */
-.ui-pastel .hud-btn.rot.hx,.ui-pastel .hud-btn.ok.hx,.ui-pastel .hud-btn.undo.hx,.ui-pastel .hud-btn.redo.hx{--hx:25%;width:calc(var(--h-act) * 1.15);height:var(--h-act)}
+.ui-pastel .hud-btn.rot.hx,.ui-pastel .hud-btn.ok.hx,.ui-pastel .hud-btn.undo.hx,.ui-pastel .hud-btn.redo.hx,.ui-pastel .hud-top .hud-btn.hx.gear,.ui-pastel .hud-top .hud-btn.hx.col,.ui-pastel .hud-top .hud-btn.hx.home{--hx:25%;width:calc(var(--h-act) * 1.15);height:var(--h-act)}
 .ui-pastel .hud-btn.ok.hx{--bg:var(--ok);color:var(--paper)}
 .ui-pastel .hud-btn.ok.hx::before{background:#3a6f44}
 .ui-pastel .hud-btn.wide.hx{--hx:18px;--bg:var(--ink);color:var(--paper)}
@@ -1114,7 +1114,7 @@
 .hud-chip .ev{display:flex;align-items:center;gap:5px;font-family:var(--display);font-size:15px;color:var(--ink)}
 .hud-chip .ev svg{width:18px;height:18px;padding:3px;border-radius:50%;background:var(--gold);color:var(--paper)}
 .hud-chip .ev b{font-size:15px;font-weight:400;color:var(--gold-ink)}
-.ui-pastel .hud-btn.view svg,.ui-pastel .hud-btn.gear svg,.ui-pastel .hud-btn.col svg,.ui-pastel .hud-btn.home svg{width:22px;height:22px}
+.ui-pastel .hud-btn.view svg{width:22px;height:22px}
 /* aviso de abajo: mismo cuadrito que el del oficio; se esconde si está el de la vista previa */
 .hud-chip.note{z-index:4}
 .hud-chip.on~.hud-chip.note.on{opacity:0}
