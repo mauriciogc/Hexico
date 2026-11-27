@@ -696,7 +696,7 @@ export function createHud(root, style, world, cb) {
     viewBar(info, onExit) {
       ui.classList.add('ended', 'viewing');
       const fmt = n => (n || 0).toLocaleString('es-MX');
-      const bar = h('div', 'go-peek view-bar', `<span>Tu isla guardada · <b>${fmt(info.score)}</b> puntos · ${info.placed} losetas</span><span class="hint">Arrastra para girar · clic en una joya o un rincón para leer su historia</span><button class="go-link" data-x>Volver al mapa</button>`);
+      const bar = h('div', 'go-peek view-bar', `<span>Tu isla guardada · <b>${fmt(info.score)}</b> puntos · ${info.placed} losetas</span><span class="hint">Clic en una joya o un rincón: su historia</span><button class="go-link" data-x>Volver al mapa</button>`);
       ui.appendChild(bar); bar.querySelector('[data-x]').onclick = onExit;
     },
     log: logMsg, note, noteEvo, setHand, setScore, setRetos, retoDone, tandaDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,

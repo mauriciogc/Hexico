@@ -10,7 +10,7 @@ import { GRANDE_OF } from './cdmx-grandes.js';
 import { enqueue } from './cola.js';
 import { BUILDINGS, PIECES, EVOLUTIONS, DIRS, STATE_RULES } from './engine.js';
 import { openSheet } from './sheet.js';
-import { LOCK } from './iconos.js';
+import { LOCK, CLOSE } from './iconos.js';
 import { sfx } from './sfx.js';
 import * as store from './store.js';
 import { GENERIC } from './buildings.js';
@@ -74,7 +74,7 @@ export async function revealPiece(host, world, state, kind, id) {
 export function showReveal(host, opts) { return enqueue(() => revealNow(host, opts)); }
 // ficha de una pieza puesta en la isla (clic sobre ella): foto, qué es y su historia
 export function showFicha(host, state, x, img) {
-  return revealNow(host, { tag: x.tier === 'j' ? 'Joya' : 'Rincón', tier: x.tier, name: x.name, img, text: x.desc || '', story: historiaDe(state, x.id), btn: 'Cerrar' });
+  return revealNow(host, { tag: x.tier === 'j' ? 'Joya' : 'Rincón', tier: x.tier, name: x.name, img, text: x.desc || '', story: historiaDe(state, x.id), btn: null });
 }
 // candado en dos piezas (arco y cuerpo) para que se rompa
 const LOCK_BREAK = `<div class="rv-lock"><svg class="sh" viewBox="0 0 48 48"><path d="M16 24v-7a8 8 0 0 1 16 0v7" fill="none" stroke="#4a3a2a" stroke-width="5" stroke-linecap="round"/></svg>
@@ -88,7 +88,7 @@ function revealNow(host, { tag, tier = 'r', name, img = '', before = '', text = 
         <div class="rv-img${before ? ' pair' : ''}${locked && img ? ' locked' : ''}">${locked && img ? LOCK_BREAK : ''}${before ? `<img class="b" src="${before}" alt=""><svg class="arrow" viewBox="0 0 24 24"><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ''}${img ? `<img class="a" src="${img}" alt="">` : ''}</div>
         <span class="tier t-${tier}">${tag}</span>
         <h3>${name}</h3>${text ? `<p>${text}</p>` : ''}${how ? `<p class="how">${how}</p>` : ''}${story ? `<section class="ci-story"><h5>Historia</h5><p>${story}</p></section>` : ''}
-        <button class="hud-btn wide">${btn}</button></div>`;
+        ${btn ? `<button class="hud-btn wide">${btn}</button>` : `<button class="sheet-x rv-x" aria-label="Cerrar">${CLOSE}</button>`}</div>`;
     host.appendChild(el);
     requestAnimationFrame(() => el.classList.add('on'));
     // el candado: tiembla, se rompe y la pieza se pinta
@@ -100,7 +100,7 @@ function revealNow(host, { tag, tier = 'r', name, img = '', before = '', text = 
     const close = () => { timers.forEach(clearTimeout); removeEventListener('keydown', key, true); el.classList.remove('on'); setTimeout(() => { el.remove(); done(); }, 300); };
     const key = e => { if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); close(); } };
     addEventListener('keydown', key, true);
-    el.querySelector('button').onclick = close;
+    el.querySelector('.rv-card > button').onclick = close;
     el.addEventListener('pointerdown', e => { if (e.target === el) close(); });
   });
 }
