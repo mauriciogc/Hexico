@@ -108,6 +108,7 @@ export const CROPS = {
   milpa: { name: 'Milpa', soil: '#cdb46c', soilSide: '#b39a52', furrow: '#b89a5a', rowGap: .2, step: .16, fill: .6 },
   nopal: { name: 'Nopalera', soil: '#cbb88e', soilSide: '#b39f74', furrow: '#b8a37a', scatter: 2.6 }, // manchones al azar, como el bosque
   hortaliza: { name: 'Hortalizas', soil: '#a07a52', soilSide: '#87643f', furrow: '#7a5a3a', rowGap: .15, step: .11, fill: .85 },
+  huerta: { name: 'Huerta', soil: '#a08a5a', soilSide: '#87724a', furrow: '#8f7a4e', rowGap: .28, step: .26, fill: .85, noFurrow: true },
   maguey: { name: 'Magueyal', soil: '#d3c193', soilSide: '#bba774', furrow: '#c2ad7e', rowGap: .24, step: .22, fill: .85 },
 };
 
@@ -322,8 +323,8 @@ export function monarchFir(b, x, y, z, sc, r) {
     const yy = y + (.05 + k * .085) * sc, rad = (.105 - k * .027) * sc;
     b.shape('cone6', V(x, yy, z), V(rad, .17 * sc, rad), C('#2f6b55').multiplyScalar(1 + k * .06), { sway: .3 + k * .2 });
     // racimos de mariposas: manchas naranjas pegadas a las ramas
-    const n = k < 2 ? 2 : 1;
-    for (let i = 0; i < n; i++) { const a = r() * 6.28, h = (.02 + r() * .05) * sc, f = (1 - h / (.17 * sc)) * .95; b.shape('oct1', V(x + Math.cos(a) * rad * f, yy + h, z + Math.sin(a) * rad * f), V(.032 * sc, .022 * sc, .032 * sc), C(r() < .5 ? '#f08a24' : '#e8761c'), { sway: .3 }); }
+    const n = k === 0 ? 2 : 1;
+    for (let i = 0; i < n; i++) { const a = r() * 6.28, h = (.02 + r() * .05) * sc, f = (1 - h / (.17 * sc)) * .95; b.shape('ico0', V(x + Math.cos(a) * rad * f, yy + h, z + Math.sin(a) * rad * f), V(.032 * sc, .022 * sc, .032 * sc), C(r() < .5 ? '#f08a24' : '#e8761c'), { sway: .3 }); }
   }
 }
 // ballena: lomo que asoma, o la cola alzada con su chorro
@@ -366,4 +367,55 @@ export function giantCeiba(b, x, y, z, sc, r) {
   const g = C('#3f8a3e');
   b.shape('oct1', V(x, y + .38 * sc, z), V(.15 * sc, .07 * sc, .15 * sc), g, { sway: .3 });
   for (let i = 0; i < 4; i++) { const a = i * 1.57 + r(); b.shape('oct1', V(x + Math.cos(a) * .12 * sc, y + (.34 + r() * .04) * sc, z + Math.sin(a) * .12 * sc), V(.09 * sc, .05 * sc, .09 * sc), g.clone().multiplyScalar(.9 + r() * .2), { sway: .35 }); }
+}
+
+// ---------- evoluciones del banco nacional (27 nov) ----------
+// árbol frutal de huerta: copa redonda baja con frutitas (naranja, manzana roja o aguacate)
+export function fruitTree(b, x, y, z, sc, r) {
+  const fr = ['#f08a24', '#d8402e', '#3f5a2a'][Math.floor(r() * 3)];
+  b.shape('trunk', V(x, y, z), V(.012 * sc, .05 * sc, .012 * sc), C('#6a4a30'));
+  b.shape('oct1', V(x, y + .07 * sc, z), V(.05 * sc, .042 * sc, .05 * sc), C(['#4f8a3e', '#5a9444', '#46803a'][Math.floor(r() * 3)]), { sway: .4 });
+  for (let i = 0; i < 2; i++) { const a = r() * 6.28; b.shape('ico0', V(x + Math.cos(a) * .042 * sc, y + (.06 + r() * .03) * sc, z + Math.sin(a) * .042 * sc), V(.012 * sc, .012 * sc, .012 * sc), C(fr)); }
+}
+// casco de hacienda: patio con barda, casa grande con portal de arcos, capilla con espadaña y chacuaco
+export function haciendaCasco(b, x, y, z, rot, k = 1) {
+  const c = Math.cos(rot), s = Math.sin(rot), P = (dx, dz) => [x + (dx * c + dz * s) * k, z + (-dx * s + dz * c) * k];
+  const WALL = '#f0dfc0', OCHRE = '#d9a066', ROOF = '#c8553d';
+  // barda del patio (cuadrado de .36) con su portón
+  const H = .045 * k, L = .36;
+  for (const [dx, dz, w, d] of [[0, -L / 2, L, .014], [-L / 2, 0, .014, L], [L / 2, 0, .014, L], [-.11, L / 2, .14, .014], [.11, L / 2, .14, .014]]) { const [px, pz] = P(dx, dz); b.shape('box', V(px, y, pz), V(w * k, H, d * k), C(WALL), { rot: E(0, rot, 0) }); }
+  { const [px, pz] = P(0, L / 2); b.shape('box', V(px, y + H, pz), V(.09 * k, .03 * k, .02 * k), C(OCHRE), { rot: E(0, rot, 0) }); }
+  // patio de tierra con fuente
+  { const [px, pz] = P(0, .02); b.shape('box', V(px, y - .003, pz), V(L * k, .008, L * k), C('#e3cfa4'), { rot: E(0, rot, 0) }); b.shape('cyl12', V(px, y, pz), V(.035 * k, .018 * k, .035 * k), C('#d6c6a6')); b.shape('cyl12', V(px, y + .012 * k, pz), V(.025 * k, .006, .025 * k), C('#5fb3c8')); }
+  // casa grande al fondo: dos aguas y portal de arcos hacia el patio
+  { const [px, pz] = P(0, -.12); b.shape('box', V(px, y, pz), V(.3 * k, .1 * k, .09 * k), C(WALL), { rot: E(0, rot, 0) }); b.gable(px, y + .1 * k, pz, .32 * k, .11 * k, .045 * k, C(ROOF), rot); }
+  for (let i = -3; i <= 3; i++) { const [px, pz] = P(i * .045, -.07); b.shape('box', V(px, y, pz), V(.01 * k, .055 * k, .01 * k), C(OCHRE), { rot: E(0, rot, 0) }); }
+  { const [px, pz] = P(0, -.07); b.shape('box', V(px, y + .055 * k, pz), V(.3 * k, .012 * k, .014 * k), C(OCHRE), { rot: E(0, rot, 0) }); }
+  // capilla al lado izquierdo, con espadaña de dos campanas
+  { const [px, pz] = P(-.25, .02); b.shape('box', V(px, y, pz), V(.09 * k, .1 * k, .16 * k), C('#f6ead2'), { rot: E(0, rot, 0) }); b.gable(px, y + .1 * k, pz, .1 * k, .17 * k, .04 * k, C(ROOF), rot + Math.PI / 2); }
+  { const [px, pz] = P(-.25, .1); b.shape('box', V(px, y, pz), V(.08 * k, .19 * k, .02 * k), C('#f6ead2'), { rot: E(0, rot, 0) }); for (const sd of [-1, 1]) { const [bx, bz] = P(-.25 + sd * .02, .104); b.shape('ico0', V(bx, y + .145 * k, bz), V(.01 * k, .012 * k, .01 * k), C('#b8862e')); } }
+  // chacuaco (chimenea de ladrillo) y troje al otro lado
+  { const [px, pz] = P(.26, -.12); b.shape('cyl12', V(px, y, pz), V(.024 * k, .32 * k, .024 * k), C('#b5674a')); b.shape('cyl12', V(px, y + .32 * k, pz), V(.03 * k, .015 * k, .03 * k), C('#9a5038')); }
+  { const [px, pz] = P(.25, .08); b.shape('cyl12', V(px, y, pz), V(.05 * k, .08 * k, .05 * k), C('#d9c08a')); b.shape('cone6', V(px, y + .08 * k, pz), V(.062 * k, .05 * k, .062 * k), C('#b08a4a')); }
+}
+// papel picado: un cordón entre dos puntos con banderitas de colores
+export function papelPicado(b, x0, z0, x1, z1, y) {
+  const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(3, Math.round(L / .045)), rot = Math.atan2(x1 - x0, z1 - z0);
+  const cols = ['#e84a8a', '#2fa3d9', '#f2c230', '#5aa860', '#f07a3a', '#8e5bb5'];
+  for (let i = 1; i < n; i++) { const t = i / n, sag = Math.sin(t * Math.PI) * .02; b.shape('box', V(x0 + (x1 - x0) * t, y - sag - .018, z0 + (z1 - z0) * t), V(.026, .028, .003), C(cols[i % cols.length]), { rot: E(0, rot + Math.PI / 2, 0), sway: .6 }); }
+  for (const [px, pz] of [[x0, z0], [x1, z1]]) b.shape('cyl6', V(px, y - .13, pz), V(.004, .13, .004), C('#6e5640'));
+}
+// canoa de pescador con la red de mariposa alzada (lagos del centro y occidente)
+export function canoaRed(b, x, y, z, rot) {
+  b.shape('box', V(x, y - .008, z), V(.035, .018, .13), C('#6a4a30'), { rot: E(0, rot, 0) });
+  b.shape('box', V(x, y + .002, z), V(.026, .004, .11), C('#8a6644'), { rot: E(0, rot, 0) });
+  const c = Math.cos(rot), s = Math.sin(rot), px = x + s * .02, pz = z + c * .02;
+  b.shape('cyl6', V(px, y, pz), V(.008, .03, .008), C('#e8e0d0'));
+  // las dos alas de la red: aros blancos de malla, abiertos
+  for (const sd of [-1, 1]) { const ax = px + c * .045 * sd, az = pz - s * .045 * sd; b.shape('cyl12', V(ax, y + .06, az), V(.04, .004, .028), C('#f4f2ea'), { rot: E(Math.PI / 2 - .25, rot + Math.PI / 2, sd * .5) }); }
+  b.shape('cyl6', V(px, y + .02, pz), V(.003, .08, .003), C('#8a6c4a'));
+}
+// mata de tule a la orilla del agua
+export function tule(b, x, y, z, sc, r) {
+  for (let i = 0; i < 5; i++) b.shape('cone4', V(x + (r() - .5) * .04 * sc, y, z + (r() - .5) * .04 * sc), V(.006 * sc, (.07 + r() * .05) * sc, .006 * sc), C(i % 2 ? '#6f8f3e' : '#86a04a'), { rot: E((r() - .5) * .4, 0, (r() - .5) * .4), sway: .9 });
 }

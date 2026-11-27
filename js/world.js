@@ -193,7 +193,7 @@ export function createWorld(container, style) {
 
   // La loseta evoluciona (pueblo → villa o ciudad, campo → milpa, agua → chinampa…): se redibuja con brinco y polvo.
   // Las de cultivo cambian la siembra (tile.crop); center = false quita plaza, casco o capilla en las que no son centro.
-  const CROP_UP = { milpa: 'milpa', hortaliza: 'hortaliza', nopal: 'nopal' };
+  const CROP_UP = { milpa: 'milpa', hortaliza: 'hortaliza', nopal: 'nopal', huerta: 'huerta' };
   function setUpgrade(q, r, kind, center = true, animate = true) {
     const rec = tiles.get(key(q, r));
     if (!rec) return;
@@ -637,9 +637,11 @@ export function createWorld(container, style) {
     return url;
   }
   // loseta de un terreno antes y después de evolucionar (para presentar la evolución la primera vez)
+  // las que dependen del cerro lo traen en la loseta (en la foto no hay vecinas)
+  const VIEW_EDGES = { minero: ['hill', 'hill', 'town', 'town', 'town', 'town'], niebla: ['hill', 'forest', 'forest', 'forest', 'forest', 'hill'] };
   function viewEvolution(from, kind, size = 320) {
     const mk = up => {
-      const t = { id: 993, seed: 993, edges: Array(6).fill(from), center: true };
+      const t = { id: 993, seed: 993, edges: VIEW_EDGES[kind] || Array(6).fill(from), center: true };
       if (up) { if (CROP_UP[up]) t.crop = CROP_UP[up]; else t.upgrade = up; }
       const g = new THREE.Group(); tileMeshes(t, g, mats, false);
       return snap(g, tTilt, size, true);

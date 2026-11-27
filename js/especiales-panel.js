@@ -8,7 +8,7 @@ import { STAR } from './hud.js';
 import { selloHTML, fillSellos } from './sellos.js';
 import { GRANDE_OF } from './cdmx-grandes.js';
 import { enqueue } from './cola.js';
-import { BUILDINGS, PIECES, EVOLUTIONS, DIRS, STATE_RULES } from './engine.js';
+import { BUILDINGS, PIECES, EVOLUTIONS, DIRS, STATE_RULES, touchOf, evolutionsOf } from './engine.js';
 import { openSheet } from './sheet.js';
 import { LOCK, CLOSE } from './iconos.js';
 import { sfx } from './sfx.js';
@@ -28,11 +28,11 @@ const ONE = { o: 'Oficio', r: 'Rincón', j: 'Joya', e: 'Evolución' };
 const GROUP = { o: 'Oficios', r: 'Rincones', j: 'Joyas', e: 'Evoluciones' };
 // Evoluciones como receta en el visor: la loseta (o el grupo) antes y después, alternando.
 // Siete losetas: la de en medio (la que se mide) y su anillo, con los terrenos que pide cada evolución.
-const CROP_UP = { milpa: 'milpa', hortaliza: 'hortaliza', nopal: 'nopal' };
+const CROP_UP = { milpa: 'milpa', hortaliza: 'hortaliza', nopal: 'nopal', huerta: 'huerta' };
 function evoRecipe(kind) {
   const E = EVOLUTIONS[kind], F = E.from;
   let ring, grows;
-  if (E.touch) ring = [E.touch, 'grass', 'forest', 'grass', 'grass', 'forest'];
+  if (E.touch) { const tt = touchOf(E), filler = ['grass', 'forest', 'grass', 'forest'].map(x => x === F ? 'water' : x); ring = [tt[0], ...filler.slice(0, 2), tt[1] || filler[2], filler[3], filler[0]]; }
   else if (E.around) ring = [...Array(6)].map((_, i) => i < E.around[1] ? E.around[0] : F);
   else { ring = Array(6).fill(F); if (E.near) ring[3] = E.near[0]; grows = true; }
   const tiles = [{ q: 0, r: 0, t: F }, ...DIRS.map(([q, r], i) => ({ q, r, t: ring[i] }))];
@@ -45,7 +45,7 @@ function evoRecipe(kind) {
 const TNAME = { grass: 'pradera', forest: 'bosque', field: 'campo', water: 'canal', town: 'pueblo', hill: 'cerro' };
 // la fórmula en palabras: «campo + pueblo», «canal + 2 de campo», «5 a 9 de pueblo»
 function evoFormula(E) {
-  if (E.touch) return `${TNAME[E.from]} + ${TNAME[E.touch]}`;
+  if (E.touch) return `${TNAME[E.from]} + ${touchOf(E).map(t => TNAME[t]).join(' y ')}`;
   if (E.around) return `${TNAME[E.from]} + ${E.around[1]} de ${TNAME[E.around[0]]}`;
   const n = E.size[1] > 99 ? `${E.size[0]} o más` : `${E.size[0]} a ${E.size[1]}`;
   return `${n} losetas de ${TNAME[E.from]} unidas${E.near ? ` + junto a ${E.near.filter(t => t !== 'hill').map(t => TNAME[t]).join(' o ')}` : ''}`;
@@ -121,7 +121,7 @@ export function openEspeciales(host, state) {
     ...E.medianos.map(x => ({ ...x, tier: 'r', open: u.has(x.id), rule: PIECES[x.id]?.text, how: x.text, view: GRANDE_OF[x.id] ? { big: GRANDE_OF[x.id], near: NEAR[x.id] } : { model: x.model, links: LINKED.has(x.id), near: NEAR[x.id] } })),
     ...E.pro.map(x => ({ ...x, tier: 'j', open: u.has(x.id), rule: PIECES[x.id]?.text, how: x.text, view: GRANDE_OF[x.id] ? { big: GRANDE_OF[x.id], near: NEAR[x.id] } : { model: x.model, near: NEAR[x.id] } })),
     // evoluciones: no se ganan ni se guardan, se forman en cada isla; van aparte, como referencia
-    ...(STATE_RULES[state]?.evolutions || Object.keys(EVOLUTIONS)).map(k => EVOLUTIONS[k] && ({ id: k, name: EVOLUTIONS[k].name, tier: 'e', open: true, E: EVOLUTIONS[k], view: evoRecipe(k) })).filter(Boolean),
+    ...evolutionsOf(state).map(k => EVOLUTIONS[k] && ({ id: k, name: EVOLUTIONS[k].name, tier: 'e', open: true, E: EVOLUTIONS[k], view: evoRecipe(k) })).filter(Boolean),
   ];
   const pieces = items.filter(x => x.tier !== 'e');
   const nOpen = t => items.filter(x => x.tier === t && x.open).length, nAll = t => items.filter(x => x.tier === t).length;

@@ -7,7 +7,7 @@ import * as store from './store.js';
 import { openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 import { ESTADOS } from './estados.js';
-import { STATE_RULES, EVOLUTIONS, RETOS_N, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
+import { STATE_RULES, EVOLUTIONS, touchOf, RETOS_N, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES, resumen } from './especiales.js';
 import { sellosDe, selloHTML, fillSellos } from './sellos.js';
 import { STAR } from './hud.js';
@@ -29,7 +29,7 @@ export function openAjustes(host, C = {}) {
     const row = k => {
       const E = EVOLUTIONS[k];
       let f;
-      if (E.touch) f = `${tchip(E.from)}<i>+</i>${tchip(E.touch)}`;
+      if (E.touch) f = `${tchip(E.from)}<i>+</i>${touchOf(E).map(t => tchip(t)).join('<i>+</i>')}`;
       else if (E.around) f = `${tchip(E.from)}<i>+</i>${tchip(E.around[0], E.around[1] + '×')}`;
       else if (E.near) f = `${tchip(E.from, E.size[0] + '–' + E.size[1])}<i>+</i>${E.near.filter(t => TNAME[t] && t !== 'hill').map(t => tchip(t)).join('<i>o</i>')}`;
       else f = tchip(E.from, E.size[0] + '+');

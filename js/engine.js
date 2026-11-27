@@ -24,16 +24,29 @@ export const HAND_SIZE = 3;
 // unidas por orillas de ese terreno (dos losetas se unen si sus orillas de ese terreno se tocan); evolucionan las losetas del grupo
 // donde manda ese terreno. Si el grupo ya tiene una evolucionada de la misma clase (ciudad, nopalera, rancho),
 // lo nuevo crece solo con ella. Una villa que crece a 10 losetas puede volverse ciudad (la ciudad la reemplaza).
+// Banco NACIONAL (27 nov): cada evolución dice en qué estados sale (donde; sin él, en todos) y cada estado escoge
+// las suyas en STATE_RULES.evolutions. touch puede ser un terreno o varios (debe tocar TODOS: la hacienda).
 export const EVOLUTIONS = {
-  villa: { name: 'Villa', from: 'town', points: 15, size: [5, 9], near: ['forest', 'water', 'hill'], text: 'Un pueblo de 5 a 9 losetas, junto a bosque o agua. Al llegar a 10 losetas puede volverse ciudad.' },
+  barrio: { name: 'Barrio', from: 'town', points: 12, size: [3, 4], text: 'Un pueblo de 3 o 4 losetas. Al llegar a 5 puede volverse villa.', donde: ['CDMX', 'PUE', 'OAX', 'QRO', 'GTO', 'MEX', 'TLAX', 'MOR', 'JAL', 'AGS', 'SLP', 'YUC', 'CAMP', 'CHIS'] },
+  villa: { name: 'Villa', from: 'town', points: 15, size: [5, 9], near: ['forest', 'water', 'hill'], over: ['barrio'], text: 'Un pueblo de 5 a 9 losetas, junto a bosque o agua. Al llegar a 10 losetas puede volverse ciudad.' },
   // over: evoluciones que esta puede reemplazar (la villa que crece se vuelve ciudad)
-  city: { name: 'Ciudad', from: 'town', points: 25, size: [10, 999], grows: true, over: ['villa'], text: 'Un pueblo de 10 losetas o más (también una villa que creció).' },
+  city: { name: 'Ciudad', from: 'town', points: 25, size: [10, 999], grows: true, over: ['villa', 'barrio'], text: 'Un pueblo de 10 losetas o más (también una villa que creció).' },
+  minero: { name: 'Pueblo minero', from: 'town', points: 20, touch: 'hill', text: 'Un pueblo que toca cerro: las casas suben y aparece la mina.', donde: ['GTO', 'ZAC', 'GRO', 'HGO', 'SLP', 'CHIH', 'DGO', 'SON', 'MEX'] },
   milpa: { name: 'Milpa', from: 'field', points: 15, touch: 'town', text: 'Un campo que toca un pueblo.' },
-  hortaliza: { name: 'Hortalizas', from: 'field', points: 15, touch: 'water', text: 'Un campo que toca un canal.' },
-  nopal: { name: 'Nopalera', from: 'field', points: 10, size: [8, 999], grows: true, text: 'Un campo de 8 losetas o más.' },
+  hortaliza: { name: 'Hortalizas', from: 'field', points: 15, touch: 'water', text: 'Un campo que toca un canal.', donde: ['CDMX', 'MEX', 'PUE', 'GTO', 'SIN', 'SON', 'BC', 'MOR', 'TLAX', 'QRO'] },
+  nopal: { name: 'Nopalera', from: 'field', points: 10, size: [8, 999], grows: true, text: 'Un campo de 8 losetas o más.', donde: ['CDMX', 'MEX', 'HGO', 'TLAX', 'ZAC', 'SLP', 'PUE', 'AGS', 'GTO', 'QRO'] },
+  huerta: { name: 'Huerta', from: 'field', points: 15, touch: 'forest', text: 'Un campo que toca un bosque: árboles frutales en hileras.', donde: ['MICH', 'CHIH', 'PUE', 'VER', 'JAL', 'NL', 'COAH', 'MEX', 'MOR', 'NAY', 'COL'] },
   rancho: { name: 'Rancho', from: 'grass', points: 10, size: [9, 999], grows: true, text: 'Una pradera de 9 losetas o más.' },
-  chinampa: { name: 'Chinampa', from: 'water', points: 30, around: ['field', 2], text: 'Un canal junto a 2 losetas de campo o más.' },
+  hacienda: { name: 'Hacienda', from: 'grass', points: 20, touch: ['field', 'town'], text: 'Una pradera que toca campo y pueblo: casco, capilla y chacuaco.', donde: ['CDMX', 'HGO', 'TLAX', 'PUE', 'YUC', 'CAMP', 'MOR', 'JAL', 'ZAC', 'GTO', 'QRO', 'SLP', 'AGS', 'MEX', 'MICH', 'OAX', 'DGO', 'CHIH', 'COAH', 'NL'] },
+  monarca: { name: 'Santuario de la monarca', from: 'forest', points: 10, size: [6, 999], grows: true, text: 'Un bosque de 6 losetas o más: los oyameles se llenan de mariposas.', donde: ['MICH', 'MEX'] },
+  niebla: { name: 'Bosque de niebla', from: 'forest', points: 15, touch: 'hill', text: 'Un bosque que toca cerro: bajan las nubes entre los árboles.', donde: ['VER', 'OAX', 'CHIS', 'HGO', 'PUE', 'TAMPS', 'SLP', 'QRO', 'GRO', 'JAL'] },
+  chinampa: { name: 'Chinampa', from: 'water', points: 30, around: ['field', 2], text: 'Un canal junto a 2 losetas de campo o más.', donde: ['CDMX', 'MEX', 'TLAX', 'PUE'] },
+  lago: { name: 'Lago', from: 'water', points: 10, size: [6, 999], grows: true, text: 'Agua de 6 losetas o más: canoas de pescadores, redes y tular.', donde: ['MICH', 'JAL', 'MEX', 'NAY', 'CHIS', 'COAH', 'GTO', 'HGO', 'VER', 'TAB', 'CAMP', 'SLP'] },
 };
+// lo que pide tocar una evolución (lista; vacía si no es de tocar)
+export const touchOf = E => E.touch ? [].concat(E.touch) : [];
+// las evoluciones que salen en un estado (las de su regla; si no tiene, las del banco con ese estado en donde)
+export const evolutionsOf = state => STATE_RULES[state]?.evolutions || Object.keys(EVOLUTIONS).filter(k => !EVOLUTIONS[k].donde || EVOLUTIONS[k].donde.includes(state));
 
 // Encargos: algunas losetas de la mano traen uno («Pueblo 14+»). Al ponerla, el grupo de ese terreno donde
 // quedó tiene que juntar ese número de UNIONES: orillas de ese terreno que coinciden entre dos losetas del
@@ -161,6 +174,13 @@ export const RETOS = {
     { id: 'ciudad', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz una ciudad' : `Haz ${n} ciudades`, have: g => upGroups(g, 'city'), when: has('city') },
     { id: 'nopalera', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz una nopalera' : `Haz ${n} nopaleras`, have: g => upGroups(g, 'nopal'), when: has('nopal') },
     { id: 'rancho', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz un rancho' : `Haz ${n} ranchos`, have: g => upGroups(g, 'rancho'), when: has('rancho') },
+    { id: 'barrios', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz un barrio' : `Haz ${n} barrios`, have: g => upGroups(g, 'barrio'), when: has('barrio') },
+    { id: 'haciendas', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz una hacienda' : `Haz ${n} haciendas`, have: g => upCount(g, 'hacienda'), when: has('hacienda') },
+    { id: 'huertas', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz una huerta' : `Haz ${n} huertas`, have: g => upCount(g, 'huerta'), when: has('huerta') },
+    { id: 'mineros', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz un pueblo minero' : `Haz ${n} pueblos mineros`, have: g => upCount(g, 'minero'), when: has('minero') },
+    { id: 'nieblas', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz un bosque de niebla' : `Haz ${n} bosques de niebla`, have: g => upCount(g, 'niebla'), when: has('niebla') },
+    { id: 'monarca', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz un santuario de la monarca' : `Haz ${n} santuarios de la monarca`, have: g => upGroups(g, 'monarca'), when: has('monarca') },
+    { id: 'lago', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz un lago' : `Haz ${n} lagos`, have: g => upGroups(g, 'lago'), when: has('lago') },
     { id: 'evoluciones', kind: 'count', need: [5, 6], step: 4, text: n => `Evoluciona ${n} losetas`, have: g => g.evolved },
     { id: 'villaGrande', kind: 'abs', need: [7, 8], step: 1, text: n => `Una villa de ${n} losetas`, have: g => upBiggest(g, 'villa'), when: has('villa') },
     { id: 'ciudadGrande', kind: 'abs', need: [10, 11], step: 2, text: n => `Una ciudad de ${n} losetas`, have: g => upBiggest(g, 'city'), when: has('city') },
@@ -204,7 +224,7 @@ export const retoLeft = () => null; // ya no hay retos con límite de losetas
 export const STATE_RULES = {
   CDMX: {
     buildings: ['tortilleria', 'invernadero', 'lanchas', 'lavaderos', 'cabana', 'truchas', 'tiendita', 'taqueria', 'apiario'],
-    evolutions: ['villa', 'city', 'milpa', 'hortaliza', 'nopal', 'rancho', 'chinampa'],
+    evolutions: ['barrio', 'villa', 'city', 'milpa', 'hortaliza', 'nopal', 'rancho', 'hacienda', 'chinampa'],
     stars: [800, 1500, 2500],
     // CDMX es ciudad: sale más pueblo y menos pradera (así sí se arma una ciudad)
     deck: { base: { grass: 21, forest: 22, field: 20, water: 14, town: 23 }, runs: { grass: 20, forest: 20, field: 19, water: 20, town: 21 } },
@@ -626,7 +646,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
           out.push({ id: kind + '@' + key(center.q, center.r), kind, grow: same, size: a.size, tiles: group.map(c => ({ q: c.q, r: c.r, center: same ? false : c === center })), center: { q: center.q, r: center.r }, points: E.points * group.length });
         } else {
           const nb = neighbors(t.q, t.r);
-          if (E.touch && !nb.some(n => n && !n.ghost && most(n, E.touch))) continue;
+          if (touchOf(E).some(x => !nb.some(n => n && !n.ghost && most(n, x)))) continue;
           if (E.around && nb.filter(x => x && !x.ghost && most(x, E.around[0])).length < E.around[1]) continue;
           out.push({ id: kind + '@' + k, kind, tiles: [{ q: t.q, r: t.r, center: true }], center: { q: t.q, r: t.r }, points: E.points });
         }
@@ -731,10 +751,10 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
       nb.forEach((n, k) => {
         if (!n) return;
         for (const e of evos) {
-          const E = EVOLUTIONS[e.kind], need = E.touch || E.around?.[0];
-          if (!need) continue;
+          const E = EVOLUTIONS[e.kind], need = E.around ? [E.around[0]] : touchOf(E);
+          if (!need.length) continue;
           const onNew = e.tiles.some(c => c.q === q && c.r === r), onN = e.tiles.some(c => c.q === n.q && c.r === n.r);
-          if ((onNew && most(n, need)) || (onN && most(sim, need))) { combos.push(k); break; }
+          if ((onNew && need.some(x => most(n, x))) || (onN && need.some(x => most(sim, x)))) { combos.push(k); break; }
         }
       });
       for (const [t, u, c] of saved.reverse()) { if (u === undefined) delete t.upgrade; else t.upgrade = u; if (c === undefined) delete t.center; else t.center = c; }
