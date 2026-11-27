@@ -631,11 +631,22 @@ export function createHud(root, style, world, cb) {
   }
   // Modo foto: se esconde toda la interfaz (la cámara sigue libre) y queda una barrita con «Tomar foto» y «Salir».
   // La foto es el cuadro de la isla tal cual, en PNG, y se descarga. Espacio toma la foto y Esc sale.
+  // Menú «Vista» al ver una isla (y en modo foto): opciones de cómo se ve, en una hoja de lado sin velo.
+  // Contorno = el mismo ajuste de Configuración; nombres de joyas y rincones (no en modo foto: la foto no los lleva).
+  function vistaMenu(names) {
+    const items = [];
+    if (world.hasInk) items.push({ t: 'Línea de contorno', d: 'La tinta alrededor de todo, estilo ilustración.', get: () => world.ink, set: v => world.setInk(v) });
+    if (names && !ui.classList.contains('photo')) items.push({ t: 'Nombres', d: 'El nombre de cada joya y rincón encima de su pieza.', get: names.get, set: names.set });
+    const sh = openSheet(ui, { title: 'Vista', size: 'narrow', modeless: true, body: `<div class="set-opts">${items.map((x, i) => `<button class="opt big" data-i="${i}"><div><b>${x.t}</b><span>${x.d}</span></div><i class="sw ${x.get() ? 'on' : ''}"></i></button>`).join('')}</div>` });
+    sh.body.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const x = items[b.dataset.i]; x.set(!x.get()); b.querySelector('.sw').classList.toggle('on', !!x.get()); sfx.select(); };
+  }
   function photoMode(state = '') {
     if (ui.classList.contains('photo')) return;
     ui.classList.add('photo');
-    const bar = h('div', 'photo-bar', `<span class="hint">Arrastra para girar · rueda para acercar</span><button class="go-b sm" data-shot>Tomar foto</button><button class="go-link" data-x>Salir</button>`);
+    ui.querySelectorAll('.sheet-wrap').forEach(w => w._close?.());
+    const bar = h('div', 'photo-bar', `<span class="hint" aria-live="polite"></span><button class="go-link" data-vista>Vista</button><button class="go-b sm" data-shot>Tomar foto</button><button class="go-link" data-x>Salir</button>`);
     ui.appendChild(bar);
+    bar.querySelector('[data-vista]').onclick = () => vistaMenu();
     const shot = () => {
       const url = world.photo();
       const d = new Date(), pad = n => String(n).padStart(2, '0');
@@ -644,9 +655,9 @@ export function createHud(root, style, world, cb) {
       a.click();
       sfx.select();
       const fl = h('div', 'photo-flash'); ui.appendChild(fl); setTimeout(() => fl.remove(), 600);
-      const ok = bar.querySelector('.hint'); ok.textContent = 'Foto guardada en Descargas'; clearTimeout(shot.t); shot.t = setTimeout(() => { ok.textContent = 'Arrastra para girar · rueda para acercar'; }, 2200);
+      const ok = bar.querySelector('.hint'); ok.textContent = 'Foto guardada en Descargas'; clearTimeout(shot.t); shot.t = setTimeout(() => { ok.textContent = ''; }, 2200);
     };
-    const exit = () => { ui.classList.remove('photo'); bar.remove(); removeEventListener('keydown', onKey, true); };
+    const exit = () => { ui.querySelectorAll('.sheet-wrap').forEach(w => w._close?.()); ui.classList.remove('photo'); bar.remove(); removeEventListener('keydown', onKey, true); };
     function onKey(e) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); exit(); }
       else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); shot(); }
@@ -673,9 +684,9 @@ export function createHud(root, style, world, cb) {
     const { m } = modal(`<div class="go go2"><div class="go-head">
       <div class="go-stars">${stats.goals.map((g, i) => `<span class="${i < stats.stars ? 'on' : ''}" style="--d:${.9 + i * .35}s">${STAR}<b>${fmt(g)}</b></span>`).join('')}</div>
       <h2 class="go-title">${titles[stats.stars] || titles[0]}</h2>
-      <div class="go-pts${parts.length ? '' : ' solo'}"><div class="go-score"><b>0</b><span>puntos</span></div>
-        ${parts.length ? `<svg class="brace" viewBox="0 0 14 100" preserveAspectRatio="none"><path d="M12 2C6 2 7 8 7 20v18c0 8-2 12-5 12 3 0 5 4 5 12v18c0 12-1 18 5 18" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
-        <ul class="go-parts">${parts.map(([k, t]) => `<li><b>${fmt(B[k])}</b> ${t}</li>`).join('')}</ul>` : ''}</div>
+      <div class="go-pts${parts.length ? '' : ' solo'}"><div class="go-score" style="--fs:${[72, 72, 72, 72, 72, 72, 64, 56][Math.min(7, fmt(stats.score).length)] || 52}px"><b>0</b><span>puntos</span></div>
+        ${parts.length ? `<svg class="brace" viewBox="0 0 100 14" preserveAspectRatio="none"><path d="M2 12C2 6 8 7 20 7h18c8 0 12-2 12-5 0 3 4 5 12 5h18c12 0 18-1 18 5" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
+        <ul class="go-parts">${parts.map(([k, t]) => `<li><b>${fmt(B[k])}</b><span>${t}</span></li>`).join('')}</ul>` : ''}</div>
       <p class="go-recl">${recLine}</p></div>
       <section class="go-sec"><h4>Tu isla</h4><div class="go-nums">${cells.map(([n, t]) => `<div><b>${fmt(n)}</b><span>${t}</span></div>`).join('')}</div></section>
       <section class="go-sec go-col"><h4>Para tu colección</h4>
@@ -698,7 +709,7 @@ export function createHud(root, style, world, cb) {
     m.querySelector('[data-new]').onclick = () => leave(onNew);
     // Ver tu isla: el resumen se esconde y la cámara queda libre (arrastrar gira, rueda acerca); abajo, una barrita
     // para volver al resumen u otra isla. Esc también regresa al resumen.
-    const peek = h('div', 'go-peek', `<span><b>${fmt(stats.score)}</b> puntos · ${titles[stats.stars] || titles[0]}</span><button class="go-link" data-photo>Modo foto</button><button class="go-link" data-back>Ver resumen</button><button class="go-b sm" data-new2>Otra isla</button>`);
+    const peek = h('div', 'go-peek', `<span><b>${fmt(stats.score)}</b> puntos · ${titles[stats.stars] || titles[0]}</span><button class="go-link" data-list>En tu isla</button><button class="go-link" data-vista>Vista</button><button class="go-link" data-photo>Modo foto</button><button class="go-link" data-back>Ver resumen</button><button class="go-b sm" data-new2>Otra isla</button>`);
     bg.appendChild(peek);
     // mientras se ve la isla, las joyas y rincones dicen su nombre y con clic abren su ficha (stats.onLook)
     const look = on => { bg.classList.toggle('peek', on); if (on) world.recenter?.(); stats.onLook?.(on); };
@@ -714,6 +725,8 @@ export function createHud(root, style, world, cb) {
     };
     peek.querySelector('[data-back]').onclick = () => look(false);
     peek.querySelector('[data-photo]').onclick = () => photoMode(stats.state);
+    peek.querySelector('[data-list]').onclick = () => stats.onList?.();
+    peek.querySelector('[data-vista]').onclick = () => vistaMenu(stats.names);
     peek.querySelector('[data-new2]').onclick = () => leave(onNew);
     addEventListener('keydown', function esc(e) { if (!bg.isConnected) return removeEventListener('keydown', esc, true); if (e.key === 'Escape' && bg.classList.contains('peek') && !ui.classList.contains('photo')) { e.stopPropagation(); look(false); } }, true);
     const ex = m.querySelector('[data-exit]');
@@ -727,9 +740,11 @@ export function createHud(root, style, world, cb) {
     viewBar(info, onExit) {
       ui.classList.add('ended', 'viewing');
       const fmt = n => (n || 0).toLocaleString('es-MX');
-      const bar = h('div', 'go-peek view-bar', `<span>Tu isla guardada · <b>${fmt(info.score)}</b> puntos · ${info.placed} losetas</span><button class="go-link" data-photo>Modo foto</button><button class="go-link" data-x>Volver al mapa</button>`);
+      const bar = h('div', 'go-peek view-bar', `<span>Tu isla guardada · <b>${fmt(info.score)}</b> puntos · ${info.placed} losetas</span><button class="go-link" data-list>En tu isla</button><button class="go-link" data-vista>Vista</button><button class="go-link" data-photo>Modo foto</button><button class="go-link" data-x>Volver al mapa</button>`);
       ui.appendChild(bar); bar.querySelector('[data-x]').onclick = onExit;
       bar.querySelector('[data-photo]').onclick = () => photoMode(info.state);
+      bar.querySelector('[data-list]').onclick = () => info.onList?.();
+      bar.querySelector('[data-vista]').onclick = () => vistaMenu(info.names);
     },
     log: logMsg, note, noteEvo, setHand, setScore, setRetos, retoDone, tandaDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
     setUndo(on, redo = false) { undoBtn.classList.toggle('off', !on); redoBtn.classList.toggle('off', !redo); },

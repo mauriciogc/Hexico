@@ -7,6 +7,7 @@ import { ESPECIALES } from './especiales.js';
 import { STYLES } from './styles.js';
 import { createWorld } from './world.js';
 import { createHud } from './hud.js';
+import { openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 import * as box from './store.js';
 import { checkUnlocks, unlocked, markOficio } from './especiales.js';
@@ -476,7 +477,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
         hud.gameOver({
           score: s, stars, goals: game.goals, best: was.newBest, record: Math.max(was.best, s), placed: game.placed, perfects: game.perfects,
           evolved: game.evolved, quests: game.questCount, newPro, onSave: saveFavorite, hasFav: !!box.get(FAV), retos: game.retos, retosN, tanda, nextJoya, gained: stars + tanda, total, state, breakdown: game.breakdown(), buildings: [...game.tiles.values()].filter(t => t.building).length,
-          onLook: on => { looking = on; if (!on) viewHover(null); },
+          onLook: on => { looking = on; world.setCloseUp(on); pieces = null; if (!on) { viewHover(null); endLook(); } }, onList: () => toggleList(), names,
         }, () => newGame(nextSeed()), opts.onExit);
       }, 1400 + res.earned.length * 100);
     }
@@ -538,8 +539,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   const mouse = { x: 0, y: 0 };
   container.addEventListener('pointermove', e => { const b = container.getBoundingClientRect(); mouse.x = e.clientX - b.left; mouse.y = e.clientY - b.top; if (tipEl) { tipEl.style.left = mouse.x + 'px'; tipEl.style.top = mouse.y + 'px'; } });
   function viewHover(cell) {
-    const x = hud.photo ? null : pieceAt(cell);
-    if (x?.id === tipAt) return;
+    const x = hud.photo || labeled(cell) ? null : pieceAt(cell);
+    if ((x?.id || null) === tipAt) return;
     tipAt = x?.id || null;
     container.style.cursor = x ? 'pointer' : '';
     if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'isla-tip'; container.appendChild(tipEl); }
@@ -552,6 +553,68 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     sfx.select(); viewHover(null);
     const img = world.thumbModel(photoKey(x.id), photoMake(x.id), 384);
     import('./especiales-panel.js').then(P => P.showFicha(container.querySelector('.hud'), state, x, img));
+  }
+
+  // Lista «En tu isla» (isla guardada y «Ver tu isla»): hoja de lado, sin velo (la isla se sigue moviendo), con las
+  // joyas y rincones puestos; clic = la cámara va a la pieza y dice su nombre un momento. Rincones repetidos en una
+  // sola fila (×N): cada clic va al siguiente («2 de 3»). «Nombres» (en el menú Vista) los pone encima de todas.
+  let listSheet = null, pieces = null, namesOn = false, flashAt = null, flashT = 0;
+  const labels = new Map();
+  function placedPieces() {
+    if (pieces) return pieces;
+    const by = new Map();
+    for (const [k, t] of game.tiles) {
+      if (!t.rincon || t.part) continue;
+      const x = pieceInfo(t.rincon); if (!x) continue;
+      const cells = [[t.q, t.r], ...[...game.tiles.values()].filter(o => o.part === k).map(o => [o.q, o.r])];
+      if (!by.has(x.id)) by.set(x.id, { ...x, tier: ESPECIALES[state]?.pro.some(p => p.id === x.id) ? 'j' : 'r', at: [], i: 0 });
+      by.get(x.id).at.push(cells);
+    }
+    return (pieces = [...by.values()].sort((a, b) => a.name.localeCompare(b.name, 'es')));
+  }
+  function drawLabels() {
+    const want = new Map();
+    if (looking || VIEW) for (const x of placedPieces()) x.at.forEach((cells, n) => { if (namesOn || (flashAt === x.id + n && performance.now() < flashT)) want.set(x.id + n, { x, cells }); });
+    if (flashAt && performance.now() >= flashT) flashAt = null;
+    for (const [k, l] of labels) if (!want.has(k)) { l.el.remove(); labels.delete(k); }
+    for (const [k, w] of want) {
+      let l = labels.get(k);
+      if (!l) {
+        const el = document.createElement('div'); el.className = 'isla-tip on il-tag';
+        el.innerHTML = `<span class="tier t-${w.x.tier}">${w.x.tier === 'j' ? 'Joya' : 'Rincón'}</span>${w.x.name}`;
+        container.querySelector('.hud').appendChild(el); l = { el, cells: w.cells }; labels.set(k, l);
+      }
+      let px = 0, py = 0, front = true;
+      for (const [q, r] of w.cells) { const p = world.project(q, r, w.cells.length > 1 ? 1.6 : 1.1); px += p.x; py += p.y; front &&= p.front; }
+      l.el.style.left = px / w.cells.length + 'px'; l.el.style.top = py / w.cells.length + 'px'; l.el.style.display = front ? '' : 'none';
+      l.el.classList.toggle('hl', flashAt === k);
+    }
+  }
+  // ¿esa casilla ya tiene su etiqueta encima? (entonces al pasar el ratón no sale otra)
+  const labeled = cell => cell && [...labels.values()].some(l => l.cells.some(([q, r]) => q === cell[0] && r === cell[1]) || l.cells.some(([q, r]) => game.tiles.get(key(cell[0], cell[1]))?.part === key(q, r)));
+  world.onFrame.push(() => { if (labels.size || namesOn || flashAt) drawLabels(); });
+  const names = { get: () => namesOn, set: v => { namesOn = !!v; drawLabels(); } };
+  function closeList() { listSheet?.close(); listSheet = null; }
+  function endLook() { closeList(); namesOn = false; flashAt = null; drawLabels(); }
+  function toggleList() {
+    if (listSheet?.el.isConnected) return closeList();
+    const items = placedPieces(), J = items.filter(x => x.tier === 'j'), R = items.filter(x => x.tier === 'r');
+    const pic = x => { try { return world.thumbModel(photoKey(x.id), photoMake(x.id), 160); } catch { return ''; } };
+    const row = x => `<div class="il-row" data-id="${x.id}"><button class="il-go"><img src="${pic(x)}" alt=""><span><b>${x.name}</b><em>${x.at.length > 1 ? `×${x.at.length}` : ''}</em></span></button><button class="go-link il-f">Ficha</button></div>`;
+    const sec = (t, L) => L.length ? `<h5>${t} · ${L.length}</h5>${L.map(row).join('')}` : '';
+    listSheet = openSheet(container.querySelector('.hud'), { title: 'En tu isla', size: 'mid il-sheet', modeless: true, onClose: () => { listSheet = null; },
+      body: items.length ? sec('Joyas', J) + sec('Rincones', R) : '<p class="il-none">Esta isla no tiene joyas ni rincones.</p>' });
+    for (const r of listSheet.body.querySelectorAll('.il-row')) {
+      const x = items.find(i => i.id === r.dataset.id);
+      r.querySelector('.il-go').onclick = () => {
+        const n = x.i % x.at.length; x.i++;
+        sfx.select(); world.focus(x.at[n], x.at[n].length > 1 ? 11 : 7);
+        flashAt = x.id + n; flashT = performance.now() + 3500; viewHover(null); drawLabels();
+        if (x.at.length > 1) r.querySelector('em').textContent = `${n + 1} de ${x.at.length}`;
+        listSheet.body.querySelectorAll('.il-row').forEach(o => o.classList.toggle('on', o === r));
+      };
+      r.querySelector('.il-f').onclick = () => { sfx.select(); const img = world.thumbModel(photoKey(x.id), photoMake(x.id), 384); import('./especiales-panel.js').then(P => P.showFicha(container.querySelector('.hud'), state, x, img)); };
+    }
   }
 
   world.on('hover', cell => {
@@ -689,7 +752,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   if (VIEW) {
     world.finish?.();
     sel = null; ghostCell = null; world.setMarkers([]); world.setGhostTile(null);
-    hud.viewBar?.({ score: game.score(), stars: game.stars(), placed: game.placed, state }, () => opts.onExit?.());
+    world.setCloseUp(true);
+    hud.viewBar?.({ score: game.score(), stars: game.stars(), placed: game.placed, state, onList: () => toggleList(), names }, () => opts.onExit?.());
   }
   activeIsland = api; // el teclado sirve desde el principio, sin tener que pasar el mouse
   return api;

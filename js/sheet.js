@@ -5,9 +5,10 @@ import { CLOSE } from './iconos.js';
 
 const h = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 
-export function openSheet(host, { title, sub = '', size = 'mid', body = '', onClose } = {}) {
+// modeless: sin velo y la isla se sigue usando (girar, acercar); solo la cierran su tache o Esc
+export function openSheet(host, { title, sub = '', size = 'mid', body = '', onClose, modeless = false } = {}) {
   host.querySelectorAll('.sheet-wrap').forEach(w => w._close?.());
-  const wrap = h('div', 'sheet-wrap');
+  const wrap = h('div', 'sheet-wrap' + (modeless ? ' modeless' : ''));
   const el = h('section', 'sheet ' + size, `
     <header><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="sheet-x hx" aria-label="Cerrar">${CLOSE}</button></header>
     <div class="sheet-body">${body}</div>`);
@@ -22,7 +23,7 @@ export function openSheet(host, { title, sub = '', size = 'mid', body = '', onCl
   };
   const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   addEventListener('keydown', onKey, true);
-  wrap.addEventListener('pointerdown', e => { if (e.target === wrap) close(); });
+  if (!modeless) wrap.addEventListener('pointerdown', e => { if (e.target === wrap) close(); });
   el.querySelector('.sheet-x').onclick = close;
   wrap._close = close;
   return { el, body: el.querySelector('.sheet-body'), close };

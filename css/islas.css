@@ -1233,12 +1233,14 @@
 .go-head{display:flex;flex-direction:column;align-items:center;text-align:center;padding-right:40px;border-right:1.5px solid var(--line);align-self:stretch}
 .go2 .go-stars b{font-family:var(--display);font-weight:400}
 .go2 .go-title{margin:6px 0 8px;font-size:28px}
-.go-pts{display:flex;align-items:center;justify-content:center;gap:16px}
+/* desglose debajo del número (llave horizontal): con cantidades grandes no cabe al lado */
+.go-pts{display:flex;flex-direction:column;align-items:center;gap:6px}
 .go-pts .go-score{text-align:center}
-.go-pts .go-score b{font-size:72px;font-variant-numeric:tabular-nums}
-.go-pts .brace{width:14px;height:104px;color:var(--ink-3);flex:none}
-.go-parts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;text-align:left;font-size:14px;font-weight:500;color:var(--ink-2)}
-.go-parts b{font-family:var(--display);font-weight:400;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.go-pts .go-score b{font-size:var(--fs,72px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.go-pts .brace{width:min(240px,80%);height:14px;color:var(--ink-3);flex:none}
+.go-parts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto auto;column-gap:8px;row-gap:2px;align-items:baseline;text-align:left;font-size:14px;font-weight:500;color:var(--ink-2);white-space:nowrap}
+.go-parts li{display:contents}
+.go-parts b{font-family:var(--display);font-weight:400;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
 .go-recl{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--ink-3)}
 .go-recl b{font-family:var(--display);font-weight:400;color:var(--ink-2)}
 .go-recl b.nw{color:var(--ok);font-size:16px}
@@ -1323,3 +1325,28 @@
 .photo-bar .hint{font-size:13px;font-weight:600;color:var(--ink-3)}
 .photo-flash{position:absolute;inset:0;background:#fff;pointer-events:none;animation:photoFlash .5s ease-out forwards}
 @keyframes photoFlash{from{opacity:.7}to{opacity:0}}
+
+/* Hojas sin velo (lista «En tu isla», menú Vista): la isla sigue respondiendo detrás */
+.sheet-wrap.modeless{pointer-events:none;background:none!important}
+.sheet-wrap.modeless .sheet{pointer-events:auto}
+.hud.photo>.sheet-wrap.modeless{visibility:visible!important}
+/* Lista «En tu isla»: joyas y rincones puestos; clic = ir a la pieza */
+.sheet.il-sheet{width:min(360px,calc(100% - 24px))}
+.il-sheet .sheet-body{padding:0 12px 16px}
+.il-sheet h5{margin:14px 8px 4px;font-family:Baloo,sans-serif;font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+.il-row{display:flex;align-items:center;border-radius:10px}
+.il-row:hover,.il-row.on{background:var(--paper-2)}
+.il-row.on{box-shadow:inset 3px 0 0 var(--gold)}
+.il-go{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:5px 6px;border:none;background:none;text-align:left;cursor:pointer;font:inherit}
+.il-go img{width:48px;height:48px;object-fit:contain;flex:none}
+.il-go span{min-width:0;display:flex;flex-direction:column}
+.il-go b{font-family:var(--display);font-weight:400;font-size:15.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.il-go em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink-3)}
+.il-go em:empty{display:none}
+.il-go:focus-visible,.il-f:focus-visible{outline:2.5px solid var(--gold);outline-offset:-2px;border-radius:8px}
+.il-row .il-f{font-size:13.5px;padding:4px 8px;margin-right:4px;opacity:0;transition:opacity .15s}
+.il-row:hover .il-f,.il-row.on .il-f,.il-f:focus-visible{opacity:1}
+.il-none{margin:16px 8px;font-size:14px;color:var(--ink-3)}
+.il-tag{z-index:15;font-size:13px;padding:4px 10px;opacity:.92}
+.il-tag.hl{font-size:16px;padding:7px 14px;opacity:1;z-index:16}
+.photo-bar .hint:empty{display:none}

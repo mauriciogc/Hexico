@@ -33,6 +33,7 @@ export function createWorld(container, style) {
   else container.classList.add('paper');
   if (style.fog) scene.fog = new THREE.Fog(...style.fog);
   else scene.fog = new THREE.Fog(style.sea.deep, 30, 70);
+  const fog0 = [scene.fog.near, scene.fog.far];
   const camera = new THREE.PerspectiveCamera(34, 1, .1, 200);
   const uniforms = { uTime: { value: 0 } };
   const mats = { land: makeLandMaterial(style, uniforms), water: makeWaterMaterial(style, uniforms) };
@@ -701,7 +702,12 @@ export function createWorld(container, style) {
     const m = Math.hypot(cam.px, cam.pz), lim = frame.ext + 1;
     if (m > lim) { cam.px *= lim / m; cam.pz *= lim / m; }
   }
-  const zoomBy = f => { cam.zoom = Math.min(1.9, Math.max(.45, cam.zoom * f)); };
+  // de cerca: normal hasta .45 de la distancia que encuadra la isla; en modo foto (closeUp) hasta ~2.2 unidades
+  // de distancia, sin importar el tamaño de la isla, para retratar un monumento
+  let closeUp = false, baseDist = 10;
+  const minZoom = () => closeUp ? Math.min(.45, 2.2 / baseDist) : .45;
+  // (si ya está más cerca del límite, p. ej. tras «ir a» una pieza, no brinca: solo no deja acercarse más)
+  const zoomBy = f => { cam.zoom = Math.min(1.9, Math.max(Math.min(minZoom(), cam.zoom), cam.zoom * f)); };
   const handlers = { tap: null, hover: null };
   const ptrs = new Map(); // un solo puntero a la vez (ratón o trackpad)
   let drag = null;
@@ -822,7 +828,9 @@ export function createWorld(container, style) {
     const aspectBoost = camera.aspect < .8 ? 1.25 : 1;
     const hf = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
     // que quepa de alto y también de ancho (en una ventana angosta manda el ancho)
-    const want = Math.max((7 + frame.ext * 2.15) * aspectBoost * (style.camDist ?? 1), (frame.ext + 1.05) / Math.tan(hf)) * cam.zoom;
+    baseDist = Math.max((7 + frame.ext * 2.15) * aspectBoost * (style.camDist ?? 1), (frame.ext + 1.05) / Math.tan(hf));
+    const want = baseDist * cam.zoom;
+    if (scene.fog) { const far = Math.max(0, cam.dist - 18); scene.fog.near = fog0[0] + far * 1.6; scene.fog.far = fog0[1] + far * 2; }
     cam.dist += (want - cam.dist) * Math.min(1, dt * 3);
     cam.tx += (frame.cx + cam.px - cam.tx) * Math.min(1, dt * 2.5);
     cam.tz += (frame.cz + cam.pz - cam.tz) * Math.min(1, dt * 2.5);
@@ -950,6 +958,17 @@ export function createWorld(container, style) {
     zoomBy(f) { zoomBy(f); meter.lastActive = time; },
     pan(dx, dy) { pan(dx, dy); meter.lastActive = time; },
     recenter() { cam.px = cam.pz = 0; cam.zoom = 1; meter.lastActive = time; },
+    // modo foto: deja acercarse mucho más; al salir regresa al límite normal
+    setCloseUp(on) { closeUp = !!on; meter.lastActive = time; },
+    // ir a una pieza (lista «En tu isla»): la cámara viaja a su centro y se acerca a ~d de distancia
+    focus(cells, d = 8) {
+      let x = 0, z = 0; for (const [q, r] of cells) { const w = hexToWorld(q, r); x += w.x; z += w.z; }
+      x /= cells.length; z /= cells.length;
+      cam.zoom = Math.max(2.2 / baseDist, Math.min(1, d / baseDist));
+      const lift = baseDist * cam.zoom * (joyaGs.size ? .13 : .07);
+      cam.px = x - frame.cx - Math.sin(cam.theta) * lift; cam.pz = z - frame.cz - Math.cos(cam.theta) * lift;
+      meter.lastActive = time;
+    },
     get ink() { return inkOn; },
     setInk(on) { inkOn = !!on; localStorage.setItem('islas-tinta', on ? '1' : '0'); meter.lastActive = time; },
     hasInk: !!post,
