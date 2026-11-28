@@ -198,7 +198,10 @@ export function createHud(root, style, world, cb) {
   const tray = h('div', 'hud-tray'); ui.appendChild(tray);
   function openTray(cards) { tray.innerHTML = ''; cards.forEach(c => tray.appendChild(c)); tray.classList.add('on'); hint.classList.add('gone'); }
   function closeTray() { tray.classList.remove('on'); }
-  root.addEventListener('pointerdown', e => { if (!e.target.closest?.('.hud-tray,.more')) closeTray(); });
+  root.addEventListener('pointerdown', e => { if (!e.target.closest?.('.hud-tray,.more')) closeTray(); if (!e.target.closest?.('.bandeja,.uno .mas')) cerrarBandejas(); });
+  // bandejas de rincones/oficios: solo una abierta (except = la que se va a abrir)
+  function cerrarBandejas(except) { hand.querySelectorAll('.bandeja.on').forEach(b => { if (b !== except) { b.classList.remove('on'); b.parentElement.querySelector('.uno .mas')?.setAttribute('aria-expanded', 'false'); } }); }
+  addEventListener('keydown', e => { if (e.key === 'Escape' && hand.querySelector('.bandeja.on')) { e.stopPropagation(); const m = hand.querySelector('.bandeja.on').parentElement.querySelector('.uno .mas'); cerrarBandejas(); m?.focus(); } }, true);
   let lastRincones = [];
   // al girar se llama sin rincones: se quedan los de la última vez (antes desaparecían de la mano)
   function setHand(tiles, buildings, sel, rot, rincones = lastRincones) {
@@ -219,45 +222,70 @@ export function createHud(root, style, world, cb) {
         c.dataset.kind = 'tile'; c.dataset.i = i;
         gT.appendChild(c);
       });
-      // los edificios iguales van en una sola pieza con número; si hay más de 3 tipos, el montón enseña 3
-      // y un «+N» que abre la charola con todos
+      // Rincones y oficios (27 nov, diseño de dev/mano-ideas.html): UNA pieza 3D por grupo (la escogida, la recién
+      // ganada o la primera), con la misma inclinación y sombra que las losetas; si hay más tipos, capas debajo
+      // (como el mazo) y un botón «+N» en su orilla derecha que abre una bandeja con todos. Un solo tipo repetido:
+      // chip oscuro «×N» (no es botón). Una bandeja a la vez.
       const groups = {};
       buildings.forEach((b, i) => { (groups[b] ||= []).push(i); });
       const types = Object.keys(groups), selB = sel?.kind === 'building' ? buildings[sel.index] : null;
-      // el escogido siempre queda a la vista, al frente
-      if (selB) types.sort((a, b) => (a === selB) - (b === selB));
-      const MAXV = 3, shown = types.length > MAXV ? types.slice(-MAXV) : types;
-      const bCard = b => {
-        // sin nombre debajo (se confundía con las etiquetas de la isla): el nombre sale arriba al escogerlo
-        const c = h('button', 'card bld', `<img src="${world.thumbBuilding(b)}" alt="">${groups[b].length > 1 ? `<span class="badge">${groups[b].length}</span>` : ''}`);
-        c.onclick = () => { closeTray(); cb.select('building', groups[b][0]); };
-        c.dataset.kind = 'building'; c.dataset.b = b; c.dataset.i = groups[b][0];
-        c.title = BUILDINGS[b].name + ': ' + BUILDINGS[b].text;
-        return c;
-      };
-      shown.forEach(b => gB.appendChild(bCard(b)));
-      if (types.length > MAXV) {
-        const more = h('button', 'more', '+' + (types.length - MAXV));
-        more.onclick = () => openTray(types.map(bCard));
-        gB.appendChild(more);
-      }
-      hand.dataset.sig = sig + '|' + selB;
-      // rincones ganados (losetas propias del estado): van primero en el montón de la colección, con su modelo
-      // los iguales van en un solo montón (encimados, con su número), como los oficios
       const rGroups = new Map();
       rincones.forEach((r, i) => { if (!rGroups.has(r.rincon)) rGroups.set(r.rincon, { r, idx: [] }); rGroups.get(r.rincon).idx.push(i); });
-      for (const { r, idx } of rGroups.values()) {
-        // rincón: loseta especial del estado; lleva su base dorada para distinguirse de las normales
-        const n = idx.length, src = world.thumbModel('r-' + r.rincon, r.make);
-        const c = h('button', 'card tile rincon' + (r.joya ? ' joya' : '') + (n > 1 ? ' stack' : ''),
-          (n > 1 ? `<img class="under u2" src="${src}" alt="">` : '') + (n > 2 ? `<img class="under u3" src="${src}" alt="">` : '') + `<img src="${src}" alt="">` + (n > 1 ? `<span class="badge">${n}</span>` : ''));
-        c.title = r.name + ': ' + r.text;
-        if (freshR.has(r.rincon)) c.classList.add('fresh');
-        c.dataset.r = r.rincon;
-        c.onclick = () => { closeTray(); c.classList.remove('fresh'); freshR.delete(r.rincon); cb.select('rincon', idx[0]); };
-        c.dataset.kind = 'rincon'; c.dataset.i = idx[0];
-        gR.appendChild(c);
-      }
+      const selR = sel?.kind === 'rincon' ? rincones[sel.index]?.rincon : null;
+      const terrOf = b => BUILDINGS[b].rules.map(r => r.t || r.touch).find(Boolean) || 'town';
+      const oImg = b => world.viewBuilding(b, Array(6).fill(terrOf(b)), 192);
+      const rImg = r => world.thumbModel('r1-' + r.rincon, r.make1 || r.make);
+      const regla = b => BUILDINGS[b].rules.map(r => r.t ? `<i>${TERRAIN_ICON[r.t]}+${r.per}</i>` : r.touch ? `<i>${TERRAIN_ICON[r.touch]}+${r.flat}</i>` : r.bld ? `<i>★+${r.bld}</i>` : r.flat ? `<i>+${r.flat}</i>` : '').join('');
+      // una columna: { el, kind, items: [{ key, img, name, rule, n, pick, extra, fresh }], front, title }
+      const grupo = (el, kind, items, front, title) => {
+        if (!items.length) return;
+        const one = items[front], rest = items.length - 1, hidden = items.filter((_, i) => i !== front).slice(0, 2);
+        const uno = h('div', 'uno');
+        hidden.reverse().forEach((it, j) => uno.insertAdjacentHTML('beforeend', `<img class="capa" src="${it.img}" style="bottom:${(hidden.length - j) * -6}px" alt="">`));
+        const c = h('button', 'card hp1 ' + (one.extra || ''), `<img src="${one.img}" alt="">`);
+        c.title = one.name + ': ' + one.rule.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        c.dataset.kind = kind; c.dataset.i = one.index; if (one.b) c.dataset.b = one.b; if (one.r) c.dataset.r = one.r;
+        if (one.fresh) c.classList.add('fresh');
+        c.onclick = () => { cerrarBandejas(); one.pick(); };
+        uno.appendChild(c);
+        if (rest > 0) {
+          const mas = h('button', 'mas', `+${rest}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 7.5L6 4.5l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+          mas.title = 'Ver todos'; mas.setAttribute('aria-haspopup', 'dialog'); mas.setAttribute('aria-expanded', 'false'); mas.setAttribute('aria-label', `Ver los ${items.length} ${title.toLowerCase()}`);
+          const band = h('div', 'bandeja', `<header><div><h4>${title}</h4></div><button class="cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></header><div class="grid"></div>`);
+          band.setAttribute('role', 'dialog'); band.setAttribute('aria-label', title);
+          const grid = band.querySelector('.grid');
+          items.forEach((it, i) => {
+            const b = h('button', 'it' + (i === front && it.on ? ' esc' : '') + (it.fresh ? ' fresh' : ''), `<img src="${it.img}" alt=""><b class="nm">${it.name}</b><span class="rg">${it.rule}</span>${it.n > 1 ? `<span class="n">×${it.n}</span>` : ''}`);
+            b.onclick = e => { e.stopPropagation(); cerrarBandejas(); it.pick(); };
+            grid.appendChild(b);
+          });
+          const abrir = on => {
+            cerrarBandejas(band);
+            if (on) {
+              const col = el.getBoundingClientRect(), m = mas.getBoundingClientRect(), bw = band.offsetWidth || 440;
+              let left = m.left + m.width / 2 - bw / 2; left = Math.max(12, Math.min(innerWidth - bw - 12, left));
+              band.style.left = (left - col.left) + 'px'; band.style.setProperty('--ax', (m.left + m.width / 2 - left) + 'px');
+              grid.querySelectorAll('.it').forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 40 + i * 30, easing: 'cubic-bezier(.2,1,.35,1)', fill: 'backwards' }));
+            }
+            band.classList.toggle('on', on); mas.setAttribute('aria-expanded', on);
+            if (on) (grid.querySelector('.it.esc') || grid.querySelector('.it'))?.focus({ preventScroll: true });
+          };
+          mas.onclick = e => { e.stopPropagation(); abrir(!band.classList.contains('on')); };
+          band.onclick = e => e.stopPropagation();
+          band.querySelector('.cerrar').onclick = () => { abrir(false); mas.focus(); };
+          uno.appendChild(mas); el.appendChild(band);
+        } else if (one.n > 1) uno.insertAdjacentHTML('beforeend', `<span class="mas solo">×${one.n}</span>`);
+        el.prepend(uno);
+      };
+      const ofItems = types.map(b => ({ key: b, b, index: groups[b][0], img: oImg(b), name: BUILDINGS[b].name, rule: regla(b), n: groups[b].length, on: b === selB, extra: 'tile', pick: () => cb.select('building', groups[b][0]) }));
+      grupo(gB, 'building', ofItems, Math.max(0, ofItems.findIndex(x => x.on)), 'Oficios');
+      const rList = [...rGroups.values()];
+      const rnItems = rList.map(({ r, idx }) => ({ key: r.rincon, r: r.rincon, index: idx[0], img: rImg(r), name: r.name, rule: `<em>${r.text || ''}</em>`, n: idx.length, on: r.rincon === selR, fresh: freshR.has(r.rincon), extra: 'tile rincon' + (r.joya ? ' joya' : ''),
+        pick: () => { freshR.delete(r.rincon); cb.select('rincon', idx[0]); } }));
+      // al frente: la escogida; si no, la recién ganada (para que se vea su brillo); si no, la primera
+      const rFront = rnItems.findIndex(x => x.on) >= 0 ? rnItems.findIndex(x => x.on) : Math.max(0, rnItems.findIndex(x => x.fresh));
+      grupo(gR, 'rincon', rnItems, rFront, 'Rincones');
+      hand.dataset.sig = sig + '|' + selB;
       gR.classList.toggle('empty', !gR.children.length);
       gB.classList.toggle('empty', !gB.children.length);
       hand.querySelectorAll('.card').forEach((c, i) => { c.style.animationDelay = i * 40 + 'ms'; });

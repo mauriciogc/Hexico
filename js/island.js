@@ -214,7 +214,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     return world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, fixed: t.fixed && !t.multi, make: t.rincon ? (t.multi ? makeRincon(t.rincon, t.seed, t.q, t.r, t.rot || 0) : makeRincon(t.rincon, t.seed)) : undefined }, animate);
   }
   // un rincón de la mano visto como loseta (para la vista previa y la miniatura)
-  const rinconTile = (id, i) => ({ id: 'r-' + id + '-' + i, seed: 7, edges: PIECES[id].edges, joya: !RINCONES[id], rincon: id, make: GRANDE_OF[id] && isMulti(id) ? photoMake(id) : makeRincon(id, 7) });
+  // make1: su versión de una loseta (la mano la enseña así, como las losetas; en la isla se pone grande)
+  const rinconTile = (id, i) => ({ id: 'r-' + id + '-' + i, seed: 7, edges: PIECES[id].edges, joya: !RINCONES[id], rincon: id, make: GRANDE_OF[id] && isMulti(id) ? photoMake(id) : makeRincon(id, 7), make1: makeRincon(id, 7) });
   const tileLike = () => sel?.kind === 'tile' || sel?.kind === 'rincon';
   const curTile = () => sel?.kind === 'tile' ? game.hand[sel.index] : sel?.kind === 'rincon' && game.rinconHand[sel.index] ? rinconTile(game.rinconHand[sel.index], sel.index) : null;
   const curBuilding = () => sel?.kind === 'building' ? game.buildingHand[sel.index] : null;

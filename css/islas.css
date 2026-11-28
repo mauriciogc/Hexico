@@ -1359,3 +1359,46 @@
 .go-peek .vb-info small{font-size:12.5px;font-weight:600;color:var(--ink-3)}
 .go-peek .vb-info b{font-size:18px}
 .go-peek .go-link{font-size:16px;padding:6px 2px}
+
+/* ---------- Mano: rincones y oficios como UNA pieza 3D con «+N» y bandeja (27 nov, de dev/mano-ideas.html) ---------- */
+.hud-hand .grp.rins,.hud-hand .grp.blds{gap:0;padding:0 30px 0 14px}
+.hud-hand .uno{position:relative;width:92px;height:92px}
+.hud-hand .uno .card{position:absolute;left:0;bottom:0;margin:0;z-index:2}
+.hud-hand .uno .capa{position:absolute;left:0;width:92px;height:92px;filter:brightness(.9) saturate(.85) drop-shadow(0 2px 1px rgb(122 101 69/.35));pointer-events:none}
+/* «+N»: botón de papel con flechita, en la orilla derecha a media altura */
+.hud-hand .uno .mas{position:absolute;right:-20px;top:50%;transform:translateY(-50%);z-index:3;height:28px;padding:0 7px 0 9px;gap:1px;border:none;border-radius:999px;display:inline-flex;align-items:center;
+  background:var(--paper);color:var(--ink);font-family:var(--display);font-size:14px;cursor:pointer;pointer-events:auto;box-shadow:0 0 0 1.5px var(--line),0 4px 10px rgb(122 101 69/.24);transition:transform .18s var(--t),box-shadow .18s,background .15s}
+.hud-hand .uno .mas svg{width:12px;height:12px;color:var(--ink-2);transition:transform .2s}
+.hud-hand .uno .mas:hover{background:#fff;transform:translateY(calc(-50% - 2px));box-shadow:0 0 0 1.5px var(--ink-3),0 8px 14px rgb(122 101 69/.28)}
+.hud-hand .uno .mas:active{transform:translateY(-50%) scale(.95);transition-duration:.06s}
+.hud-hand .uno .mas[aria-expanded="true"]{background:var(--gold-soft);box-shadow:0 0 0 2px #f2c14e,0 4px 10px rgb(122 101 69/.24)}
+.hud-hand .uno .mas[aria-expanded="true"] svg{transform:rotate(180deg)}
+.hud-hand .uno .mas:focus-visible{outline:3px solid #f2c14e;outline-offset:2px}
+/* «×N» (un solo tipo repetido, no abre nada): chip oscuro */
+.hud-hand .uno .mas.solo{display:grid;place-items:center;height:24px;padding:0 8px;font-size:13px;cursor:default;background:var(--ink);color:var(--paper);box-shadow:0 0 0 2px var(--paper),0 3px 8px rgb(122 101 69/.25)}
+/* bandeja: papel, línea, sombra con caída; nace del «+N» y su piquito lo apunta */
+.hud-hand .bandeja{position:absolute;bottom:calc(100% + 16px);left:0;width:max-content;max-width:min(560px,92vw);z-index:60;pointer-events:none;opacity:0;transform:translateY(10px) scale(.94);transform-origin:var(--ax,50%) 100%;
+  background:var(--paper);border-radius:22px;box-shadow:0 0 0 1.5px var(--line),0 22px 56px rgb(122 101 69/.32);padding:16px 16px 14px;transition:opacity .16s,transform .18s cubic-bezier(.4,0,.2,1)}
+.hud-hand .bandeja.on{opacity:1;pointer-events:auto;transform:none;transition:opacity .22s,transform .34s cubic-bezier(.2,1.1,.35,1)}
+.hud-hand .bandeja::after{content:"";position:absolute;left:var(--ax,50%);top:100%;width:16px;height:16px;background:var(--paper);box-shadow:1.5px 1.5px 0 0 var(--line);transform:translate(-50%,-8px) rotate(45deg)}
+.hud-hand .bandeja header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin:0 4px 12px}
+.hud-hand .bandeja h4{margin:0;font-family:var(--display);font-weight:400;font-size:18px;line-height:1.1;color:var(--ink)}
+.hud-hand .bandeja header small{display:block;margin-top:2px;font-family:var(--body);font-weight:600;font-size:12.5px;color:var(--ink-2)}
+.hud-hand .bandeja .cerrar{flex:none;width:32px;height:32px;margin:-4px -4px 0 0;border:none;border-radius:999px;background:var(--paper-2);color:var(--ink-2);display:grid;place-items:center;cursor:pointer;transition:background .15s,color .15s}
+.hud-hand .bandeja .cerrar svg{width:18px;height:18px}
+.hud-hand .bandeja .cerrar:hover{background:var(--paper-3);color:var(--ink)}
+.hud-hand .bandeja .grid{display:grid;grid-template-columns:repeat(3,128px);gap:8px}
+.hud-hand .bandeja .it{position:relative;display:flex;flex-direction:column;align-items:center;padding:6px 6px 10px;border:none;border-radius:16px;background:var(--paper-2);box-shadow:inset 0 0 0 1px rgb(203 182 145/.45);cursor:pointer;font:inherit;transition:background .15s,box-shadow .15s}
+.hud-hand .bandeja .it:hover,.hud-hand .bandeja .it:focus-visible{background:#fbf3e2;box-shadow:inset 0 0 0 1.5px var(--line),0 6px 14px rgb(122 101 69/.16);outline:none}
+.hud-hand .bandeja .it:focus-visible{box-shadow:inset 0 0 0 2px #f2c14e}
+.hud-hand .bandeja .it img{width:96px;height:96px;margin:-4px 0 -2px;filter:drop-shadow(0 6px 5px rgb(122 101 69/.3));transition:transform .25s cubic-bezier(.2,1.1,.35,1)}
+.hud-hand .bandeja .it:hover img{transform:translateY(-4px)}
+.hud-hand .bandeja .it .nm{font-family:var(--display);font-weight:400;font-size:13.5px;line-height:1.1;color:var(--ink);text-align:center;max-width:116px;min-height:30px;display:grid;place-items:center}
+.hud-hand .bandeja .it .rg{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 6px;margin-top:3px;font-family:var(--display);font-size:11.5px;color:var(--ink-2);max-width:116px;text-align:center}
+.hud-hand .bandeja .it .rg i{font-style:normal;display:inline-flex;align-items:center;gap:1px}
+.hud-hand .bandeja .it .rg svg{width:14px;height:14px}
+.hud-hand .bandeja .it .rg em{font-style:normal;font-family:var(--body);font-weight:600;font-size:11px;line-height:1.15}
+.hud-hand .bandeja .it .n{position:absolute;top:8px;right:8px;height:20px;padding:0 7px;border-radius:999px;display:grid;place-items:center;background:var(--ink);color:var(--paper);font-family:var(--display);font-size:12px}
+.hud-hand .bandeja .it.esc{background:var(--gold-soft);box-shadow:inset 0 0 0 2px #f2c14e}
+.hud-hand .bandeja .it.fresh{box-shadow:inset 0 0 0 2px #f2c14e,0 0 14px #f2c14e88}
+@media (prefers-reduced-motion: reduce){.hud-hand .bandeja,.hud-hand .bandeja.on{transition:opacity .15s}}
