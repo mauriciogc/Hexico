@@ -2,7 +2,7 @@
 import { BUILDINGS, EVOLUTIONS, QUEST_TERRAINS, QUEST_TILES, QUEST_POINTS, RETO_POINTS, RETOS_N, retoText, retoHave, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES } from './especiales.js';
 import { fillSellos } from './sellos.js';
-import { TERRAIN_ICON, TERRAIN_COLOR, REDO, CHECK, LOCK, BUBBLE, GEAR, MSG_ICON, BOOK, HOME } from './iconos.js';
+import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE, GEAR, MSG_ICON, BOOK, HOME } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 import { enqueue } from './cola.js';
@@ -203,11 +203,9 @@ export function createHud(root, style, world, cb) {
   // al girar se llama sin rincones: se quedan los de la última vez (antes desaparecían de la mano)
   function setHand(tiles, buildings, sel, rot, rincones = lastRincones) {
     lastRincones = rincones;
-    const sig = tiles.map(t => t ? t.id : 0).join() + '|' + buildings.join() + '|' + rincones.map(r => r.rincon).join() + '|' + (sel?.kind === 'building' ? buildings[sel.index] : '') + '|' + (sel?.kind === 'rincon' ? rincones[sel.index]?.rincon : '');
+    const sig = tiles.map(t => t ? t.id : 0).join() + '|' + buildings.join() + '|' + rincones.map(r => r.rincon).join() + '|' + (sel?.kind === 'building' ? buildings[sel.index] : '');
     if (sig !== lastHand) {
       lastHand = sig;
-      // pilas: dónde estaba cada pieza antes de redibujar (para deslizarla a su lugar nuevo, sin brinco)
-      const before = new Map([...hand.querySelectorAll('.card.pz')].map(c => [c.dataset.key, c.getBoundingClientRect().left]));
       gT.innerHTML = ''; gR.innerHTML = ''; gB.innerHTML = '';
       // dos montones: las losetas al centro y los especiales ganados apilados al lado
       tiles.forEach((t, i) => {
@@ -221,49 +219,48 @@ export function createHud(root, style, world, cb) {
         c.dataset.kind = 'tile'; c.dataset.i = i;
         gT.appendChild(c);
       });
-      // Rincones y oficios en PILAS vistas desde arriba (27 nov, prueba «E» de dev/mano-ideas.html): una medalla
-      // por tipo (las iguales juntas, con su número); la de enfrente completa y las de atrás asoman de lado. Al
-      // pasar el ratón, la de atrás sube a la mitad (solo se mueve el dibujo: la zona del ratón se queda quieta);
-      // la escogida pasa al frente deslizándose.
+      // los edificios iguales van en una sola pieza con número; si hay más de 3 tipos, el montón enseña 3
+      // y un «+N» que abre la charola con todos
       const groups = {};
       buildings.forEach((b, i) => { (groups[b] ||= []).push(i); });
       const types = Object.keys(groups), selB = sel?.kind === 'building' ? buildings[sel.index] : null;
-      if (selB) types.sort((a, b) => (b === selB) - (a === selB));
-      const ring = cols => cols.length > 1 ? `conic-gradient(${cols.map((c, i) => `${c} ${i / cols.length * 100}% ${(i + 1) / cols.length * 100}%`).join(',')})` : cols[0];
-      const pz = ({ kind, key, i, n, img, cols, name, text, extra = '', zoom }) => {
-        const c = h('button', 'card pz ' + extra, `<span class="pz-in"><span class="med" style="background:${ring(cols)}"><i style="background-image:url(${img})${zoom ? `;background-size:${zoom}` : ''}"></i></span>${n > 1 ? `<span class="badge">${n}</span>` : ''}</span><span class="pz-tip"><b>${name}</b><span>${text}</span></span>`);
-        c.dataset.kind = kind; c.dataset.key = key; c.dataset.i = i; c.setAttribute('aria-label', name);
+      // el escogido siempre queda a la vista, al frente
+      if (selB) types.sort((a, b) => (a === selB) - (b === selB));
+      const MAXV = 3, shown = types.length > MAXV ? types.slice(-MAXV) : types;
+      const bCard = b => {
+        // sin nombre debajo (se confundía con las etiquetas de la isla): el nombre sale arriba al escogerlo
+        const c = h('button', 'card bld', `<img src="${world.thumbBuilding(b)}" alt="">${groups[b].length > 1 ? `<span class="badge">${groups[b].length}</span>` : ''}`);
+        c.onclick = () => { closeTray(); cb.select('building', groups[b][0]); };
+        c.dataset.kind = 'building'; c.dataset.b = b; c.dataset.i = groups[b][0];
+        c.title = BUILDINGS[b].name + ': ' + BUILDINGS[b].text;
         return c;
       };
-      const pila = (el, cards) => { el.style.setProperty('--len', cards.length); cards.forEach((c, k) => { c.style.setProperty('--pk', k); el.appendChild(c); }); };
-      const terrCols = b => { const t = [...new Set(BUILDINGS[b].rules.map(r => r.t || r.touch).filter(Boolean))]; return t.length ? t.map(x => TERRAIN_COLOR[x] || '#d9982f') : ['#d9982f']; };
-      pila(gB, types.map(b => { const c = pz({ kind: 'building', key: 'b-' + b, i: groups[b][0], n: groups[b].length, img: world.thumbTop('bld', b), cols: terrCols(b), name: BUILDINGS[b].name, text: BUILDINGS[b].text });
-        c.dataset.b = b; c.onclick = () => { closeTray(); cb.select('building', groups[b][0]); }; return c; }));
+      shown.forEach(b => gB.appendChild(bCard(b)));
+      if (types.length > MAXV) {
+        const more = h('button', 'more', '+' + (types.length - MAXV));
+        more.onclick = () => openTray(types.map(bCard));
+        gB.appendChild(more);
+      }
       hand.dataset.sig = sig + '|' + selB;
       // rincones ganados (losetas propias del estado): van primero en el montón de la colección, con su modelo
       // los iguales van en un solo montón (encimados, con su número), como los oficios
       const rGroups = new Map();
       rincones.forEach((r, i) => { if (!rGroups.has(r.rincon)) rGroups.set(r.rincon, { r, idx: [] }); rGroups.get(r.rincon).idx.push(i); });
-      const selR = sel?.kind === 'rincon' ? rincones[sel.index]?.rincon : null;
-      const rList = [...rGroups.values()]; if (selR) rList.sort((a, b) => (b.r.rincon === selR) - (a.r.rincon === selR));
-      pila(gR, rList.map(({ r, idx }) => {
-        // rincón: aro dorado (joya: rosa); la pieza vista desde arriba, recortada en la medalla
-        const c = pz({ kind: 'rincon', key: 'r-' + r.rincon, i: idx[0], n: idx.length, img: world.thumbTop('model', { key: 'r-' + r.rincon, make: r.make }), cols: [r.joya ? '#c06aa8' : '#d9982f'], name: r.name, text: r.text, extra: 'rincon' + (r.joya ? ' joya' : ''), zoom: '150%' });
+      for (const { r, idx } of rGroups.values()) {
+        // rincón: loseta especial del estado; lleva su base dorada para distinguirse de las normales
+        const n = idx.length, src = world.thumbModel('r-' + r.rincon, r.make);
+        const c = h('button', 'card tile rincon' + (r.joya ? ' joya' : '') + (n > 1 ? ' stack' : ''),
+          (n > 1 ? `<img class="under u2" src="${src}" alt="">` : '') + (n > 2 ? `<img class="under u3" src="${src}" alt="">` : '') + `<img src="${src}" alt="">` + (n > 1 ? `<span class="badge">${n}</span>` : ''));
+        c.title = r.name + ': ' + r.text;
         if (freshR.has(r.rincon)) c.classList.add('fresh');
         c.dataset.r = r.rincon;
         c.onclick = () => { closeTray(); c.classList.remove('fresh'); freshR.delete(r.rincon); cb.select('rincon', idx[0]); };
-        return c;
-      }));
+        c.dataset.kind = 'rincon'; c.dataset.i = idx[0];
+        gR.appendChild(c);
+      }
       gR.classList.toggle('empty', !gR.children.length);
       gB.classList.toggle('empty', !gB.children.length);
       hand.querySelectorAll('.card').forEach((c, i) => { c.style.animationDelay = i * 40 + 'ms'; });
-      // las piezas de las pilas que ya estaban: sin la entrada, se deslizan de donde estaban
-      for (const c of hand.querySelectorAll('.card.pz')) {
-        const x0 = before.get(c.dataset.key); if (x0 === undefined) continue;
-        c.style.animation = 'none';
-        const dx = x0 - c.getBoundingClientRect().left;
-        if (Math.abs(dx) > 1) c.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.25,1.08)' });
-      }
     }
     for (const c of hand.querySelectorAll('.card')) {
       const on = sel && c.dataset.kind === sel.kind && (sel.kind === 'building' ? c.dataset.b === buildings[sel.index] : sel.kind === 'rincon' ? c.dataset.r === rincones[sel.index]?.rincon : +c.dataset.i === sel.index);
