@@ -202,14 +202,20 @@ export function createHud(root, style, world, cb) {
   // bandejas de rincones/oficios: solo una abierta (except = la que se va a abrir)
   function cerrarBandejas(except) { hand.querySelectorAll('.bandeja.on').forEach(b => { if (b !== except) { b.classList.remove('on'); b.parentElement.querySelector('.uno .mas')?.setAttribute('aria-expanded', 'false'); } }); }
   addEventListener('keydown', e => { if (e.key === 'Escape' && hand.querySelector('.bandeja.on')) { e.stopPropagation(); const m = hand.querySelector('.bandeja.on').parentElement.querySelector('.uno .mas'); cerrarBandejas(); m?.focus(); } }, true);
-  let lastRincones = [];
+  let lastRincones = [], lastSelB = null, lastSelR = null;
   // al girar se llama sin rincones: se quedan los de la última vez (antes desaparecían de la mano)
   function setHand(tiles, buildings, sel, rot, rincones = lastRincones) {
     lastRincones = rincones;
-    const sig = tiles.map(t => t ? t.id : 0).join() + '|' + buildings.join() + '|' + rincones.map(r => r.rincon).join() + '|' + (sel?.kind === 'building' ? buildings[sel.index] : '');
-    if (sig !== lastHand) {
+    // la mano entera se rehace solo si cambia lo que hay; escoger un oficio o un rincón rehace SOLO su grupo
+    // (para que su pieza pase al frente), sin que lo demás vuelva a entrar
+    const sig = tiles.map(t => t ? t.id : 0).join() + '|' + buildings.join() + '|' + rincones.map(r => r.rincon).join() + '|' + [...freshR].join();
+    const selB = sel?.kind === 'building' ? buildings[sel.index] : null, selR = sel?.kind === 'rincon' ? rincones[sel.index]?.rincon : null;
+    // al frente se queda la última que escogiste (aunque luego escojas una loseta); solo cambia al escoger otra
+    const full = sig !== lastHand, doB = full || (selB && selB !== lastSelB), doR = full || (selR && selR !== lastSelR);
+    if (selB) lastSelB = selB; if (selR) lastSelR = selR;
+    if (full) {
       lastHand = sig;
-      gT.innerHTML = ''; gR.innerHTML = ''; gB.innerHTML = '';
+      gT.innerHTML = '';
       // dos montones: las losetas al centro y los especiales ganados apilados al lado
       tiles.forEach((t, i) => {
         const c = h('button', 'card tile' + (t ? '' : ' empty'));
@@ -222,16 +228,17 @@ export function createHud(root, style, world, cb) {
         c.dataset.kind = 'tile'; c.dataset.i = i;
         gT.appendChild(c);
       });
+    }
+    if (doB || doR) {
       // Rincones y oficios (27 nov, diseño de dev/mano-ideas.html): UNA pieza 3D por grupo (la escogida, la recién
       // ganada o la primera), con la misma inclinación y sombra que las losetas; si hay más tipos, un botón «+N»
       // en su orilla derecha que abre una bandeja con todos (sin capas debajo: solo una pieza). Un solo tipo repetido:
       // chip oscuro «×N» (no es botón). Una bandeja a la vez.
       const groups = {};
       buildings.forEach((b, i) => { (groups[b] ||= []).push(i); });
-      const types = Object.keys(groups), selB = sel?.kind === 'building' ? buildings[sel.index] : null;
+      const types = Object.keys(groups);
       const rGroups = new Map();
       rincones.forEach((r, i) => { if (!rGroups.has(r.rincon)) rGroups.set(r.rincon, { r, idx: [] }); rGroups.get(r.rincon).idx.push(i); });
-      const selR = sel?.kind === 'rincon' ? rincones[sel.index]?.rincon : null;
       const terrOf = b => BUILDINGS[b].rules.map(r => r.t || r.touch).find(Boolean) || 'town';
       const oImg = b => world.viewBuilding(b, Array(6).fill(terrOf(b)), 192);
       const rImg = r => world.thumbModel('r1-' + r.rincon, r.make1 || r.make);
@@ -277,17 +284,20 @@ export function createHud(root, style, world, cb) {
         el.prepend(uno);
       };
       const ofItems = types.map(b => ({ key: b, b, index: groups[b][0], img: oImg(b), name: BUILDINGS[b].name, rule: regla(b), n: groups[b].length, on: b === selB, extra: 'tile', pick: () => cb.select('building', groups[b][0]) }));
-      grupo(gB, 'building', ofItems, Math.max(0, ofItems.findIndex(x => x.on)), 'Oficios');
+      if (doB) { gB.innerHTML = ''; grupo(gB, 'building', ofItems, Math.max(0, types.indexOf(lastSelB)), 'Oficios'); }
       const rList = [...rGroups.values()];
       const rnItems = rList.map(({ r, idx }) => ({ key: r.rincon, r: r.rincon, index: idx[0], img: rImg(r), name: r.name, rule: `<em>${r.text || ''}</em>`, n: idx.length, on: r.rincon === selR, fresh: freshR.has(r.rincon), extra: 'tile rincon' + (r.joya ? ' joya' : ''),
         pick: () => { freshR.delete(r.rincon); cb.select('rincon', idx[0]); } }));
       // al frente: la escogida; si no, la recién ganada (para que se vea su brillo); si no, la primera
-      const rFront = rnItems.findIndex(x => x.on) >= 0 ? rnItems.findIndex(x => x.on) : Math.max(0, rnItems.findIndex(x => x.fresh));
-      grupo(gR, 'rincon', rnItems, rFront, 'Rincones');
+      const rLast = rnItems.findIndex(x => x.r === lastSelR);
+      const rFront = rnItems.findIndex(x => x.on) >= 0 ? rnItems.findIndex(x => x.on) : rnItems.findIndex(x => x.fresh) >= 0 ? rnItems.findIndex(x => x.fresh) : Math.max(0, rLast);
+      if (doR) { gR.innerHTML = ''; grupo(gR, 'rincon', rnItems, rFront, 'Rincones'); }
       hand.dataset.sig = sig + '|' + selB;
       gR.classList.toggle('empty', !gR.children.length);
       gB.classList.toggle('empty', !gB.children.length);
-      hand.querySelectorAll('.card').forEach((c, i) => { c.style.animationDelay = i * 40 + 'ms'; });
+      // entrada escalonada solo cuando se rehace toda la mano; al escoger, la pieza nueva solo aparece suave
+      if (full) hand.querySelectorAll('.card').forEach((c, i) => { c.style.animationDelay = i * 40 + 'ms'; });
+      else [doB && gB, doR && gR].filter(Boolean).forEach(g => g.querySelectorAll('.card').forEach(c => { c.style.animation = 'none'; c.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' }); }));
     }
     for (const c of hand.querySelectorAll('.card')) {
       const on = sel && c.dataset.kind === sel.kind && (sel.kind === 'building' ? c.dataset.b === buildings[sel.index] : sel.kind === 'rincon' ? c.dataset.r === rincones[sel.index]?.rincon : +c.dataset.i === sel.index);
