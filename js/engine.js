@@ -163,7 +163,8 @@ const rotCell = ([q, r], n) => { for (let i = 0; i < ((n % 6) + 6) % 6; i++) [q,
 export const isMulti = id => (PIECES[id]?.cells?.length || 1) > 1;
 export const pieceCells = (id, q, r, rot = 0) => (PIECES[id]?.cells || [[0, 0]]).map(c => { const [dq, dr] = rotCell(c, rot); return { q: q + dq, r: r + dr }; });
 // JOYA_TILES: losetas que da conectar una joya (para que valga la pena ir por ella)
-export const JOYA_TILES = 5, JOYA_AT = 8, JOYA_EVERY = 12, JOYA_DIST = 4, JOYA_NEAR = 2;
+// JOYA_MAX: joyas por isla (27 nov: salían ~10 en islas largas); JOYA_GAP: losetas libres mínimas entre dos joyas
+export const JOYA_TILES = 5, JOYA_AT = 8, JOYA_EVERY = 16, JOYA_DIST = 4, JOYA_NEAR = 2, JOYA_MAX = 4, JOYA_GAP = 4;
 // hacia dónde sale cada joya (grados, 0 = atrás de la isla): enfrente de la anterior, luego a los lados…
 const JOYA_SIDES = [0, 180, 90, 270, 45, 225, 135, 315];
 export const hexDist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
@@ -358,7 +359,13 @@ export const rotateEdges = (edges, n) => edges.map((_, k) => edges[((k - n) % 6 
 export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   // rincones desbloqueados que pueden salir en esta isla
   const rinconPool = (opts.rincones || []).filter(id => RINCONES[id]);
-  const joyaPool = (opts.rincones || []).filter(id => JOYAS[id]);
+  // joyas de esta isla: hasta JOYA_MAX al azar (por semilla) entre las abiertas; primero las que nunca has conectado
+  // (opts.joyasVistas). El tutorial trae la suya fija.
+  const joyaPool = (() => {
+    const open = (opts.rincones || []).filter(id => JOYAS[id]), seen = new Set(opts.joyasVistas || []), rj = rng(seed * 53 + 11);
+    const mix = open.map(id => ({ id, k: (seen.has(id) ? 1 : 0) + rj() })).sort((a, b) => a.k - b.k).map(x => x.id);
+    return mix.slice(0, JOYA_MAX);
+  })();
   const rand = rng(seed);
   const R = STATE_RULES[state] || STATE_RULES.CDMX;
   const forma = FORMAS[opts.forma] ? opts.forma : formaFor(seed, state), F = FORMAS[forma];
@@ -663,7 +670,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
         const n = tileAt(c.q + dq, c.r + dr);
         if (!n) { open++; return; }
         if (n.ghost || n.edges[(k + 3) % 6] !== terr) return;
-        if (anchorOf(n)) { links2 += 2; cross(n); return; } // unión con un tramo de la pieza (se ve de un solo lado)
+        if (anchorOf(n)) { cross(n); return; } // tramo de la pieza: el grupo sigue, pero NO cuenta como unión (27 nov: inflaba los encargos)
         links2++; // cada unión se ve desde sus dos lados
         const nk = key(n.q, n.r);
         if (!seen.has(nk)) { seen.add(nk); stack.push(n); }
@@ -838,6 +845,11 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   // lado que le toca (JOYA_SIDES). Con su propio azar, para no mover el orden de las losetas que salen.
   const wpos = c => ({ x: 1.5 * c.q, z: Math.sqrt(3) * (c.r + c.q / 2) });
   const jDist = opts.joyaDist ?? JOYA_DIST; // el tutorial la pone más cerca
+  // ¿queda a menos de JOYA_GAP de otra joya (escondida o ya conectada)?
+  function nearJoya(fp) {
+    const others = [...g.joyaSpots.flatMap(j => pieceCells(j.id, j.q, j.r)), ...[...g.tiles.values()].filter(t => t.rincon && JOYAS[t.rincon]).flatMap(t => t.cells || [t])];
+    return fp.some(p => others.some(o => hexDist(o, p) <= JOYA_GAP));
+  }
   function spawnJoya() {
     const out = [];
     while (g.joyaCount < joyaPool.length && g.placed >= (g.joyaAt ?? JOYA_AT) + g.joyaCount * JOYA_EVERY) {
@@ -845,7 +857,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
       for (const t of all) for (let dq = -R0; dq <= R0; dq++) for (let dr = -R0; dr <= R0; dr++) {
         const c = { q: t.q + dq, r: t.r + dr }, k = key(c.q, c.r);
         if (seen.has(k)) continue; seen.add(k);
-        if (!g.tiles.has(k) && !g.joyaSpots.some(j => hexDist(j, c) < 3) && nearest(c) === jDist) cells.push(c);
+        if (!g.tiles.has(k) && !nearJoya([c]) && nearest(c) === jDist) cells.push(c);
       }
       const id = joyaPool[g.joyaCount], side = JOYA_SIDES[g.joyaCount % JOYA_SIDES.length] * Math.PI / 180;
       g.joyaCount++;
@@ -858,7 +870,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
           if (seen.has(k)) continue; seen.add(k);
           if (nearest(c) !== jDist + spread) continue;
           const fp = pieceCells(id, c.q, c.r);
-          if (fp.some(p => g.tiles.has(key(p.q, p.r)) || busy.has(key(p.q, p.r)) || g.joyaSpots.some(j => pieceCells(j.id, j.q, j.r).some(o => hexDist(o, p) < 2)))) continue;
+          if (fp.some(p => g.tiles.has(key(p.q, p.r)) || busy.has(key(p.q, p.r))) || nearJoya(fp)) continue;
           if (Math.min(...fp.map(nearest)) !== jDist) continue;
           cells.push(c);
         }

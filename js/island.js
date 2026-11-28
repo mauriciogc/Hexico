@@ -103,7 +103,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     if (VIEW) saved = VIEW;
     const forma = TUTO ? TUTORIAL.forma : opts.forma || (saved ? saved.forma || 'llano' : nextForma());
     if (!TUTO && !VIEW) box.set('forma-ultima-' + state, forma);
-    game = createGame(saved?.seed ?? s, state, TUTO ? TUTORIAL.game : { rincones: [...unlocked(state)], forma });
+    game = createGame(saved?.seed ?? s, state, TUTO ? TUTORIAL.game : { rincones: [...unlocked(state)], forma, joyasVistas: box.getJSON('joyas-conectadas', []) });
     const resumed = !!saved && game.load(saved);
     hud.setRules(game.rules.buildings, game.rules.evolutions, () => {
       // las piezas de ejemplo de «Premios» en la Ayuda: el primer oficio, rincón y joya del estado
