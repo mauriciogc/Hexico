@@ -7,7 +7,7 @@ import * as store from './store.js';
 import { openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 import { ESTADOS } from './estados.js';
-import { STATE_RULES, EVOLUTIONS, touchOf, RETOS_N, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
+import { STATE_RULES, EVOLUTIONS, BUILDINGS, OFICIO_NEED, touchOf, RETOS_N, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES, resumen } from './especiales.js';
 import { sellosDe, selloHTML, fillSellos } from './sellos.js';
 import { STAR } from './hud.js';
@@ -29,18 +29,22 @@ export function openAjustes(host, C = {}) {
     const row = k => {
       const E = EVOLUTIONS[k];
       let f;
-      if (E.touch) f = `${tchip(E.from)}<i>+</i>${touchOf(E).map(t => tchip(t)).join('<i>+</i>')}`;
+      if (E.oficio) f = `${kchip(BUILDINGS[E.oficio].name)}<i>+</i>${E.need === 'pieza' ? kchip(OFICIO_NEED + ' piezas vecinas') : kchip(OFICIO_NEED + '× ' + EVOLUTIONS[E.need].name.toLowerCase())}`;
+      else if (E.by && !E.touch) f = `${tchip(E.from)}<i>+</i>${kchip(BUILDINGS[E.by].name)}`;
+      else if (E.touch) f = `${tchip(E.from)}<i>+</i>${touchOf(E).map(t => tchip(t)).join('<i>+</i>')}${E.by ? `<i>o</i>${kchip(BUILDINGS[E.by].name)}` : ''}`;
       else if (E.around) f = `${tchip(E.from)}<i>+</i>${tchip(E.around[0], E.around[1] + '×')}`;
       else if (E.near) f = `${tchip(E.from, E.size[0] + '–' + E.size[1])}<i>+</i>${E.near.filter(t => TNAME[t] && t !== 'hill').map(t => tchip(t)).join('<i>o</i>')}`;
       else f = tchip(E.from, E.size[0] + '+');
       const img = C.world?.viewEvolution(E.from, k, 160).after;
       return `<li>${img ? `<img src="${img}" alt="">` : `<span class="pic">${HEXI(TCOL[E.from] || '#ddd')}</span>`}<div><b>${E.name} <em>+${E.points}${E.size ? ' c/u' : ''}</em></b><div class="fx">${f}</div><span>${E.text}</span></div></li>`;
     };
-    const mix = helpEvos.filter(k => EVOLUTIONS[k].touch || EVOLUTIONS[k].around || EVOLUTIONS[k].near);
-    const same = helpEvos.filter(k => !mix.includes(k));
+    const ofi = helpEvos.filter(k => EVOLUTIONS[k].oficio || (EVOLUTIONS[k].by && !EVOLUTIONS[k].touch));
+    const mix = helpEvos.filter(k => !ofi.includes(k) && (EVOLUTIONS[k].touch || EVOLUTIONS[k].around || EVOLUTIONS[k].near));
+    const same = helpEvos.filter(k => !mix.includes(k) && !ofi.includes(k));
     return `<p class="note lead">Juntar orillas iguales da puntos. Pero también conviene <b>mezclar</b>: estas combinaciones hacen que una loseta evolucione (brilla y tú decides). Al poner una loseta, la orilla que hace una mezcla útil se marca en <b>dorado</b>.</p>
       <h4>Mezclas</h4><ul class="rows combos">${mix.map(row).join('')}</ul>
-      <h4>Grupos de iguales</h4><ul class="rows combos">${same.map(row).join('')}</ul>`;
+      <h4>Grupos de iguales</h4><ul class="rows combos">${same.map(row).join('')}</ul>
+      ${ofi.length ? `<h4>Con oficios</h4><p class="note">Un oficio transforma a sus vecinas, y con ${OFICIO_NEED} vecinas así, el oficio sube a su versión grande.</p><ul class="rows combos">${ofi.map(row).join('')}</ul>` : ''}`;
   }
   // Premios: igual que Combinaciones (pieza a la izquierda, nombre, fórmula en chips y una línea),
   // con chips de lo que pide: para abrirse (una vez) y para llegar a la isla (cada vez)

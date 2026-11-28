@@ -8,7 +8,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { Builder, hexToWorld } from './models.js';
 import { rng as rnd } from './engine.js';
 import { parkTrees } from './bld-otros.js';
-import { house, WALLS } from './decor-mx.js';
+import { house, WALLS, papelPicado } from './decor-mx.js';
 import { bar } from './bld-kit.js';
 import { cdmxModels } from './cdmx.js';
 
@@ -27,7 +27,7 @@ export const GRANDE_OF = {
   coyotes: 'coyotes7', garibaldi: 'garibaldi7', cu: 'cu7', estadio: 'estadio7', cuicuilco: 'cuicuilco7', insurgentes: 'insurgentes7', arenaMexico: 'arena7',
   morisco: 'morisco7', munecas: 'munecas7',
   tianguis: 'tianguis3', calle: 'calle3', vecindad: 'vecindad3', avenida: 'avenida3', glorieta: 'glorieta3', pulqueria: 'pulqueria3', jardin: 'jardin3',
-  metro: 'metro3', mercadoFlores: 'flores3', trajinera: 'trajinera3',
+  metro: 'metro3', mercadoFlores: 'flores3', trajinera: 'trajinera3', kiosko: 'kiosko3',
 };
 
 export function grandesModels(ctx) {
@@ -188,6 +188,93 @@ export function grandesModels(ctx) {
       strip(b, c.x, c.z, ex, ez, .2, '#cfc6b2'); busy.push({ x: (c.x + ex) / 2, z: (c.z + ez) / 2, r: .14 });
     }
     // lo que queda: casitas o lo que traiga cada orilla
+    barrio(b, T3, busy, r, outer, { n: 2, inset: .6 });
+    g.add(mesh(b));
+    return g;
+  }
+
+  // Kiosko de 3 (28 nov, hecho a mano para su espacio): plaza de cantera en medio del triángulo con el kiosko grande
+  // (escalinata, columnas de hierro, techo verde y linternilla), tres andadores hacia cada loseta con papel picado en
+  // la entrada, jardineras con jacarandas entre ellos, bancas y faroles alrededor, elotero, globero y paseantes;
+  // en las orillas de afuera, casitas (o lo que traiga la vecina).
+  function kiosko3(nb) {
+    const g = new THREE.Group(), b = new Builder(), r = rnd(313);
+    const outer = (q, rr, k) => { const v = nb?.(q + DIRS[k][0], rr + DIRS[k][1], (k + 3) % 6); return v === 'street' ? 'town' : v || 'town'; };
+    floorBlend(g, T3, outer, 3130, 'grass');
+    const cx = .5, cz = .866, P = .6, K = 1.55, CANT = '#e6dcc6', EDGE = '#cfc4ae', GREEN = '#3a8f6a';
+    const busy = [{ x: cx, z: cz, r: P + .06 }];
+    // la plaza con su guarnición
+    b.shape('cyl12', V(cx, T - .004, cz), V(P + .035, .014, P + .035), C(EDGE));
+    b.shape('cyl12', V(cx, T - .002, cz), V(P, .016, P), C(CANT));
+    // andadores: de la plaza al centro de cada loseta y hasta cerca de su orilla de afuera
+    const dirs = T3.map(([q, rr]) => { const c = hexToWorld(q, rr), dx = c.x - cx, dz = c.z - cz, L = Math.hypot(dx, dz); return { a: Math.atan2(dz, dx), ux: dx / L, uz: dz / L, L }; });
+    for (const d of dirs) {
+      const x0 = cx + d.ux * P * .9, z0 = cz + d.uz * P * .9, x1 = cx + d.ux * (d.L + .55), z1 = cz + d.uz * (d.L + .55);
+      strip(b, x0, z0, x1, z1, .2, EDGE, T - .003); strip(b, x0, z0, x1, z1, .16, CANT, T - .001);
+      for (let t = 0; t <= 1; t += .25) busy.push({ x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, r: .14 });
+      // la entrada: dos postes con papel picado sobre el andador
+      const ex = cx + d.ux * (P + .12), ez = cz + d.uz * (P + .12), px = -d.uz * .13, pz = d.ux * .13;
+      papelPicado(b, ex + px, ez + pz, ex - px, ez - pz, T + .15);
+    }
+    // jardineras entre los andadores (hacia donde se juntan dos losetas), con jacaranda, árbol y flores
+    for (let i = 0; i < 3; i++) {
+      const A = dirs[i], B = dirs[(i + 1) % 3];
+      let mx = A.ux + B.ux, mz = A.uz + B.uz; const ml = Math.hypot(mx, mz); mx /= ml; mz /= ml;
+      const x = cx + mx * .92, z = cz + mz * .92, rot = E(0, -Math.atan2(mz, mx), 0);
+      b.shape('box', V(x, T - .004, z), V(.42, .03, .5), C(EDGE), { rot });
+      b.shape('box', V(x, T - .002, z), V(.38, .034, .46), C('#7fae5a'), { rot });
+      for (let k = 0; k < 7; k++) b.shape('box', V(x + (r() - .5) * .3, T + .032, z + (r() - .5) * .34), V(.022, .014, .022), C(['#e84a8a', '#f2c230', '#fbf6ec', '#f08a1c'][k % 4]));
+      jacaranda(b, x + mx * .06 - mz * .1, z + mz * .06 + mx * .1, 1.35, r);
+      parkTree(b, x - mx * .04 + mz * .12, z - mz * .04 - mx * .12, 1.25, r);
+      b.shape('oct1', V(x - mx * .12, T + .045, z - mz * .12), V(.06, .045, .06), C('#5f9e6a'), { sway: .3 });
+      busy.push({ x, z, r: .32 });
+    }
+    // bancas y faroles alrededor de la plaza (entre los andadores)
+    for (let i = 0; i < 9; i++) {
+      const a = dirs[Math.floor(i / 3)].a + (i % 3 - 1) * .55 + 1.05, bx = cx + Math.cos(a) * (P - .07), bz = cz + Math.sin(a) * (P - .07), rot = E(0, -a, 0);
+      if (i % 3 !== 1) {
+        b.shape('box', V(bx, T + .02, bz), V(.024, .012, .13), C(GREEN), { rot });
+        b.shape('box', V(bx + Math.cos(a) * .014, T + .032, bz + Math.sin(a) * .014), V(.006, .034, .13), C(GREEN), { rot });
+      } else {
+        b.shape('cyl6', V(bx, T, bz), V(.007, .2, .007), C('#3a3a46'));
+        b.shape('oct1', V(bx, T + .205, bz), V(.02, .02, .02), C('#fff1b8'));
+      }
+    }
+    // el kiosko
+    b.shape('cyl12', V(cx, T - .004, cz), V(.27 * K, .03, .27 * K), C(EDGE));
+    b.shape('cyl12', V(cx, T, cz), V(.24 * K, .06 * K, .24 * K), C('#fbf4e6'));
+    for (const d of dirs) b.shape('box', V(cx + d.ux * .27 * K, T, cz + d.uz * .27 * K), V(.07 * K, .035 * K, .1 * K), C('#ece2cc'), { rot: E(0, -d.a, 0) });
+    const top = T + .06 * K;
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2, x = cx + Math.cos(a) * .2 * K, z = cz + Math.sin(a) * .2 * K;
+      b.shape('cyl6', V(x, top, z), V(.011, .2 * K, .011), C('#ffffff'));
+      b.shape('box', V(cx + Math.cos(a + .39) * .2 * K, top + .02 * K, cz + Math.sin(a + .39) * .2 * K), V(.15 * K, .025 * K, .006), C(GREEN), { rot: E(0, -a - .39 + Math.PI / 2, 0) });
+    }
+    const roof = top + .2 * K;
+    b.shape('cyl12', V(cx, roof, cz), V(.24 * K, .02 * K, .24 * K), C('#ffffff'));
+    b.shape('cone8', V(cx, roof + .02 * K, cz), V(.27 * K, .13 * K, .27 * K), C(GREEN));
+    b.shape('cyl12', V(cx, roof + .13 * K, cz), V(.04 * K, .05 * K, .04 * K), C('#ffffff'));
+    b.shape('cone8', V(cx, roof + .18 * K, cz), V(.05 * K, .05 * K, .05 * K), C(GREEN));
+    // la banda en el kiosko
+    for (let i = 0; i < 4; i++) { const a = i / 4 * 6.28 + .4; person(b, cx + Math.cos(a) * .1 * K, cz + Math.sin(a) * .1 * K, i + 2, .06 * K); }
+    // elotero con su carrito y globero con sus globos
+    const e = dirs[0], ex = cx + Math.cos(e.a + .8) * (P - .2), ez = cz + Math.sin(e.a + .8) * (P - .2);
+    b.shape('box', V(ex, T + .03, ez), V(.07, .04, .05), C('#f2c230'));
+    for (const s of [-1, 1]) b.shape('cyl6', V(ex + s * .03, T + .012, ez), V(.012, .006, .012), C('#3a3a46'), { rot: E(Math.PI / 2, 0, 0) });
+    b.shape('cone8', V(ex, T + .12, ez), V(.06, .03, .06), C('#e84a8a'));
+    bar(b, V(ex, T + .07, ez), V(ex, T + .12, ez), .003, '#8a8f94');
+    person(b, ex + .05, ez + .03, 1);
+    const gb = dirs[1], gx = cx + Math.cos(gb.a + .8) * (P - .2), gz = cz + Math.sin(gb.a + .8) * (P - .2);
+    person(b, gx, gz, 4);
+    for (let i = 0; i < 6; i++) { const bx = gx + (r() - .5) * .07, bz = gz + (r() - .5) * .07, by = T + .13 + r() * .05; bar(b, V(gx, T + .05, gz), V(bx, by, bz), .0015, '#fbf6ec'); b.shape('oct1', V(bx, by + .014, bz), V(.016, .02, .016), C(['#e84a8a', '#2fa3d9', '#f2c230', '#5aa860', '#f07a3a', '#8e5bb5'][i])); }
+    // paseantes en la plaza y los andadores
+    for (let i = 0; i < 12; i++) {
+      const d = dirs[i % 3], on = i < 6, t = on ? .3 + r() * .5 : P * (.55 + r() * .3);
+      const a = on ? d.a : r() * 6.28, x = cx + Math.cos(a) * (on ? P + t : t) + (on ? -d.uz * (r() - .5) * .1 : 0), z = cz + Math.sin(a) * (on ? P + t : t) + (on ? d.ux * (r() - .5) * .1 : 0);
+      if (!on && Math.hypot(x - cx, z - cz) < .3 * K + .03) continue;
+      person(b, x, z, i);
+    }
+    // lo que queda en las orillas de afuera: casitas o lo que traiga la vecina
     barrio(b, T3, busy, r, outer, { n: 2, inset: .6 });
     g.add(mesh(b));
     return g;
@@ -517,6 +604,7 @@ export function grandesModels(ctx) {
     zocalo4: { name: 'Zócalo · rombo de 4', cells: Z4.cells, make: () => zocaloOn(Z4) },
     zocalo7: { name: 'Zócalo · flor de 7', cells: Z7.cells, make: nb => zocaloOn(Z7, 860, nb) },
     tianguis3: { name: 'Tianguis · rincón de 3', cells: T3, make: nb => tianguis3(nb) },
+    kiosko3: { name: 'Kiosko · rincón de 3', cells: T3, make: nb => kiosko3(nb) },
     angel7: { name: 'Ángel · 7', cells: FLOWER7, make: nb => angel7(nb) },
     bellas7: { name: 'Bellas Artes · 7', cells: FLOWER7, make: nb => bellas7(nb) },
     templo7: { name: 'Templo Mayor · 7', cells: FLOWER7, make: nb => templo7(nb) },

@@ -1,6 +1,6 @@
 // Tutorial: una isla aparte (no toca el progreso de CDMX) con guion obligatorio. Un globo guía jugando; cada paso
 // se cumple haciendo lo que explica: poner mal → deshacer → girar → orillas iguales → mezcla → evolucionar →
-// encargo → rincón → joya → menús. Se puede saltar en cualquier momento; al terminar o saltar se regresa al mapa.
+// oficio que transforma a sus vecinas → encargo → rincón → joya → retos → marcador → menús. Se puede saltar en cualquier momento; al terminar o saltar se regresa al mapa.
 // Las losetas salen preparadas (SCRIPT: engine.js las da en orden) para que cada paso se pueda hacer.
 import { RETO_POINTS, QUEST_TILES, QUEST_POINTS, MATCH_POINTS, JOYA_TILES, RINCONES } from './engine.js';
 import * as box from './store.js';
@@ -8,7 +8,7 @@ import * as box from './store.js';
 const A = (...e) => e;
 // orillas 0..5 (DIRS de engine.js). La isla empieza con una pradera (llano).
 const SCRIPT = [
-  { edges: A('town', 'town', 'field', 'field', 'field', 'town') },          // A: sin pradera: se pone mal a propósito
+  { edges: A('forest', 'forest', 'water', 'water', 'water', 'forest') },   // A: sin pradera ni mezcla (nada dorado): se pone mal a propósito
   { edges: A('grass', 'grass', 'grass', 'town', 'town', 'town') },          // B: se gira hasta que la pradera coincida
   { edges: A('grass', 'grass', 'grass', 'grass', 'grass', 'forest') },      // C: dos orillas iguales a la vez
   { edges: A('field', 'field', 'field', 'field', 'grass', 'grass') },       // D: campo junto al pueblo → milpa
@@ -42,7 +42,7 @@ const STEPS = [
     done: g => g.placed >= 1,
     anchor: () => ({ cell: [0, 0], noPin: true }),
     enter: c => c.select(t => same(t, 0)),
-    check: res => !isScript(res.tile.edges, 0) ? 'Esta vez pon la loseta escogida, la del pueblo' : null,
+    check: res => !isScript(res.tile.edges, 0) ? 'Esta vez pon la loseta escogida, la de bosque y agua' : null,
   },
   {
     allow: ['undo'],
@@ -82,14 +82,15 @@ const STEPS = [
   {
     allow: [],
     id: 'vista', title: 'Mueve la vista',
+    // de una en una, como al girar la loseta: girar → acercarte → alejarte → centrar (el texto cambia al lograr cada una)
     text: c => {
-      const v = c.view, ok = x => x ? '<i class="ok"></i>' : '<i></i>';
-      return `<span class="tut-list"><span>${ok(v.orbit)}<span><b>Girar:</b> arrastra con el ratón, o <kbd>A</kbd> <kbd>D</kbd></span></span>
-        <span>${ok(v.zin)}<span><b>Acercar:</b> rueda hacia arriba o pellizca en el trackpad, o <kbd>W</kbd></span></span>
-        <span>${ok(v.zout)}<span><b>Alejar:</b> rueda hacia abajo, o <kbd>S</kbd></span></span></span>
-        Para moverla: clic derecho o <kbd>Mayús</kbd> y arrastra. <kbd>C</kbd> la regresa al centro.`;
+      const v = c.view;
+      if (!v.orbit) return 'Gira el escenario con <kbd>A</kbd> o <kbd>D</kbd> para ver la isla desde otro lado.';
+      if (!v.zin) return '<b>¡Eso!</b> Ahora acércate con <kbd>W</kbd>.';
+      if (!v.zout) return 'Y aléjate con <kbd>S</kbd>.';
+      return 'Si te pierdes, <kbd>C</kbd> centra la isla. Pruébalo.<span class="tut-note">El ratón también sirve: arrastra para girar y usa la rueda para acercarte. Todas las teclas están en Ayuda → Controles.</span>';
     },
-    done: (g, c) => c.view.orbit && c.view.zin && c.view.zout,
+    done: (g, c) => c.view.orbit && c.view.zin && c.view.zout && c.view.center,
     anchor: () => ({ cell: [0, 0], noPin: true }),
   },
   {
@@ -110,6 +111,23 @@ const STEPS = [
     check: () => 'Primero toca la etiqueta Milpa',
   },
   {
+    allow: ['place', 'select'],
+    id: 'oficio', title: 'Un oficio transforma',
+    text: () => 'Los <b>oficios</b> se ganan con puntos; para probar, te regalamos un <b>apiario</b>. Ponlo sobre una loseta <b>junto a praderas</b>: los oficios también hacen <b>evolucionar</b> a sus vecinas.',
+    done: g => tiles(g).some(t => t.building === 'apiario'),
+    anchor: c => ({ el: c.ui.querySelector('.hud-hand .card.sel') || c.ui.querySelector('.hud-hand'), side: 'top' }),
+    enter: c => { const g = c.game; if (!g.buildingHand.includes('apiario') && !tiles(g).some(t => t.building === 'apiario')) { g.buildingHand.unshift('apiario'); c.refresh(); } c.selectBuilding('apiario'); },
+    check: (res, c) => res.type && !c.game.ready().some(e => e.kind === 'cempasuchil') ? 'Ponlo junto a una loseta de pradera' : null,
+  },
+  {
+    allow: ['evolve'],
+    id: 'oficioEvo', title: 'Pradera en flor',
+    text: () => 'La pradera junto al apiario brilla: evoluciónala y se llena de <b>cempasúchil</b>. Cuando un oficio tiene <b>3 vecinas</b> así, él también evoluciona: el apiario se vuelve <b>meliponario</b> y suma más.',
+    done: g => tiles(g).some(t => t.upgrade === 'cempasuchil'),
+    anchor: c => { const el = c.ui.querySelector('.hud-evos:not(.hud-pre) .evo button'); return el ? { el, onIsland: true } : null; },
+    check: () => 'Primero toca la etiqueta Pradera en flor',
+  },
+  {
     allow: ['place', 'rotate', 'select'],
     id: 'encargo', title: 'Encargos',
     text: c => {
@@ -125,7 +143,7 @@ const STEPS = [
   {
     allow: ['place', 'rotate'],
     id: 'rincon', title: 'Un rincón de CDMX',
-    text: () => 'Ganaste un <b>rincón</b>: una loseta propia del estado. Está en tu mano; ponla en un hueco. Suma por lo que tiene alrededor, como dice su tarjeta.',
+    text: () => 'Ganaste el <b>Kiosko</b>, un <b>rincón</b> de CDMX. Es más grande que una loseta: ocupa <b>3 juntas</b>. Busca dónde quepan y gíralo con <kbd>Q</kbd> o <kbd>E</kbd>. Suma por lo que tenga alrededor.',
     done: g => tiles(g).some(t => t.rincon && RINCONES[t.rincon]) || !g.rinconHand.length,
     anchor: c => ({ el: c.ui.querySelector('.hud-hand .card.sel') || c.ui.querySelector('.hud-hand'), side: 'top' }),
     enter: c => c.selectRincon(),
@@ -178,11 +196,11 @@ const STEPS = [
 // Las presentaciones grandes (oficio, evolución nueva, encargo, letreros) van primero: el globo espera.
 const BUSY = '.reveal, .modal-bg, .sheet-wrap, .earn2';
 
-export function createTutorial({ container, hud, world, game, select, selectRincon, refresh, onFinish }) {
+export function createTutorial({ container, hud, world, game, select, selectRincon, selectBuilding, refresh, onFinish }) {
   const ui = container.querySelector('.hud');
   let i = 0, shownAt = -1, wait = 0, raf = 0, gone = false, turns = 0;
   // paso de la vista: qué ya hizo (girar, acercar, alejar) desde que empezó el paso
-  const view = { orbit: false, zin: false, zout: false, t0: 0, z0: 1 };
+  const view = { orbit: false, zin: false, zout: false, center: false, t0: 0, z0: 1 };
   const el = document.createElement('div');
   el.className = 'tut';
   const pin = document.createElement('div');
@@ -190,7 +208,7 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
   ui.append(pin, el);
   ui.classList.add('tut-lock');
   hud.setTutorial(true);
-  const ctx = () => ({ game: game(), hud, ui, select, selectRincon, refresh, turns, view });
+  const ctx = () => ({ game: game(), hud, ui, select, selectRincon, selectBuilding, refresh, turns, view });
 
   // ---------- candado: solo se puede lo que pide el paso (y siempre mover la cámara o saltar el tutorial) ----------
   const allows = act => !gone && (act === 'camera' || act === 'free' || (shownAt === i && !advancing && (STEPS[i].allow || []).includes(act)) || (act === 'ghost' && allows('place')));
@@ -227,9 +245,15 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
     el.querySelector('[data-next]')?.addEventListener('click', () => next());
     el.querySelector('[data-skip]')?.addEventListener('click', () => finish());
   }
+  // si el globo está a la vista, primero se va con su texto y luego entra el siguiente (antes cambiaba el texto,
+  // se desvanecía ya con el nuevo y volvía a aparecer en su lugar: se veía raro)
   function enter() {
+    if (el.classList.contains('on')) { el.classList.remove('on'); const at = i; setTimeout(() => { if (!gone && i === at) enterNow(); }, 220); }
+    else enterNow();
+  }
+  function enterNow() {
     const s = STEPS[i];
-    if (s.id === 'vista') Object.assign(view, { orbit: false, zin: false, zout: false, t0: world.theta, z0: world.zoom });
+    if (s.id === 'vista') Object.assign(view, { orbit: false, zin: false, zout: false, center: false, zmin: world.zoom, t0: world.theta, z0: world.zoom });
     s.enter?.(ctx());
     draw(); shownAt = i;
     el.classList.remove('on'); void el.offsetWidth;
@@ -240,7 +264,6 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
   function enterWhenFree() { if (gone) return; if (busy()) setTimeout(enterWhenFree, 300); else enter(); }
   function next() {
     STEPS[i].leave?.(ctx());
-    el.classList.remove('on');
     if (++i >= STEPS.length) { finish(); return; }
     enter();
   }
@@ -290,13 +313,20 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
     turns++;
     update();
   }
+  // tecla C en el paso de la vista (cuenta solo después de alejarse: es el último de los cuatro)
+  function centered() {
+    if (gone || STEPS[i]?.id !== 'vista' || !view.zout) return;
+    view.center = true; update();
+  }
   // paso de la vista: se revisa en cada cuadro
   function watchView() {
     if (STEPS[i]?.id !== 'vista' || shownAt !== i) return;
     const was = view.orbit + view.zin + view.zout;
     if (Math.abs(world.theta - view.t0) > .5) view.orbit = true;
     if (world.zoom < view.z0 * .88) view.zin = true;
-    if (world.zoom > view.z0 * 1.12) view.zout = true;
+    // alejarse cuenta desde lo más cerca que llegaste (no hay que volver hasta más lejos que al principio)
+    view.zmin = Math.min(view.zmin ?? world.zoom, world.zoom);
+    if (view.zin && world.zoom > view.zmin * 1.2) view.zout = true;
     if (view.orbit + view.zin + view.zout !== was) update();
   }
 
@@ -361,5 +391,5 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
   }
   enter();
   raf = requestAnimationFrame(place);
-  return { update, check, release, finish, rotated, allows, nope, get on() { return !gone; } };
+  return { update, check, release, finish, rotated, centered, allows, nope, get on() { return !gone; } };
 }

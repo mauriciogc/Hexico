@@ -1,7 +1,7 @@
 // El mundo 3D: escena, cámara, losetas, vista previa, marcas, partículas y vida (pájaros, barcos, nubes).
 // No sabe de reglas: island.js le dice qué poner y él lo anima.
 import * as THREE from '../vendor/three.module.min.js';
-import { DIRS, key, rotateEdges } from './engine.js';
+import { DIRS, key, rotateEdges, EVOLUTIONS, evosBy } from './engine.js';
 import { createInk } from './ink.js';
 import { buildTile, buildTileOrganic, buildBuilding, makeLandMaterial, makeWaterMaterial, hexToWorld, worldToHex, corner, setGround } from './models.js';
 
@@ -239,6 +239,8 @@ export function createWorld(container, style) {
   function setBuilding(q, r, type, animate = true) {
     const rec = tiles.get(key(q, r));
     if (!rec) return;
+    // el oficio que sube cambia su edificio por el grande: el de antes se quita
+    if (rec.building?.isObject3D) { rec.inner.remove(rec.building); rec.building.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
     rec.building = true;
     rebuildTile(rec);
     const b = buildBuilding(type, style, mats, rec.t.seed + 17);
@@ -386,16 +388,18 @@ export function createWorld(container, style) {
   const markers = [];
   const markFill = new THREE.MeshBasicMaterial({ color: style.sea ? style.sea.shallow : '#d9cbb0', transparent: true, opacity: style.sea ? .32 : .28, depthWrite: false });
   const markLine = new THREE.MeshBasicMaterial({ color: style.ring, transparent: true, opacity: .5, depthWrite: false });
-  const markBuild = new THREE.MeshBasicMaterial({ color: '#ffd43b', transparent: true, opacity: .9, depthWrite: false });
+  // oficio: aro blanco (el dorado es de «puede evolucionar»), sin sombra; más grueso donde da más
+  const markBuild = new THREE.MeshBasicMaterial({ color: '#fffdf7', transparent: true, opacity: .9, depthWrite: false, toneMapped: false });
   const fillGeo = new THREE.CircleGeometry(style.gap, 6).rotateX(-Math.PI / 2);
   const lineGeo = new THREE.RingGeometry(style.gap * .9, style.gap * .96, 6, 1).rotateX(-Math.PI / 2);
-  const buildGeo = new THREE.RingGeometry(.4, .5, 6, 1).rotateX(-Math.PI / 2);
+  const buildGeos = [.035, .06, .09].map(w => new THREE.RingGeometry(.47 - w, .47, 6, 1).rotateX(-Math.PI / 2));
   let markMode = 'tile';
   function setMarkers(cells, mode = 'tile') {
     markMode = mode;
     for (const m of markers) world.remove(m.g);
     markers.length = 0;
-    for (const [q, r] of cells) {
+    // cells: [q, r, peso] (peso 0..1 en oficios: qué tanto da ahí)
+    for (const [q, r, w = 1] of cells) {
       const g = new THREE.Group();
       const { x, z } = hexToWorld(q, r);
       if (mode === 'tile') {
@@ -404,7 +408,7 @@ export function createWorld(container, style) {
         const l = new THREE.Mesh(lineGeo, markLine); l.position.y = .004; g.add(l);
       } else {
         g.position.set(x, style.slab + .03, z);
-        g.add(new THREE.Mesh(buildGeo, markBuild));
+        g.add(new THREE.Mesh(buildGeos[w > .66 ? 2 : w > .33 ? 1 : 0], markBuild));
       }
       g.userData.noOutline = true;
       world.add(g);
@@ -656,6 +660,9 @@ export function createWorld(container, style) {
   // las que dependen del cerro lo traen en la loseta (en la foto no hay vecinas)
   const VIEW_EDGES = { minero: ['hill', 'hill', 'town', 'town', 'town', 'town'], niebla: ['hill', 'forest', 'forest', 'forest', 'forest', 'hill'] };
   function viewEvolution(from, kind, size = 320) {
+    // el oficio que sube: su edificio antes y después, sobre una loseta del terreno que transforma
+    const EO = EVOLUTIONS[kind]?.oficio;
+    if (EO) { const f = EVOLUTIONS[evosBy(EO)[0]]?.from || 'town'; return { before: viewBuilding(EO, Array(6).fill(f), size), after: viewBuilding(kind, Array(6).fill(f), size) }; }
     const mk = up => {
       const t = { id: 993, seed: 993, edges: VIEW_EDGES[kind] || Array(6).fill(from), center: true };
       if (up) { if (CROP_UP[up]) t.crop = CROP_UP[up]; else t.upgrade = up; }

@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { rng } from './engine.js';
 import { BUILDERS } from './buildings.js';
 import { variantOf, drawVariant } from './variantes.js';
+import { OFICIO_FLOOR, drawOficioFloor } from './evo-oficio.js';
 import { saguaro, barrel, snowFir, snowRock, palm, ceiba, bigLeaf, foam, mangrove, headframe, mineMouth, pier, boat, palapa, coffee, puff, cow, fence, hacienda, butterfly, monarchFir, whaleBack, whaleTail, turtle, nest, macaw, monkey, giantCeiba, cornLite, nopal, lettuce, agave, CROPS, pumpkin, house, house2, chapel, parish, kiosk, cityBlock, fir, chinampaPlot, WALLS, CITY, fruitTree, haciendaCasco, papelPicado, canoaRed, tule, rowHouse, streetLamp } from './decor-mx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -679,8 +680,10 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
   const clear = count('forest') ? .64 : .52;
   // variante de la loseta genérica (pedregal, pirul, garzas…): solo sin evolución ni oficio; lo que ocupa va en avoid
   if (style.mx && !U && !hasBuilding) { const vr = variantOf(tile); if (vr) drawVariant(b, vr, tile, { T, WY, s, terr, gy, spot, avoid, hexDist }); }
+  // lo que un oficio vecino hizo con la loseta (pradera en flor, embarcadero, calle de puestos…): también con avoid
+  if (style.mx && OFICIO_FLOOR.has(U)) drawOficioFloor(b, U, tile, { T, WY, s, terr, gy, spot, avoid, hexDist });
   // bosque tupido: árboles de varias bolas, juntos
-  const nTrees = Math.round(count('forest') * (U === 'monarca' ? 3 : 4.6)); // los oyameles con mariposas pesan más: menos y más grandes
+  const nTrees = Math.round(count('forest') * (U === 'monarca' ? 3 : U === 'lenieros' ? 2.6 : 4.6)); // con leñeros, monte más ralo // los oyameles con mariposas pesan más: menos y más grandes
   for (let i = 0, placed = 0; i < nTrees * 4 && placed < nTrees; i++) {
     const p = spot(); if (!p || terr(p[0], p[1]) !== 'forest') continue;
     placed++;

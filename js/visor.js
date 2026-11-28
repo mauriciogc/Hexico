@@ -65,14 +65,16 @@ export function createViewer(stage, makeModels) {
   function clear() { holder.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); holder.clear(); animObj = null; buildingAnims = []; }
   // receta de evolución: varias losetas juntas ({ q, r, edges, crop, upgrade, center }); la primera es la que se mide
   function showGroup(tiles) {
-    const all = tiles.map((t, i) => ({ q: t.q, r: t.r, t: { id: 100 + i, seed: t.seed || 500 + i * 97, edges: t.edges, upgrade: t.upgrade || null, center: t.center, variant: t.variant ?? 'none' }, crop: t.crop }));
+    const all = tiles.map((t, i) => ({ q: t.q, r: t.r, t: { id: 100 + i, seed: t.seed || 500 + i * 97, edges: t.edges, upgrade: t.upgrade || null, center: t.center, variant: t.variant ?? 'none' }, crop: t.crop, building: t.building }));
     const at = (q, rr) => all.find(a => a.q === q && a.r === rr);
     let n = 0, cx = 0, cz = 0;
     for (const a of all) { const p = hexToWorld(a.q, a.r); cx += p.x / all.length; cz += p.z / all.length; }
     let far = 0;
     all.forEach((a, i) => {
       a.t.nb = DIRS.map(([dq, dr], k) => at(a.q + dq, a.r + dr)?.t.edges[(k + 3) % 6] ?? null);
-      const { g, tris: tn } = tileMesh(a.t, { ...style, crop: a.crop || 'campo' });
+      const { g, tris: tn } = tileMesh(a.t, { ...style, crop: a.crop || 'campo' }, { hasBuilding: !!a.building });
+      // loseta con oficio encima (recetas de las evoluciones por oficio)
+      if (a.building) { const bld = buildBuilding(a.building, style, mats, 338); bld.scale.setScalar(1.3); g.add(bld); buildingAnims.push(...(bld.userData.anims || []).map(x => ({ ...x, bld }))); }
       const { x, z } = hexToWorld(a.q, a.r); g.position.set(x - cx, 0, z - cz);
       far = Math.max(far, Math.hypot(x - cx, z - cz));
       holder.add(g); if (!i) n = tn;

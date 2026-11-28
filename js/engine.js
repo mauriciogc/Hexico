@@ -32,8 +32,8 @@ export const EVOLUTIONS = {
   // over: evoluciones que esta puede reemplazar (la villa que crece se vuelve ciudad)
   city: { name: 'Ciudad', from: 'town', points: 25, size: [10, 999], grows: true, over: ['villa', 'barrio'], text: 'Un pueblo de 10 losetas o más (también una villa que creció).' },
   minero: { name: 'Pueblo minero', from: 'town', points: 20, touch: 'hill', text: 'Un pueblo que toca cerro: las casas suben y aparece la mina.', donde: ['GTO', 'ZAC', 'GRO', 'HGO', 'SLP', 'CHIH', 'DGO', 'SON', 'MEX'] },
-  milpa: { name: 'Milpa', from: 'field', points: 15, touch: 'town', text: 'Un campo que toca un pueblo.' },
-  hortaliza: { name: 'Hortalizas', from: 'field', points: 15, touch: 'water', text: 'Un campo que toca un canal.', donde: ['CDMX', 'MEX', 'PUE', 'GTO', 'SIN', 'SON', 'BC', 'MOR', 'TLAX', 'QRO'] },
+  milpa: { name: 'Milpa', from: 'field', points: 15, touch: 'town', by: 'tortilleria', text: 'Un campo que toca un pueblo (o junto a una tortillería).' },
+  hortaliza: { name: 'Hortalizas', from: 'field', points: 15, touch: 'water', by: 'invernadero', text: 'Un campo que toca un canal (o junto a un invernadero).', donde: ['CDMX', 'MEX', 'PUE', 'GTO', 'SIN', 'SON', 'BC', 'MOR', 'TLAX', 'QRO'] },
   nopal: { name: 'Nopalera', from: 'field', points: 10, size: [8, 999], grows: true, text: 'Un campo de 8 losetas o más.', donde: ['CDMX', 'MEX', 'HGO', 'TLAX', 'ZAC', 'SLP', 'PUE', 'AGS', 'GTO', 'QRO'] },
   huerta: { name: 'Huerta', from: 'field', points: 15, touch: 'forest', text: 'Un campo que toca un bosque: árboles frutales en hileras.', donde: ['MICH', 'CHIH', 'PUE', 'VER', 'JAL', 'NL', 'COAH', 'MEX', 'MOR', 'NAY', 'COL'] },
   rancho: { name: 'Rancho', from: 'grass', points: 10, size: [9, 999], grows: true, text: 'Una pradera de 9 losetas o más.' },
@@ -41,10 +41,34 @@ export const EVOLUTIONS = {
   monarca: { name: 'Santuario de la monarca', from: 'forest', points: 10, size: [6, 999], grows: true, text: 'Un bosque de 6 losetas o más: los oyameles se llenan de mariposas.', donde: ['MICH', 'MEX'] },
   niebla: { name: 'Bosque de niebla', from: 'forest', points: 15, touch: 'hill', text: 'Un bosque que toca cerro: bajan las nubes entre los árboles.', donde: ['VER', 'OAX', 'CHIS', 'HGO', 'PUE', 'TAMPS', 'SLP', 'QRO', 'GRO', 'JAL'] },
   chinampa: { name: 'Chinampa', from: 'water', points: 30, around: ['field', 2], text: 'Un canal junto a 2 losetas de campo o más.', donde: ['CDMX', 'MEX', 'TLAX', 'PUE'] },
+  // Por OFICIO (28 nov): el oficio transforma sus 6 vecinas de cierto terreno (by: lo pide al lado, aunque no cumpla
+  // lo demás; con touch es otra manera de lograrla) y, con 3 vecinas así, el oficio sube a su versión grande (oficio:
+  // la evolución cambia el edificio por el suyo, que está en BUILDINGS con base = el oficio de antes). Las decide el jugador.
+  cempasuchil: { name: 'Pradera en flor', from: 'grass', points: 10, by: 'apiario', text: 'Una pradera junto a un apiario: se llena de cempasúchil y abejas.' },
+  lenieros: { name: 'Monte de leñeros', from: 'forest', points: 10, by: 'cabana', text: 'Un bosque junto a la cabaña del leñador: brechas, troncos y leña apilada.' },
+  estanque: { name: 'Estanques de truchas', from: 'water', points: 10, by: 'truchas', text: 'Agua junto al criadero de truchas: estanques de piedra en hilera.' },
+  muelleCanal: { name: 'Embarcadero', from: 'water', points: 10, by: 'lanchas', text: 'Agua junto a la renta de lanchas: muelle de madera con lanchas amarradas.' },
+  lavadero: { name: 'Lavadero de canal', from: 'water', points: 10, by: 'lavaderos', text: 'Agua junto a los lavaderos: piedras de lavar en la orilla y ropa tendida.' },
+  puestosCalle: { name: 'Calle de puestos', from: 'town', points: 10, by: 'tiendita', text: 'Un pueblo junto a la tiendita: la calle se llena de puestos con toldo.' },
+  tortilleria2: { name: 'Molino de nixtamal', oficio: 'tortilleria', need: 'milpa', points: 20, text: 'Una tortillería con 3 milpas a su lado: ahora muele su propio maíz.' },
+  invernadero2: { name: 'Vivero', oficio: 'invernadero', need: 'hortaliza', points: 20, text: 'Un invernadero con 3 hortalizas a su lado: crece a vivero con sus macetas.' },
+  apiario2: { name: 'Meliponario', oficio: 'apiario', need: 'cempasuchil', points: 20, text: 'Un apiario con 3 praderas en flor a su lado: abejas meliponas en jobones.' },
+  cabana2: { name: 'Aserradero', oficio: 'cabana', need: 'lenieros', points: 20, text: 'Una cabaña con 3 montes de leñeros a su lado: se vuelve aserradero.' },
+  truchas2: { name: 'Truchería con fonda', oficio: 'truchas', need: 'estanque', points: 20, text: 'Un criadero con 3 estanques a su lado: abre su fonda.' },
+  lanchas2: { name: 'Muelle de trajineras', oficio: 'lanchas', need: 'muelleCanal', points: 20, text: 'Una renta de lanchas con 3 embarcaderos a su lado: llegan las trajineras.' },
+  lavaderos2: { name: 'Lavadero público', oficio: 'lavaderos', need: 'lavadero', points: 20, text: 'Unos lavaderos con 3 lavaderos de canal a su lado: techo, fuente y pilas.' },
+  tiendita2: { name: 'Miscelánea', oficio: 'tiendita', need: 'puestosCalle', points: 20, text: 'Una tiendita con 3 calles de puestos a su lado: se vuelve miscelánea.' },
+  taqueria2: { name: 'Taquería famosa', oficio: 'taqueria', need: 'pieza', points: 20, text: 'Una taquería con 3 piezas de la colección a su lado: hay fila para entrar.' },
   lago: { name: 'Lago', from: 'water', points: 10, size: [6, 999], grows: true, text: 'Agua de 6 losetas o más: canoas de pescadores, redes y tular.', donde: ['MICH', 'JAL', 'MEX', 'NAY', 'CHIS', 'COAH', 'GTO', 'HGO', 'VER', 'TAB', 'CAMP', 'SLP'] },
 };
 // lo que pide tocar una evolución (lista; vacía si no es de tocar)
 export const touchOf = E => E.touch ? [].concat(E.touch) : [];
+export const OFICIO_NEED = 3; // vecinas transformadas que sube un oficio
+// oficio de base de un edificio (la versión grande sigue siendo ese oficio para lo que transforma)
+export const oficioBase = type => BUILDINGS[type]?.base || type;
+// las evoluciones que se hacen junto a un oficio (by) y la que sube al oficio
+export const evosBy = type => Object.keys(EVOLUTIONS).filter(k => EVOLUTIONS[k].by === oficioBase(type));
+export const oficioUp = type => Object.keys(EVOLUTIONS).find(k => EVOLUTIONS[k].oficio === type) || null;
 // las evoluciones que salen en un estado (las de su regla; si no tiene, las del banco con ese estado en donde)
 export const evolutionsOf = state => STATE_RULES[state]?.evolutions || Object.keys(EVOLUTIONS).filter(k => !EVOLUTIONS[k].donde || EVOLUTIONS[k].donde.includes(state));
 
@@ -66,8 +90,18 @@ export const BUILDINGS = {
   tiendita: { name: 'Tiendita', rules: [{ t: 'town', per: 4 }], text: '+4 por cada orilla de pueblo alrededor' },
   taqueria: { name: 'Taquería', rules: [{ flat: 5 }, { bld: 15 }], text: '+5, y +15 por cada pieza de la colección vecina' },
   apiario: { name: 'Apiario', rules: [{ t: 'grass', per: 3 }, { t: 'forest', per: 3 }], text: '+3 por cada orilla de pradera y de bosque alrededor' },
+  // versiones grandes (se ganan evolucionando el oficio, no llegan a la mano): lo de antes y +8 por cada vecina transformada
+  tortilleria2: { name: 'Molino de nixtamal', base: 'tortilleria', rules: [{ t: 'field', per: 3 }, { t: 'town', per: 3 }, { up: 'milpa', per: 8 }], text: '+3 por cultivo y pueblo alrededor, +8 por cada milpa vecina' },
+  invernadero2: { name: 'Vivero', base: 'invernadero', rules: [{ t: 'field', per: 3 }, { touch: 'water', flat: 12 }, { up: 'hortaliza', per: 8 }], text: '+3 por cultivo alrededor, +12 si toca agua, +8 por cada hortaliza vecina' },
+  lanchas2: { name: 'Muelle de trajineras', base: 'lanchas', rules: [{ t: 'water', per: 3, r: 2 }, { up: 'muelleCanal', per: 8 }], text: '+3 por agua a dos losetas, +8 por cada embarcadero vecino' },
+  lavaderos2: { name: 'Lavadero público', base: 'lavaderos', rules: [{ t: 'water', per: 3 }, { t: 'town', per: 3 }, { up: 'lavadero', per: 8 }], text: '+3 por agua y pueblo alrededor, +8 por cada lavadero de canal vecino' },
+  cabana2: { name: 'Aserradero', base: 'cabana', rules: [{ t: 'forest', per: 4 }, { up: 'lenieros', per: 8 }], text: '+4 por bosque alrededor, +8 por cada monte de leñeros vecino' },
+  truchas2: { name: 'Truchería con fonda', base: 'truchas', rules: [{ t: 'forest', per: 3 }, { t: 'water', per: 4 }, { up: 'estanque', per: 8 }], text: '+3 por bosque y +4 por agua alrededor, +8 por cada estanque vecino' },
+  tiendita2: { name: 'Miscelánea', base: 'tiendita', rules: [{ t: 'town', per: 4 }, { up: 'puestosCalle', per: 8 }], text: '+4 por pueblo alrededor, +8 por cada calle de puestos vecina' },
+  taqueria2: { name: 'Taquería famosa', base: 'taqueria', rules: [{ flat: 15 }, { bld: 20 }], text: '+15, y +20 por cada pieza de la colección vecina' },
+  apiario2: { name: 'Meliponario', base: 'apiario', rules: [{ t: 'grass', per: 3 }, { t: 'forest', per: 3 }, { up: 'cempasuchil', per: 8 }], text: '+3 por pradera y bosque alrededor, +8 por cada pradera en flor vecina' },
 };
-export const BUILDING_TYPES = Object.keys(BUILDINGS);
+export const BUILDING_TYPES = Object.keys(BUILDINGS).filter(k => !BUILDINGS[k].base);
 
 // Rincones (nivel medio de la colección): losetas propias del estado que se ganan al cumplir encargos y se
 // ponen en un hueco, como una loseta (con giro). Sus orillas son de su terreno y suman por su regla.
@@ -130,7 +164,7 @@ export const PIECES = { ...RINCONES, ...JOYAS };
 export const FLOWER = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 export const TRI = [[0, 0], [1, 0], [0, 1]];
 for (const id of Object.keys(JOYAS)) JOYAS[id].cells = FLOWER; // todas las joyas de CDMX: 7
-for (const id of ['calle', 'vecindad', 'avenida', 'glorieta', 'tianguis', 'pulqueria', 'jardin', 'metro', 'mercadoFlores', 'trajinera']) RINCONES[id].cells = TRI; // rincones de CDMX: 3
+for (const id of ['calle', 'vecindad', 'avenida', 'glorieta', 'tianguis', 'pulqueria', 'jardin', 'metro', 'mercadoFlores', 'trajinera', 'kiosko']) RINCONES[id].cells = TRI; // rincones de CDMX: 3 (el kiosko también, 28 nov)
 const NONE6 = A6('x'); // orillas de una pieza grande por dentro: ningún terreno
 // tramos de cada pieza grande: el terreno de su lado k (en su marco, sin girar). Sin entrada: sus edges; las joyas
 // de pueblo, pueblo con dos tramos de pradera (jardines) para que no sea todo igual.
@@ -164,7 +198,8 @@ export const isMulti = id => (PIECES[id]?.cells?.length || 1) > 1;
 export const pieceCells = (id, q, r, rot = 0) => (PIECES[id]?.cells || [[0, 0]]).map(c => { const [dq, dr] = rotCell(c, rot); return { q: q + dq, r: r + dr }; });
 // JOYA_TILES: losetas que da conectar una joya (para que valga la pena ir por ella)
 // JOYA_MAX: joyas por isla (27 nov: salían ~10 en islas largas); JOYA_GAP: losetas libres mínimas entre dos joyas
-export const JOYA_TILES = 5, JOYA_AT = 8, JOYA_EVERY = 16, JOYA_DIST = 4, JOYA_NEAR = 2, JOYA_MAX = 4, JOYA_GAP = 4;
+// JOYA_DIST: la primera, a 7 del cuerpo de la isla; cada una +1 (28 nov; 6 se sentía cerca). JOYA_MIN: ninguna loseta más cerca que eso.
+export const JOYA_TILES = 5, JOYA_AT = 8, JOYA_EVERY = 16, JOYA_DIST = 7, JOYA_MIN = 3, JOYA_NEAR = 2, JOYA_MAX = 4, JOYA_GAP = 4;
 // hacia dónde sale cada joya (grados, 0 = atrás de la isla): enfrente de la anterior, luego a los lados…
 const JOYA_SIDES = [0, 180, 90, 270, 45, 225, 135, 315];
 export const hexDist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
@@ -209,6 +244,8 @@ export const RETOS = {
     { id: 'nieblas', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz un bosque de niebla' : `Haz ${n} bosques de niebla`, have: g => upCount(g, 'niebla'), when: has('niebla') },
     { id: 'monarca', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz un santuario de la monarca' : `Haz ${n} santuarios de la monarca`, have: g => upGroups(g, 'monarca'), when: has('monarca') },
     { id: 'lago', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz un lago' : `Haz ${n} lagos`, have: g => upGroups(g, 'lago'), when: has('lago') },
+    { id: 'oficioSube', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Sube un oficio a su versión grande' : `Sube ${n} oficios a su versión grande`, have: g => [...g.tiles.values()].filter(t => BUILDINGS[t.building]?.base).length, when: o => o.evos.some(k => EVOLUTIONS[k]?.oficio) },
+    { id: 'porOficio', kind: 'count', need: [2, 3], step: 2, text: n => `Transforma ${n} losetas con oficios`, have: g => [...g.tiles.values()].filter(t => EVOLUTIONS[t.upgrade]?.by && !EVOLUTIONS[t.upgrade]?.touch).length, when: o => o.evos.some(k => EVOLUTIONS[k]?.by && !EVOLUTIONS[k]?.touch) },
     { id: 'evoluciones', kind: 'count', need: [5, 6], step: 4, text: n => `Evoluciona ${n} losetas`, have: g => g.evolved },
     { id: 'villaGrande', kind: 'abs', need: [7, 8], step: 1, text: n => `Una villa de ${n} losetas`, have: g => upBiggest(g, 'villa'), when: has('villa') },
     { id: 'ciudadGrande', kind: 'abs', need: [10, 11], step: 2, text: n => `Una ciudad de ${n} losetas`, have: g => upBiggest(g, 'city'), when: has('city') },
@@ -252,7 +289,9 @@ export const retoLeft = () => null; // ya no hay retos con límite de losetas
 export const STATE_RULES = {
   CDMX: {
     buildings: ['tortilleria', 'invernadero', 'lanchas', 'lavaderos', 'cabana', 'truchas', 'tiendita', 'taqueria', 'apiario'],
-    evolutions: ['barrio', 'villa', 'city', 'milpa', 'hortaliza', 'nopal', 'rancho', 'hacienda', 'chinampa'],
+    evolutions: ['barrio', 'villa', 'city', 'milpa', 'hortaliza', 'nopal', 'rancho', 'hacienda', 'chinampa',
+      'cempasuchil', 'lenieros', 'estanque', 'muelleCanal', 'lavadero', 'puestosCalle',
+      'tortilleria2', 'invernadero2', 'apiario2', 'cabana2', 'truchas2', 'lanchas2', 'lavaderos2', 'tiendita2', 'taqueria2'],
     stars: [1000, 1900, 3200], // 27 nov: ×1.27 por los tramos de las piezas grandes (sim: 4,251 → 5,395 puntos)
     // CDMX es ciudad: sale más pueblo y menos pradera (así sí se arma una ciudad)
     deck: { base: { grass: 21, forest: 22, field: 20, water: 14, town: 23 }, runs: { grass: 20, forest: 20, field: 19, water: 20, town: 21 } },
@@ -687,6 +726,16 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     const out = [];
     for (const kind of R.evolutions) {
       const E = EVOLUTIONS[kind];
+      // el oficio sube: tiene OFICIO_NEED vecinas con su evolución (la taquería: piezas de la colección)
+      if (E.oficio) {
+        for (const t of g.tiles.values()) {
+          if (t.ghost || t.building !== E.oficio) continue;
+          const nb = neighbors(t.q, t.r).filter(n => n && !n.ghost);
+          const n = E.need === 'pieza' ? asPiece(nb).filter(x => x.building || x.rincon).length : nb.filter(x => x.upgrade === E.need).length;
+          if (n >= OFICIO_NEED) out.push({ id: kind + '@' + key(t.q, t.r), kind, oficio: true, tiles: [{ q: t.q, r: t.r, center: true }], center: { q: t.q, r: t.r }, points: E.points });
+        }
+        continue;
+      }
       const free = t => (!t.upgrade || E.over?.includes(t.upgrade)) && !t.ghost && !t.rincon && !t.fixed && most(t, E.from);
       const seen = new Set();
       for (const t of g.tiles.values()) {
@@ -714,7 +763,10 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
           out.push({ id: kind + '@' + key(center.q, center.r), kind, grow: same, size: a.size, tiles: group.map(c => ({ q: c.q, r: c.r, center: same ? false : c === center })), center: { q: center.q, r: center.r }, points: E.points * group.length });
         } else {
           const nb = neighbors(t.q, t.r);
-          if (touchOf(E).some(x => !nb.some(n => n && !n.ghost && most(n, x)))) continue;
+          // junto a su oficio (o su versión grande) se logra sin lo demás; sin touch, el oficio es lo único que la hace
+          const byOk = E.by && nb.some(n => n && !n.ghost && n.building && oficioBase(n.building) === E.by);
+          if (E.by && !E.touch && !byOk) continue;
+          if (!byOk && touchOf(E).some(x => !nb.some(n => n && !n.ghost && most(n, x)))) continue;
           if (E.around && nb.filter(x => x && !x.ghost && most(x, E.around[0])).length < E.around[1]) continue;
           out.push({ id: kind + '@' + k, kind, tiles: [{ q: t.q, r: t.r, center: true }], center: { q: t.q, r: t.r }, points: E.points });
         }
@@ -767,7 +819,8 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     if (!ev) return null;
     if (!auto) snapshot();
     const before = new Map([...g.tiles.values()].filter(t => t.building || t.rincon).map(t => [key(t.q, t.r), buildingScore(t)]));
-    for (const c of ev.tiles) { const t = tileAt(c.q, c.r); t.upgrade = ev.kind; t.center = c.center; }
+    // el oficio que sube cambia de edificio (la loseta se queda igual)
+    for (const c of ev.tiles) { const t = tileAt(c.q, c.r); if (ev.oficio) t.building = ev.kind; else { t.upgrade = ev.kind; t.center = c.center; } }
     g.tilePoints += ev.points; g.evoPts = (g.evoPts || 0) + ev.points;
     g.evolved++;
     const bumps = [];
@@ -847,7 +900,6 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   // Cada JOYA_EVERY losetas (desde JOYA_AT) esconde la siguiente joya abierta, a JOYA_DIST de la orilla y del
   // lado que le toca (JOYA_SIDES). Con su propio azar, para no mover el orden de las losetas que salen.
   const wpos = c => ({ x: 1.5 * c.q, z: Math.sqrt(3) * (c.r + c.q / 2) });
-  const jDist = opts.joyaDist ?? JOYA_DIST; // el tutorial la pone más cerca
   // ¿queda a menos de JOYA_GAP de otra joya (escondida o ya conectada)?
   function nearJoya(fp) {
     const others = [...g.joyaSpots.flatMap(j => pieceCells(j.id, j.q, j.r)), ...[...g.tiles.values()].filter(t => t.rincon && JOYAS[t.rincon]).flatMap(t => t.cells || [t])];
@@ -856,29 +908,31 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   function spawnJoya() {
     const out = [];
     while (g.joyaCount < joyaPool.length && g.placed >= (g.joyaAt ?? JOYA_AT) + g.joyaCount * JOYA_EVERY) {
-      const all = [...g.tiles.values()], R0 = jDist + 3, cells = [], seen = new Set();
-      for (const t of all) for (let dq = -R0; dq <= R0; dq++) for (let dr = -R0; dr <= R0; dr++) {
-        const c = { q: t.q + dq, r: t.r + dr }, k = key(c.q, c.r);
-        if (seen.has(k)) continue; seen.add(k);
-        if (!g.tiles.has(k) && !nearJoya([c]) && nearest(c) === jDist) cells.push(c);
-      }
-      const id = joyaPool[g.joyaCount], side = JOYA_SIDES[g.joyaCount % JOYA_SIDES.length] * Math.PI / 180;
+      const all = [...g.tiles.values()].filter(t => !t.ghost), id = joyaPool[g.joyaCount], side = JOYA_SIDES[g.joyaCount % JOYA_SIDES.length] * Math.PI / 180;
+      // 28 nov (A + B): cada una más lejos que la anterior (JOYA_DIST + n) y medida desde el CUERPO de la isla, no
+      // desde la loseta más cercana: así un brazo largo no la acerca. El cuerpo = centro de la isla y el radio que
+      // abarca el 70 % de sus losetas. Ninguna loseta queda a menos de JOYA_MIN. El tutorial (joyaDist) sigue a
+      // su distancia fija de la orilla.
+      const tuto = opts.joyaDist != null, D = tuto ? opts.joyaDist : JOYA_DIST + g.joyaCount;
+      const cq = all.reduce((a, t) => a + t.q, 0) / all.length, cr = all.reduce((a, t) => a + t.r, 0) / all.length;
+      const fromC = c => (Math.abs(c.q - cq) + Math.abs(c.r - cr) + Math.abs(c.q + c.r - cq - cr)) / 2;
+      const ds = all.map(fromC).sort((a, b) => a - b), want = ds[Math.floor((ds.length - 1) * .7)] + D;
       g.joyaCount++;
-      // pieza grande: el ancla va más lejos (su celda más cercana queda a jDist) y toda su huella debe caber libre
-      if (isMulti(id)) {
-        cells.length = 0; seen.clear();
-        const busy = spotCells(), spread = Math.max(...PIECES[id].cells.map(([a, b]) => hexDist({ q: 0, r: 0 }, { q: a, r: b })));
-        for (const t of all) for (let dq = -R0 - spread; dq <= R0 + spread; dq++) for (let dr = -R0 - spread; dr <= R0 + spread; dr++) {
-          const c = { q: t.q + dq, r: t.r + dr }, k = key(c.q, c.r);
-          if (seen.has(k)) continue; seen.add(k);
-          if (nearest(c) !== jDist + spread) continue;
-          const fp = pieceCells(id, c.q, c.r);
-          if (fp.some(p => g.tiles.has(key(p.q, p.r)) || busy.has(key(p.q, p.r))) || nearJoya(fp)) continue;
-          if (Math.min(...fp.map(nearest)) !== jDist) continue;
-          cells.push(c);
-        }
+      const busy = spotCells(), spread = Math.max(0, ...(PIECES[id].cells || [[0, 0]]).map(([a, b]) => hexDist({ q: 0, r: 0 }, { q: a, r: b })));
+      const R0 = Math.ceil(want + spread + 2), q0 = Math.round(cq), r0 = Math.round(cr);
+      // cada lugar posible: su huella libre, lejos de otras joyas; fit = qué tan lejos queda de lo que se busca
+      const opt = [];
+      for (let dq = -R0; dq <= R0; dq++) for (let dr = -R0; dr <= R0; dr++) {
+        const c = { q: q0 + dq, r: r0 + dr }, fp = pieceCells(id, c.q, c.r);
+        if (fp.some(p => g.tiles.has(key(p.q, p.r)) || busy.has(key(p.q, p.r))) || nearJoya(fp)) continue;
+        const near = Math.min(...fp.map(nearest));
+        if (tuto) { if (near === D) opt.push({ c, fit: 0 }); continue; }
+        if (near < JOYA_MIN) continue;
+        opt.push({ c, fit: Math.abs(Math.min(...fp.map(fromC)) - want) });
       }
-      if (!cells.length) continue;
+      if (!opt.length) continue;
+      // las que quedan a la distancia buscada (si no hay, las más cercanas a ella)
+      const bestFit = Math.min(...opt.map(o => o.fit)), cells = opt.filter(o => o.fit <= Math.max(.75, bestFit + .5)).map(o => o.c);
       // centro de la isla; la dirección 0 es «atrás» (z negativa, arriba en la pantalla con la cámara normal)
       const cx = all.reduce((a, t) => a + wpos(t).x, 0) / all.length, cz = all.reduce((a, t) => a + wpos(t).z, 0) / all.length;
       const dx = Math.sin(side), dz = -Math.cos(side), rj = rng(seed * 7 + g.placed * 131 + g.joyaCount);
@@ -1031,6 +1085,18 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     t.building = null;
     return after - before;
   }
+  // las evoluciones que abriría poner este oficio aquí (las de sus vecinas), juntas por clase: «Pradera en flor ×3»
+  function previewBuildingEvos(type, q, r) {
+    const t = tileAt(q, r);
+    if (!t || t.building || t.rincon || t.fixed) return [];
+    const before = choices();
+    t.building = type;
+    const now = choices().filter(e => !before.some(b => b.id === e.id));
+    t.building = null;
+    const by = new Map();
+    for (const e of now) { const o = by.get(e.kind) || { kind: e.kind, name: EVOLUTIONS[e.kind].name, points: 0, n: 0 }; o.points += e.points; o.n++; by.set(e.kind, o); }
+    return [...by.values()].map(o => ({ ...o, name: o.n > 1 ? `${o.name} ×${o.n}` : o.name }));
+  }
   function placeBuilding(index, q, r) {
     const type = g.buildingHand[index], t = tileAt(q, r);
     if (!type || !t || t.building || t.rincon || t.fixed) return null;
@@ -1050,5 +1116,5 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   const retosDone = () => g.retosHechos;
   // de dónde salieron los puntos (final de isla): losetas (orillas, perfectas, joyas), evoluciones, oficios y rincones, encargos y retos
   const breakdown = () => { const evo = g.evoPts || 0, enc = g.questCount * QUEST_POINTS, ret = g.retosHechos * RETO_POINTS, bld = buildingPoints(); return { losetas: g.tilePoints - evo - enc - ret, evoluciones: evo, oficios: bld, encargos: enc, retos: ret }; };
-  return Object.assign(g, { tileAt, neighbors, candidates, preview, placeTile, previewBuilding, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, canPlacePiece, previewPiece, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, breakdown, ignore, placeRincon, stars, goals: R.stars, rules: R });
+  return Object.assign(g, { tileAt, neighbors, candidates, preview, placeTile, previewBuilding, previewBuildingEvos, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, canPlacePiece, previewPiece, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, breakdown, ignore, placeRincon, stars, goals: R.stars, rules: R });
 }

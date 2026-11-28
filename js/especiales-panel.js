@@ -29,8 +29,25 @@ const GROUP = { o: 'Oficios', r: 'Rincones', j: 'Joyas', e: 'Evoluciones' };
 // Evoluciones como receta en el visor: la loseta (o el grupo) antes y después, alternando.
 // Siete losetas: la de en medio (la que se mide) y su anillo, con los terrenos que pide cada evolución.
 const CROP_UP = { milpa: 'milpa', hortaliza: 'hortaliza', nopal: 'nopal', huerta: 'huerta' };
+const T6 = t => Array(6).fill(t);
 function evoRecipe(kind) {
   const E = EVOLUTIONS[kind], F = E.from;
+  // el oficio que sube: al centro sobre su terreno, con 3 vecinas ya transformadas (la taquería: 3 oficios)
+  if (E.oficio) {
+    const N = EVOLUTIONS[E.need], f = N?.from || 'town';
+    const ring = DIRS.map(([q, r], i) => ({ q, r, seed: 640 + i * 31, edges: T6(i < 3 ? f : i === 3 ? 'grass' : 'forest'), center: true,
+      ...(i < 3 && N ? (CROP_UP[E.need] ? { crop: CROP_UP[E.need] } : { upgrade: E.need }) : {}),
+      ...(i < 3 && !N ? { building: ['tortilleria', 'tiendita', 'lavaderos'][i] } : {}) }));
+    const stage = after => ({ radius: 3.7, tiles: [{ q: 0, r: 0, seed: 611, edges: T6(f), building: after ? kind : E.oficio }, ...ring] });
+    return { stages: [stage(false), stage(true)] };
+  }
+  // junto a su oficio (sin otra manera): el oficio al centro y sus vecinas del terreno se transforman
+  if (E.by && !E.touch) {
+    const ring = DIRS.map(([q, r], i) => ({ q, r, t: i === 4 ? 'grass' : F }));
+    const stage = after => ({ radius: 3.7, tiles: [{ q: 0, r: 0, seed: 611, edges: T6(F), building: E.by },
+      ...ring.map((x, i) => ({ q: x.q, r: x.r, seed: 640 + i * 31, edges: T6(x.t), center: true, upgrade: after && x.t === F ? kind : undefined }))] });
+    return { stages: [stage(false), stage(true)] };
+  }
   let ring, grows;
   if (E.touch) { const tt = touchOf(E), filler = ['grass', 'forest', 'grass', 'forest'].map(x => x === F ? 'water' : x); ring = [tt[0], ...filler.slice(0, 2), tt[1] || filler[2], filler[3], filler[0]]; }
   else if (E.around) ring = [...Array(6)].map((_, i) => i < E.around[1] ? E.around[0] : F);
@@ -45,6 +62,9 @@ function evoRecipe(kind) {
 const TNAME = { grass: 'pradera', forest: 'bosque', field: 'campo', water: 'canal', town: 'pueblo', hill: 'cerro' };
 // la fórmula en palabras: «campo + pueblo», «canal + 2 de campo», «5 a 9 de pueblo»
 function evoFormula(E) {
+  if (E.oficio) { const k = Object.keys(EVOLUTIONS).find(x => EVOLUTIONS[x] === E); return `${BUILDINGS[E.oficio].name} con ${E.need === 'pieza' ? '3 piezas de la colección' : '3 de ' + EVOLUTIONS[E.need].name.toLowerCase()} a su lado. Ya grande: ${BUILDINGS[k]?.text || ''}`; }
+  if (E.by && !E.touch) return `${TNAME[E.from]} junto a ${BUILDINGS[E.by].name.toLowerCase()}`;
+  if (E.touch && E.by) return `${TNAME[E.from]} + ${touchOf(E).map(t => TNAME[t]).join(' y ')}, o junto a ${BUILDINGS[E.by].name.toLowerCase()}`;
   if (E.touch) return `${TNAME[E.from]} + ${touchOf(E).map(t => TNAME[t]).join(' y ')}`;
   if (E.around) return `${TNAME[E.from]} + ${E.around[1]} de ${TNAME[E.around[0]]}`;
   const n = E.size[1] > 99 ? `${E.size[0]} o más` : `${E.size[0]} a ${E.size[1]}`;

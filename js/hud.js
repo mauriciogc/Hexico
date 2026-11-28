@@ -527,6 +527,8 @@ export function createHud(root, style, world, cb) {
     const tot = p.total;
     let html = '';
     if (isBuilding && p.name) html += `<span class="nm">${p.name}</span><span class="of">${p.text}</span>`;
+    // el oficio transforma a sus vecinas: las evoluciones que abre ponerlo aquí
+    if (isBuilding) for (const o of evs) html += `<span class="ev">${UP}<span>${o.name}</span><b>+${o.points}</b></span>`;
     if (!isBuilding) {
       if (p.name) html += `<span class="nm">${p.name}</span>`;
       if (p.joya) html += `<span class="nm joy">Conectas: ${p.joyaName}</span>`;

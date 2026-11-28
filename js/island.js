@@ -135,6 +135,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       // escoge de la mano la loseta que pide el paso
       select: pred => { const i = game.hand.findIndex(t => t && pred(t)); if (i >= 0) setSel({ kind: 'tile', index: i }); },
       selectRincon: () => { if (game.rinconHand.length) setSel({ kind: 'rincon', index: 0 }); },
+      selectBuilding: type => { const i = game.buildingHand.indexOf(type); if (i >= 0) setSel({ kind: 'building', index: i }); },
       onFinish: () => { tut = null; opts.onExit?.(); },
     });
   }
@@ -251,7 +252,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     watchNews();
     if (bigRincon()) world.setMarkers(bigAnchors(bigRincon()), 'tile');
     else if (tileLike()) world.setMarkers([...game.candidates()].map(unkey), 'tile');
-    else if (sel?.kind === 'building') world.setMarkers([...game.tiles.values()].filter(t => !t.building && !t.rincon).map(t => [t.q, t.r]), 'building');
+    else if (sel?.kind === 'building') world.setMarkers(buildingSpots(game.buildingHand[sel.index]), 'building');
     else world.setMarkers([]);
     hud.setHand(game.hand, game.buildingHand, sel, rot, game.rinconHand.map((id, i) => ({ ...rinconTile(id, i), name: pieceInfo(id)?.name || id, text: PIECES[id].text })));
     hud.setScore(game.score(), game.oficioNext(), game.deck, game.goals);
@@ -276,7 +277,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     const groups = new Map();
     for (const o of opts) {
       const E = EVOLUTIONS[o.kind], t = game.tileAt(o.center.q, o.center.r);
-      const gk = E.from + ':' + game.area(t, E.from).tiles.map(c => key(c.q, c.r)).sort()[0];
+      // el oficio que sube va solo, sobre su loseta
+      const gk = E.oficio ? 'bld:' + key(t.q, t.r) : E.from + ':' + game.area(t, E.from).tiles.map(c => key(c.q, c.r)).sort()[0];
       const g = groups.get(gk) || { key: gk, center: o.center, big: false, options: [] };
       if (E.size && !g.big) { g.center = o.center; g.big = true; }
       let op = g.options.find(x => x.kind === o.kind);
@@ -284,8 +286,28 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       op.ids.push(o.id); op.points += o.points; op.n++;
       groups.set(gk, g);
     }
-    for (const g of groups.values()) g.options.sort((a, b) => b.big - a.big || b.points - a.points);
-    hud.setEvolutions([...groups.values()]);
+    // 28 nov: las etiquetas de evoluciones sueltas en losetas pegadas (aunque sean de otro terreno: milpa junto a
+    // hacienda) se juntan, hasta 4 losetas por etiqueta, para que un tramo no se llene de etiquetas
+    const list = [...groups.values()];
+    for (const gr of list) gr.cells = new Set(opts.filter(o => gr.options.some(op => op.ids.includes(o.id))).flatMap(o => o.tiles.map(t => key(t.q, t.r))));
+    const touch = (a, b) => [...a.cells].some(k => { const [q, r] = unkey(k); return b.cells.has(k) || DIRS.some(([dq, dr]) => b.cells.has(key(q + dq, r + dr))); });
+    for (let merged = true; merged;) {
+      merged = false;
+      for (let i = 0; i < list.length && !merged; i++) for (let j = i + 1; j < list.length && !merged; j++) {
+        const A = list[i], B = list[j];
+        // solo las sueltas (las de grupo —villa, nopalera…— van en su propia etiqueta) y hasta 4 losetas por etiqueta
+        if (A.big || B.big || A.cells.size + B.cells.size > 4 || !touch(A, B)) continue;
+        for (const op of B.options) { const o = A.options.find(x => x.kind === op.kind); if (o) { o.ids.push(...op.ids); o.points += op.points; o.n += op.n; } else A.options.push(op); }
+        B.cells.forEach(k => A.cells.add(k));
+        list.splice(j, 1); merged = true;
+      }
+    }
+    for (const g of list) {
+      // sin evolución de grupo, la etiqueta va en la loseta de en medio del tramo
+      if (!g.big && g.cells.size > 1) { const cs = [...g.cells].map(unkey), mq = cs.reduce((a, c) => a + c[0], 0) / cs.length, mr = cs.reduce((a, c) => a + c[1], 0) / cs.length; const [q, r] = cs.sort((a, b) => Math.hypot(a[0] - mq, a[1] - mr) - Math.hypot(b[0] - mq, b[1] - mr))[0]; g.center = { q, r }; }
+      delete g.cells; g.options.sort((a, b) => b.big - a.big || b.points - a.points);
+    }
+    hud.setEvolutions(list);
   }
   // varias a la vez («Milpa ×2»): una tras otra
   function evolveMany(ids) { for (const id of [].concat(ids)) evolve(id); }
@@ -308,9 +330,18 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   }
   // cada loseta del grupo se transforma una tras otra
   function animateEvolution(ev, t0) {
-    ev.tiles.forEach((c, i) => setTimeout(() => { world.setUpgrade(c.q, c.r, ev.kind, c.center); if (i === 0) sfx.upgrade(ev.kind === 'chinampa' ? 'chinampa' : 'city'); }, t0 + i * 160));
+    ev.tiles.forEach((c, i) => setTimeout(() => { if (ev.oficio) world.setBuilding(c.q, c.r, ev.kind); else world.setUpgrade(c.q, c.r, ev.kind, c.center); if (i === 0) sfx.upgrade(ev.kind === 'chinampa' ? 'chinampa' : 'city'); }, t0 + i * 160));
   }
 
+  // dónde conviene el oficio: solo las losetas donde da puntos o abre una evolución, con su peso (más puntos, aro
+  // más grueso); si en ninguna da, todas las libres en delgado (igual se puede poner)
+  function buildingSpots(type) {
+    const free = [...game.tiles.values()].filter(t => !t.building && !t.rincon && !t.fixed && !t.ghost && !t.part);
+    const sc = free.map(t => [t.q, t.r, (game.previewBuilding(type, t.q, t.r) ?? 0) + game.previewBuildingEvos(type, t.q, t.r).reduce((a, o) => a + o.points, 0)]).filter(x => x[2] > 0);
+    if (!sc.length) return free.map(t => [t.q, t.r, 0]);
+    const max = Math.max(...sc.map(x => x[2]));
+    return sc.map(([q, r, v]) => [q, r, v / max]);
+  }
   function updateGhost() {
     const tile = curTile(), b = curBuilding(), big = bigRincon();
     if (tile && big) {
@@ -335,7 +366,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       if (ghostCell && validCell(ghostCell)) {
         const pts = game.previewBuilding(b, ghostCell[0], ghostCell[1]) ?? 0;
         world.setGhostBuilding(b, ghostCell);
-        hud.preview({ total: pts, name: BUILDINGS[b].name, text: BUILDINGS[b].text }, ghostCell, true);
+        hud.preview({ total: pts, name: BUILDINGS[b].name, text: BUILDINGS[b].text, evos: game.previewBuildingEvos(b, ghostCell[0], ghostCell[1]) }, ghostCell, true);
       } else { world.setGhostBuilding(null); hud.preview(null); }
     } else { world.setGhostTile(null); world.setGhostBuilding(null); hud.preview(null); }
   }
@@ -417,7 +448,10 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       sfx.build();
       hud.popup(q, r, '+' + res.points, 'bld big', 350, 1);
       res.bumps.forEach((b, i) => { hud.popup(b.q, b.r, '+' + b.delta, 'bld small', 800 + i * 150, 1); setTimeout(() => sfx.bump(), 800 + i * 150); });
+      // tutorial: el oficio va junto a lo que transforma (si no, se deshace y se dice por qué)
+      const why = tut?.check(res);
       afterPlace(res);
+      if (why) setTimeout(() => { tut?.release(); undo(); hud.flash(why); }, 650);
     }
   }
   const revealingJ = new Set(); // joyas cuya presentación de logro ya está en camino
@@ -711,7 +745,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       else if (kl === 'd') world.orbit(-.25);
       else if (kl === 'w' || k === '+' || k === '=') world.zoomBy(.88);
       else if (kl === 's' || k === '-') world.zoomBy(1.14);
-      else if (kl === 'c') world.recenter();
+      else if (kl === 'c') { world.recenter(); tut?.centered(); }
       else if (k === '?') hud.showHelp();
       else if (kl === 'b') { hud.toggleMsgs(); done(); }
       else if (/^[1-9]$/.test(k)) {

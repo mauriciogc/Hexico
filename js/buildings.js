@@ -7,6 +7,7 @@ import { TIERRA } from './bld-tierra.js';
 import { MONTE } from './bld-monte.js';
 import { AGUA } from './bld-agua.js';
 import { CALOR } from './bld-calor.js';
+import { oficio2 } from './bld-oficio2.js';
 import { C, V, E, WALL, TEJA, WOOD, DARKW, DOOR, WIN, WATER, STONE, WHITE, GREEN, METAL, UP, bar, wallRing, casa, tree, cypress, flowers, person, pond, tent, campfire, ship, SQ, SIDES, lattice } from './bld-kit.js';
 
 const BASE = {
@@ -328,6 +329,8 @@ const BASE = {
 };
 
 export const BUILDERS = { ...BASE, ...TIERRA, ...MONTE, ...AGUA, ...CALOR };
+// oficios grandes (evolución del oficio, bld-oficio2.js): usan a los de arriba como base
+Object.assign(BUILDERS, oficio2(BUILDERS));
 
 // fichas para el catálogo: grupo, loseta donde se muestra y [clave, nombre, descripción con propuesta de puntos]
 // (las reglas finales van en engine.js cuando se aprueben)
