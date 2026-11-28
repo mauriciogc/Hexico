@@ -784,7 +784,10 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     const nb = neighbors(q, r);
     const matches = [], mismatches = [];
     nb.forEach((n, k) => { if (!n || plainFixed(n)) return; (n.edges[(k + 3) % 6] === edges[k] ? matches : mismatches).push(k); });
-    const perfect = matches.length >= PERFECT_MIN && mismatches.length === 0;
+    // perfecta: solo cuentan las losetas (los tramos de una pieza grande dan puntos, pero ni ayudan ni estorban a la
+    // perfecta; 27 nov: con ellos salían muchas más perfectas y las islas llegaban a ~120 losetas)
+    const isPart = k => { const n = nb[k]; return n.part || n.multi; };
+    const perfect = matches.filter(k => !isPart(k)).length >= PERFECT_MIN && mismatches.every(isPart);
     let points = matches.length * MATCH_POINTS + (perfect ? PERFECT_BONUS : 0);
     // cuánto suben los edificios: se simula poner la loseta
     const before = buildingPoints();

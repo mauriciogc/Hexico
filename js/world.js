@@ -678,6 +678,25 @@ export function createWorld(container, style) {
     if (post && inkOn) post.render(); else renderer.render(scene, camera);
     return renderer.domElement.toDataURL('image/png');
   }
+  // Foto vista 100 % desde arriba (cámara tTop), centrada y a la medida del cuadro: kind 'tile' (loseta), 'bld'
+  // (oficio) o 'model' (make() de un rincón o joya). Para la mano en 2D (ideas en dev/mano-ideas.html).
+  function thumbTop(kind, x, size = 192) {
+    const k = 'top' + kind + ':' + (kind === 'tile' ? x.id + ':' + x.seed + ':' + x.edges.join('') : kind === 'model' ? x.key : x) + '@' + size;
+    if (thumbCache.has(k)) return thumbCache.get(k);
+    let g = new THREE.Group(), url = '';
+    try {
+      if (kind === 'tile') tileMeshes({ id: x.id, seed: x.seed, edges: x.edges }, g, mats, false);
+      else if (kind === 'bld') { const b = buildBuilding(x, style, mats, 3); b.position.y = -style.slab; g.add(b); }
+      else g.add(x.make(modelCtx));
+      const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3());
+      const rad = Math.max(bb.max.x - c.x, c.x - bb.min.x, bb.max.z - c.z, c.z - bb.min.z) || 1, sc = 1 / rad, w = new THREE.Group();
+      g.scale.multiplyScalar(sc); g.position.set(-c.x * sc, 0, -c.z * sc); w.add(g);
+      url = snap(w, tTop, size);
+    } catch (e) { console.warn('desde arriba', kind, e); }
+    setGround(null);
+    thumbCache.set(k, url);
+    return url;
+  }
   function thumbBuilding(type) {
     const k = 'b' + type;
     if (thumbCache.has(k)) return thumbCache.get(k);
@@ -969,7 +988,7 @@ export function createWorld(container, style) {
     destroy() { dead = true; ro.disconnect(); io.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
     get litOn() { return litOn; }, setLitOn(on) { litOn = on; localStorage.setItem('islas-marcos', on ? '1' : '0'); litKey = ''; },
     get litByTerrain() { return litByTerrain; }, setLitByTerrain(on) { litByTerrain = on; localStorage.setItem('islas-marcos-color', on ? '1' : '0'); litKey = ''; },
-    addTile, addPart, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, modelCtx, viewBuilding, viewEvolution, postal, photo, thumbBuilding,
+    addTile, addPart, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, thumbTop, modelCtx, viewBuilding, viewEvolution, postal, photo, thumbBuilding,
     get theta() { return cam.theta; }, get zoom() { return cam.zoom; }, setGhostTile, setGhostBuilding, setMarkers, confetti, project, clear, onFrame,
     hexCorner: corner,
     on(name, fn) { handlers[name] = fn; },
