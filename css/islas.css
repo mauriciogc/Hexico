@@ -300,8 +300,10 @@
 .ui-pastel .hand-deck.low b{background:var(--bad-soft);color:var(--bad)}
 .hand-deck.none{opacity:.55}
 
-.hud-tray{position:absolute;left:50%;bottom:126px;transform:translateX(-50%) translateY(10px);display:flex;flex-wrap:wrap;justify-content:center;gap:8px 6px;width:max-content;max-width:min(560px,94vw);padding:10px 14px 20px;border-radius:var(--r-panel,22px);opacity:0;pointer-events:none;transition:opacity .2s,transform .25s var(--t)}
-.hud-tray.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
+.hud-tray{position:absolute;left:50%;bottom:126px;transform:translateX(-50%) translateY(10px);display:flex;flex-wrap:wrap;justify-content:center;gap:8px 6px;width:max-content;max-width:min(560px,94vw);padding:10px 14px 20px;border-radius:var(--r-panel,22px);opacity:0;pointer-events:none;visibility:hidden;transition:opacity .2s,transform .25s var(--t),visibility 0s .25s}
+.hud-tray.on{opacity:1;transform:translateX(-50%);pointer-events:auto;visibility:visible;transition:opacity .2s,transform .25s var(--t),visibility 0s}
+/* cerrada no se toca nada de adentro (las piezas traen pointer-events propios) */
+.hud-tray:not(.on) *{pointer-events:none}
 .hud-tray .card{margin-bottom:16px}
 .hud-tray .card .lbl{height:auto;min-height:20px;white-space:normal;width:86px;justify-content:center;text-align:center;line-height:1.05;padding:2px 6px}
 .hud-tray .card .badge{top:2px;right:2px}

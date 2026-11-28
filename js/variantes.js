@@ -56,7 +56,7 @@ export function drawVariant(b, id, tile, ctx) {
   const v = INFO[id]; if (!v) return;
   const { T, WY, terr, gy, spot, avoid, hexDist, s } = ctx;
   const r = rng(((tile.seed || 1) ^ 0x27d4eb2d) >>> 0);
-  if (v.center && (terr(0, 0) !== v.terr || tile.roads?.length)) return; // con camino, el centro es del camino
+  if (v.center && (terr(0, 0) !== v.terr)) return;
   // busca un lugar del terreno (lejos del centro si min) que no choque con lo ya puesto
   const find = (rad, { min = 0, max = .82, tries = 40 } = {}) => {
     for (let i = 0; i < tries; i++) {

@@ -4,8 +4,8 @@ import * as THREE from '../vendor/three.module.min.js';
 import { STYLES } from './styles.js';
 import { buildTileOrganic, buildBuilding, setGround, makeLandMaterial, makeWaterMaterial, hexToWorld } from './models.js';
 import { createInk } from './ink.js';
-import { DIRS, makeTile, rng } from './engine.js';
-import { grandesModels } from './cdmx-grandes.js';
+import { DIRS, makeTile, rng, pieceSides } from './engine.js';
+import { grandesModels, GRANDE_OF } from './cdmx-grandes.js';
 
 export const BUDGET = 3500;   // triángulos por loseta (con eso una isla de 60 losetas sigue ligera)
 export const BUDGET_SPECIAL = 6000; // los especiales son pocos por isla: pueden gastar más
@@ -65,7 +65,7 @@ export function createViewer(stage, makeModels) {
   function clear() { holder.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); holder.clear(); animObj = null; buildingAnims = []; }
   // receta de evolución: varias losetas juntas ({ q, r, edges, crop, upgrade, center }); la primera es la que se mide
   function showGroup(tiles) {
-    const all = tiles.map((t, i) => ({ q: t.q, r: t.r, t: { id: 100 + i, seed: t.seed || 500 + i * 97, edges: t.edges, upgrade: t.upgrade || null, center: t.center, variant: t.variant ?? 'none', roads: t.roads }, crop: t.crop }));
+    const all = tiles.map((t, i) => ({ q: t.q, r: t.r, t: { id: 100 + i, seed: t.seed || 500 + i * 97, edges: t.edges, upgrade: t.upgrade || null, center: t.center, variant: t.variant ?? 'none' }, crop: t.crop }));
     const at = (q, rr) => all.find(a => a.q === q && a.r === rr);
     let n = 0, cx = 0, cz = 0;
     for (const a of all) { const p = hexToWorld(a.q, a.r); cx += p.x / all.length; cz += p.z / all.length; }
@@ -101,24 +101,27 @@ export function createViewer(stage, makeModels) {
     } else { const { g, tris: tn } = tileMesh(center, st); holder.add(g); n = tn; radius = 1.2; }
     return n;
   }
-  // pieza grande (joya de 7, rincón de 3): su modelo a la medida, centrado; en isla, con una vuelta de losetas
-  // alrededor de toda su huella y su orilla tomando el terreno de cada una (como en el juego)
+  // pieza grande (joya de 7, rincón de 3): su modelo a la medida, centrado, con sus tramos fijos (los del motor,
+  // como en el juego); en isla, con una vuelta de losetas alrededor de toda su huella, cada una del terreno del tramo que toca
   let grandes = null;
   function showBig(item, mode) {
     grandes ||= grandesModels(ctx);
     const G = grandes[item.big], key = (q, r) => q + ',' + r, foot = new Set(G.cells.map(([q, r]) => key(q, r)));
     let cx = 0, cz = 0; for (const [q, r] of G.cells) { const p = hexToWorld(q, r); cx += p.x / G.cells.length; cz += p.z / G.cells.length; }
     const ring = new Map(), near = item.near || ['grass', 'forest', 'town', 'field', 'town', 'grass', 'water', 'town'];
+    // tramos del motor (la pieza del juego que usa este modelo); sin pieza (pruebas de dev), lo del modelo
+    const pid = Object.keys(GRANDE_OF).find(id => GRANDE_OF[id] === item.big), sides = pid ? pieceSides(pid) : null;
+    const own = e => sides && sides[(e + 3) % 6] !== 'x' ? sides[(e + 3) % 6] : null;
     if (mode === 'isla') {
       let i = 0;
-      for (const [q, r] of G.cells) for (const [dq, dr] of DIRS) { const k = key(q + dq, r + dr); if (!foot.has(k) && !ring.has(k)) ring.set(k, { q: q + dq, r: r + dr, t: { id: 10 + i, seed: 900 + i * 37, edges: Array(6).fill(near[i++ % near.length]) } }); }
+      for (const [q, r] of G.cells) DIRS.forEach(([dq, dr], j) => { const k = key(q + dq, r + dr); if (!foot.has(k) && !ring.has(k)) { const t0 = sides ? sides[j] : near[i % near.length]; i++; ring.set(k, { q: q + dq, r: r + dr, t: { id: 10 + i, seed: 900 + i * 37, edges: Array(6).fill(t0) } }); } });
       const at = (q, r) => ring.get(key(q, r));
       for (const a of ring.values()) {
         a.t.nb = DIRS.map(([dq, dr], k) => at(a.q + dq, a.r + dr)?.t.edges[(k + 3) % 6] ?? null);
         const { g } = tileMesh(a.t, style); const p = hexToWorld(a.q, a.r); g.position.set(p.x - cx, 0, p.z - cz); holder.add(g);
       }
     }
-    const m = G.make(mode === 'isla' ? (q, r, e) => ring.get(key(q, r))?.t.edges[e] ?? null : null);
+    const m = G.make(sides ? (q, r, e) => own(e) : mode === 'isla' ? (q, r, e) => ring.get(key(q, r))?.t.edges[e] ?? null : null);
     setGround(null); m.position.set(-cx, 0, -cz); holder.add(m); animObj = m;
     const far = Math.max(...G.cells.map(([q, r]) => { const p = hexToWorld(q, r); return Math.hypot(p.x - cx, p.z - cz); }));
     radius = (mode === "isla" ? 2.6 : 1.45) + far * 1.05;

@@ -123,14 +123,41 @@ export const JOYAS = {
 // rincones y joyas: piezas que son la loseta
 export const PIECES = { ...RINCONES, ...JOYAS };
 // Piezas grandes (26 nov): la huella en celdas (q, r) desde el ancla. Joyas de 7 (flor) y rincones de 3
-// (triángulo). Ocupan todas sus celdas; sus orillas son NEUTRALES (como el cerro: no dan ni quitan
-// coincidencias; se dibujan con el terreno de la vecina) y son PUENTE del grupo de su terreno (ver area). Las que no traen huella son de
-// una loseta, como antes (mientras se rehacen sus modelos).
+// (triángulo). Ocupan todas sus celdas. Sus orillas de afuera traen TRAMOS FIJOS de terreno (27 nov, opción B
+// elegida por el usuario; antes eran neutrales): la orilla que mira a la dirección k lleva SIDES[k] (girado con
+// la pieza) y cuenta como cualquier loseta: coincidencias, grupos y encargos. Por dentro, 'x'. El grupo cruza la
+// pieza de un tramo a otro del mismo terreno (ver area). Las que no traen huella son de una loseta, como antes.
 export const FLOWER = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 export const TRI = [[0, 0], [1, 0], [0, 1]];
 for (const id of Object.keys(JOYAS)) JOYAS[id].cells = FLOWER; // todas las joyas de CDMX: 7
 for (const id of ['calle', 'vecindad', 'avenida', 'glorieta', 'tianguis', 'pulqueria', 'jardin', 'metro', 'mercadoFlores', 'trajinera']) RINCONES[id].cells = TRI; // rincones de CDMX: 3
-const NONE6 = A6('x'); // orillas de una pieza grande: ningún terreno (neutrales)
+const NONE6 = A6('x'); // orillas de una pieza grande por dentro: ningún terreno
+// tramos de cada pieza grande: el terreno de su lado k (en su marco, sin girar). Sin entrada: sus edges; las joyas
+// de pueblo, pueblo con dos tramos de pradera (jardines) para que no sea todo igual.
+const TP = ['town', 'town', 'grass', 'town', 'town', 'grass'];
+const SIDES = {
+  castillo: ['forest', 'forest', 'grass', 'forest', 'forest', 'grass'],
+  antropologia: ['forest', 'forest', 'forest', 'town', 'town', 'town'],
+  xochimilco: ['water', 'field', 'water', 'field', 'water', 'field'],
+  hemiciclo: ['grass', 'grass', 'town', 'grass', 'grass', 'town'],
+  lagoChapultepec: ['forest', 'forest', 'water', 'forest', 'forest', 'water'],
+  casaazul: ['grass', 'grass', 'grass', 'town', 'town', 'town'],
+  coyotes: ['grass', 'grass', 'grass', 'town', 'town', 'town'],
+  cu: ['grass', 'grass', 'forest', 'grass', 'grass', 'forest'],
+  cuicuilco: ['grass', 'forest', 'grass', 'grass', 'forest', 'grass'],
+  morisco: ['town', 'town', 'town', 'grass', 'grass', 'grass'],
+  munecas: ['water', 'water', 'water', 'forest', 'forest', 'forest'],
+  templo: ['town', 'town', 'water', 'town', 'town', 'water'],
+  jardin: ['grass', 'town', 'grass', 'grass', 'town', 'grass'],
+};
+export const pieceSides = id => SIDES[id] || (JOYAS[id] && PIECES[id].edges.every(e => e === 'town') ? TP : PIECES[id]?.edges || A6('x'));
+// para los modelos grandes: nb(q, r, e) → el terreno del tramo que mira a esa vecina (e = orilla de la vecina hacia la pieza)
+export const sidesNb = id => { const s = pieceSides(id); return (q, r, e) => TERRAINS.includes(s[(e + 3) % 6]) ? s[(e + 3) % 6] : null; };
+// orillas de cada celda de una pieza grande puesta en (q, r) con giro rot: Map clave → edges
+export function pieceEdges(id, q, r, rot = 0) {
+  const cs = pieceCells(id, q, r, rot), own = new Set(cs.map(c => key(c.q, c.r))), sw = rotateEdges(pieceSides(id), rot);
+  return new Map(cs.map(c => [key(c.q, c.r), DIRS.map(([dq, dr], k) => own.has(key(c.q + dq, c.r + dr)) ? 'x' : sw[k])]));
+}
 // gira una celda n sextos (igual que rotateEdges: la dirección i pasa a i + n)
 const rotCell = ([q, r], n) => { for (let i = 0; i < ((n % 6) + 6) % 6; i++) [q, r] = [-r, q + r]; return [q, r]; };
 export const isMulti = id => (PIECES[id]?.cells?.length || 1) > 1;
@@ -463,6 +490,8 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     if (!d || d.v !== 1 || d.seed !== seed || d.state !== state) return false;
     g.tiles.clear();
     for (const t of d.tiles) g.tiles.set(key(t.q, t.r), t);
+    // piezas grandes guardadas cuando sus orillas eran neutrales: toman sus tramos
+    for (const t of d.tiles) if (t.multi && t.cells && t.edges.every(e => e === 'x')) { const pe = pieceEdges(t.rincon, t.q, t.r, t.rot || 0); for (const [k, e] of pe) { const c = g.tiles.get(k); if (c) c.edges = e; } }
     g.hand = d.hand; g.buildingHand = d.buildingHand; nextId = d.nextId; rand.state(d.rand);
     // partidas guardadas con una versión anterior: lo que no traen toma su valor de inicio
     for (const k of SCALARS) if (d[k] !== undefined) g[k] = d[k];
@@ -489,6 +518,8 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   const tileAt = (q, r) => g.tiles.get(key(q, r));
   const neighbors = (q, r) => DIRS.map(([dq, dr]) => tileAt(q + dq, r + dr));
+  // fija que no es pieza grande (el cerro): no da ni quita coincidencias
+  const plainFixed = n => n.fixed && !n.part && !n.multi;
 
   function candidates() {
     const out = new Set();
@@ -511,9 +542,10 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   // pone una pieza grande: el ancla lleva la pieza (rincon) y su huella; las demás celdas son «parte» de ella
   function putPiece(id, q, r, rot, seedv) {
     const cs = pieceCells(id, q, r, rot), ak = key(q, r);
-    const anchor = { q, r, id: nextId++, seed: seedv, edges: NONE6.slice(), rot, building: null, rincon: id, fixed: true, multi: true, cells: cs };
+    const pe = pieceEdges(id, q, r, rot);
+    const anchor = { q, r, id: nextId++, seed: seedv, edges: pe.get(ak), rot, building: null, rincon: id, fixed: true, multi: true, cells: cs };
     g.tiles.set(ak, anchor);
-    for (const c of cs) if (key(c.q, c.r) !== ak) g.tiles.set(key(c.q, c.r), { q: c.q, r: c.r, id: nextId++, seed: seedv, edges: NONE6.slice(), rot, building: null, part: ak, piece: id, fixed: true });
+    for (const c of cs) if (key(c.q, c.r) !== ak) g.tiles.set(key(c.q, c.r), { q: c.q, r: c.r, id: nextId++, seed: seedv, edges: pe.get(key(c.q, c.r)), rot, building: null, part: ak, piece: id, fixed: true });
     return anchor;
   }
   // losetas alrededor de una pieza grande (a «rad» o menos de alguna de sus celdas, sin contar las suyas)
@@ -541,15 +573,25 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   function previewPiece(id, q, r, rot) {
     if (!canPlacePiece(id, q, r, rot)) return null;
     const before = buildingPoints(), keep = nextId;
-    const t = putPiece(id, q, r, rot, 1), after = buildingPoints();
+    const t = putPiece(id, q, r, rot, 1), after = buildingPoints(), pm = pieceMatches(t);
     for (const c of t.cells) g.tiles.delete(key(c.q, c.r));
     nextId = keep;
     const busy = new Set(t.cells.map(c => key(c.q, c.r)));
     const joya = g.joyaSpots.find(j => pieceCells(j.id, j.q, j.r).some(c => t.cells.some(o => hexDist(o, c) === 1) && !busy.has(key(c.q, c.r))))?.id || null;
-    const bDelta = after - before;
-    return { matches: [], mismatches: [], perfect: false, points: 0, bDelta, quests: [], joya, evos: [], combos: [], linked: [], total: bDelta, cells: t.cells };
+    const bDelta = after - before, points = pm.matches.length * MATCH_POINTS;
+    return { matches: [], mismatches: [], pieceMatches: pm.matches, pieceMismatches: pm.mismatches, perfect: false, points, bDelta, quests: [], joya, evos: [], combos: [], linked: [], total: points + bDelta, cells: t.cells };
   }
 
+  // coincidencias de los tramos de una pieza grande ya puesta con sus vecinas: [{ q, r, k }] por celda y orilla
+  function pieceMatches(t) {
+    const own = new Set(t.cells.map(c => key(c.q, c.r))), matches = [], mismatches = [];
+    for (const c of t.cells) { const ct = tileAt(c.q, c.r); DIRS.forEach(([dq, dr], k) => {
+      if (own.has(key(c.q + dq, c.r + dr))) return;
+      const n = tileAt(c.q + dq, c.r + dr); if (!n || n.ghost || plainFixed(n)) return;
+      (n.edges[(k + 3) % 6] === ct.edges[k] ? matches : mismatches).push({ q: c.q, r: c.r, k });
+    }); }
+    return { matches, mismatches };
+  }
   // Cuenta orillas (triángulos) de un terreno alrededor de (q,r), a cierta distancia.
   function countAround(q, r, terrain, radius) {
     let n = 0;
@@ -592,31 +634,26 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   // Devuelve las losetas, el tamaño en losetas (size), en orillas (pieces) y sus uniones (links: orillas
   // de ese terreno que coinciden entre dos losetas del grupo; cada unión cuenta una vez).
   // También cuenta sus salidas: orillas de ese terreno que dan a un lugar vacío (0 = grupo cerrado, ya no crece).
-  // Pieza grande (rincón de 3, joya de 7) como PUENTE (27 nov, decidido por el usuario): si es del mismo terreno
-  // (su terreno = el que más trae en PIECES.edges), el grupo sigue del otro lado. Sus celdas no suman al tamaño,
-  // a las orillas ni a las uniones; sus lados vacíos sí cuentan como salidas.
-  function bridgeOf(n) {
-    const a = n.part ? g.tiles.get(n.part) : n.multi ? n : null;
-    if (!a?.cells) return null;
-    const e = PIECES[a.rincon]?.edges || [], cnt = t => e.filter(x => x === t).length;
-    return { a, terr: [...new Set(e)].sort((x, y) => cnt(y) - cnt(x))[0] };
-  }
+  // Pieza grande (rincón de 3, joya de 7) como PUENTE (27 nov): si una loseta del grupo toca un tramo de su mismo
+  // terreno, eso es una unión y el grupo sigue por los OTROS tramos de ese terreno de la pieza. Sus celdas no suman
+  // al tamaño ni a las orillas; sus tramos de ese terreno que dan a un lugar vacío cuentan como salidas.
+  const anchorOf = n => n.part ? g.tiles.get(n.part) : n.multi ? n : null;
   function area(t0, terr) {
     const seen = new Set([key(t0.q, t0.r)]), tiles = [], stack = [t0], crossed = new Set(), bridges = [];
     let pieces = 0, open = 0, links2 = 0;
     // cruza la pieza: sigue por sus vecinas que dan ese terreno hacia ella
     const cross = n => {
-      const br = bridgeOf(n); if (!br || br.terr !== terr) return;
-      const ak = key(br.a.q, br.a.r); if (crossed.has(ak)) return; crossed.add(ak);
-      const own = new Set(br.a.cells.map(c => key(c.q, c.r)));
-      bridges.push(...br.a.cells);
-      for (const c of br.a.cells) DIRS.forEach(([dq, dr], j) => {
-        const mk = key(c.q + dq, c.r + dr); if (own.has(mk)) return;
+      const a = anchorOf(n); if (!a?.cells) return;
+      const ak = key(a.q, a.r); if (crossed.has(ak)) return; crossed.add(ak);
+      const own = new Set(a.cells.map(c => key(c.q, c.r)));
+      bridges.push(...a.cells);
+      for (const c of a.cells) { const ct = tileAt(c.q, c.r); DIRS.forEach(([dq, dr], j) => {
+        const mk = key(c.q + dq, c.r + dr); if (own.has(mk) || ct.edges[j] !== terr) return;
         const m = tileAt(c.q + dq, c.r + dr);
         if (!m) { open++; return; }
         if (m.ghost || m.edges[(j + 3) % 6] !== terr || seen.has(mk)) return;
         seen.add(mk); stack.push(m);
-      });
+      }); }
     };
     while (stack.length) {
       const c = stack.pop(); tiles.push(c);
@@ -625,8 +662,8 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
         if (c.edges[k] !== terr) return;
         const n = tileAt(c.q + dq, c.r + dr);
         if (!n) { open++; return; }
-        if (!n.ghost && n.edges[(k + 3) % 6] === 'x') { cross(n); return; }
         if (n.ghost || n.edges[(k + 3) % 6] !== terr) return;
+        if (anchorOf(n)) { links2 += 2; cross(n); return; } // unión con un tramo de la pieza (se ve de un solo lado)
         links2++; // cada unión se ve desde sus dos lados
         const nk = key(n.q, n.r);
         if (!seen.has(nk)) { seen.add(nk); stack.push(n); }
@@ -739,7 +776,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   function preview(q, r, edges, quest = null, rincon = null, withEvo = false) {
     const nb = neighbors(q, r);
     const matches = [], mismatches = [];
-    nb.forEach((n, k) => { if (!n || n.fixed) return; (n.edges[(k + 3) % 6] === edges[k] ? matches : mismatches).push(k); });
+    nb.forEach((n, k) => { if (!n || plainFixed(n)) return; (n.edges[(k + 3) % 6] === edges[k] ? matches : mismatches).push(k); });
     const perfect = matches.length >= PERFECT_MIN && mismatches.length === 0;
     let points = matches.length * MATCH_POINTS + (perfect ? PERFECT_BONUS : 0);
     // cuánto suben los edificios: se simula poner la loseta
@@ -766,9 +803,8 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
       }
       // las losetas que quedan unidas a esta por orillas iguales (se «prenden» en la vista previa)
       const lk = new Map();
-      // (también a través de una pieza grande del mismo terreno, que hace de puente: ella se prende y lo de su otro lado)
+      // (también a través de una pieza grande: ella se prende y lo que une del otro lado por tramos del mismo terreno)
       const terrs = new Set(matches.map(k => edges[k]));
-      DIRS.forEach(([dq, dr], k) => { const n = tileAt(q + dq, r + dr); if (n && !n.ghost && n.edges[(k + 3) % 6] === 'x' && bridgeOf(n)?.terr === edges[k]) terrs.add(edges[k]); });
       for (const tt of terrs) { const a = area(sim, tt); for (const t of [...a.tiles, ...a.bridges]) if (t !== sim && !lk.has(key(t.q, t.r))) lk.set(key(t.q, t.r), { q: t.q, r: t.r, t: tt }); }
       linked = [...lk.values()];
       const tk = c => key(c.q, c.r);
@@ -788,9 +824,12 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     }
     g.tiles.delete(key(q, r));
     // junto a la joya escondida: al ponerla, se conecta
-    const joya = g.joyaSpots.find(j => pieceCells(j.id, j.q, j.r).some(c => hexDist({ q, r }, c) === 1))?.id || null;
+    const js = g.joyaSpots.find(j => pieceCells(j.id, j.q, j.r).some(c => hexDist({ q, r }, c) === 1)), joya = js?.id || null;
+    // al conectarla, sus tramos que coinciden con esta loseta suman (los cobra connectJoya; aquí solo para el total)
+    let jPoints = 0; const joyaMatches = [];
+    if (js && isMulti(js.id)) { const pe = pieceEdges(js.id, js.q, js.r, 0); DIRS.forEach(([dq, dr], k) => { const e = pe.get(key(q + dq, r + dr)); if (e && e[(k + 3) % 6] === edges[k]) { jPoints += MATCH_POINTS; joyaMatches.push(k); } }); }
     const gPoints = grows.reduce((a, e) => a + e.points, 0);
-    return { matches, mismatches, perfect, points, bDelta, quests: quests_, joya, evos: [...grows, ...evos.map(e => ({ kind: e.kind, name: EVOLUTIONS[e.kind].name, points: e.points, center: e.center }))], combos, linked, total: points + bDelta + gPoints };
+    return { matches, mismatches, perfect, points, bDelta, quests: quests_, joya, evos: [...grows, ...evos.map(e => ({ kind: e.kind, name: EVOLUTIONS[e.kind].name, points: e.points, center: e.center }))], combos, linked, joyaMatches, total: points + bDelta + gPoints + jPoints };
   }
 
   // ---------- joya escondida ----------
@@ -847,7 +886,10 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
       if (isMulti(s.id)) t = putPiece(s.id, s.q, s.r, 0, 7);
       else { t = { q: s.q, r: s.r, id: nextId++, seed: 7, edges: PIECES[s.id].edges.slice(), rot: 0, building: null, rincon: s.id }; g.tiles.set(key(s.q, s.r), t); }
       g.deck += JOYA_TILES;
-      got.push({ q: s.q, r: s.r, id: s.id, points: buildingScore(t), tiles: JOYA_TILES, cells: t.cells || null });
+      // sus tramos que coinciden con lo que ya la toca suman como coincidencias
+      const mp = t.cells ? pieceMatches(t).matches.length * MATCH_POINTS : 0;
+      g.tilePoints += mp;
+      got.push({ q: s.q, r: s.r, id: s.id, points: buildingScore(t) + mp, tiles: JOYA_TILES, cells: t.cells || null });
     }
     if (got.length) g.joyaSpots = g.joyaSpots.filter(s => !got.some(x => x.q === s.q && x.r === s.r));
     return got;
@@ -946,9 +988,11 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     const edges = multi ? NONE6.slice() : rotateEdges(R0.edges, rot);
     const before = new Map([...g.tiles.values()].filter(t => t.building || t.rincon).map(t => [key(t.q, t.r), buildingScore(t)]));
     // pieza grande: neutral (sin coincidencias ni perfecta); de una loseta, como antes
-    const p = multi ? { matches: [], mismatches: [], perfect: false, points: 0 } : preview(q, r, edges, null, id);
+    let p = multi ? null : preview(q, r, edges, null, id);
     const placed = multi ? putPiece(id, q, r, rot, Math.floor(rand() * 1e9)) : { q, r, id: nextId++, seed: Math.floor(rand() * 1e9), edges, rot, building: null, rincon: id };
     if (!multi) g.tiles.set(key(q, r), placed);
+    // pieza grande: sus tramos suman como coincidencias (sin perfecta)
+    if (multi) { const pm = pieceMatches(placed); p = { matches: [], mismatches: [], pieceMatches: pm.matches, pieceMismatches: pm.mismatches, perfect: false, points: pm.matches.length * MATCH_POINTS }; }
     g.tilePoints += p.points;
     if (p.perfect) { g.perfects++; g.deck += PERFECT_TILES; }
     g.rinconHand = g.rinconHand.filter((_, i) => i !== index);

@@ -39,11 +39,15 @@ export function grandesModels(ctx) {
   // orilla que da afuera trae el terreno que diga outer(q, r, i): pueblo casi siempre y algunos jardines de
   // pradera, para que la silueta de la huella no se lea como una estrella y se una con las vecinas.
   const inFoot = cells => { const s = new Set(cells.map(c => c.join(','))); return (q, r) => s.has(q + ',' + r); };
+  // realNb (lo pone make: nb.real) = el terreno de verdad de cada vecina: si no coincide con el tramo, se mezclan
+  // con la franja ondulada de siempre (terrainAt), igual que dos losetas normales
+  let realNb = null;
   function floorBlend(g, cells, outer, seed, inner = 'town') {
     const has = inFoot(cells);
     cells.forEach(([q, r], i) => {
       const edges = DIRS.map(([dq, dr], k) => has(q + dq, r + dr) ? (typeof inner === 'function' ? inner(q, r, k) : inner) : outer(q, r, k));
-      const t = tile(edges, seed + i, {}, { hasBuilding: true, bare: true }); const p = hexToWorld(q, r); t.position.set(p.x, 0, p.z); g.add(t);
+      const nb = realNb ? DIRS.map(([dq, dr], k) => has(q + dq, r + dr) ? null : realNb(q + dq, r + dr, (k + 3) % 6)) : null;
+      const t = tile(edges, seed + i, {}, { hasBuilding: true, bare: true, nb }); const p = hexToWorld(q, r); t.position.set(p.x, 0, p.z); g.add(t);
     });
   }
   // Barrio en la orilla: casitas a lo largo de cada orilla de afuera, con la puerta hacia adentro, salteando lo
@@ -508,7 +512,7 @@ export function grandesModels(ctx) {
   const Z3 = { cells: [[0, 0], [1, 0], [0, 1]], cx: .5, cz: .866, P: .52, k: 1, templo: [1.55, .3], trees: [[-.55, .25], [1.95, .95], [.95, 1.75], [-.5, 1.75], [1.55, 1.45]] };
   const Z4 = { cells: [[0, 0], [1, 0], [0, 1], [1, 1]], cx: .75, cz: 1.299, P: .6, k: 1.15, templo: [1.92, .4], trees: [[-.5, -.15], [-.55, 2.0], [2.05, 2.55], [1.5, 3.05], [-.15, 2.5], [2.25, 1.25]] };
   const Z7 = { outer: (q, r, k) => (q === -1 && r === 0) || (q === 1 && r === 0 && k === 1) || (q === 0 && r === 1 && k === 2) ? 'grass' : 'town', barrio: { n: 3, inset: .6 }, cells: [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]], cx: 0, cz: .05, P: .95, k: 1.5, templo: [1.75, -1.05], trees: [[-1.85, -.9], [-1.95, .95], [1.95, 1.05], [-.2, 2.3], [.6, 2.2], [-.55, -2.2], [1.9, .1]] };
-  return {
+  const M = {
     zocalo3: { name: 'Zócalo · triángulo de 3', cells: Z3.cells, make: () => zocaloOn(Z3) },
     zocalo4: { name: 'Zócalo · rombo de 4', cells: Z4.cells, make: () => zocaloOn(Z4) },
     zocalo7: { name: 'Zócalo · flor de 7', cells: Z7.cells, make: nb => zocaloOn(Z7, 860, nb) },
@@ -519,4 +523,6 @@ export function grandesModels(ctx) {
     ...Object.fromEntries(Object.entries(J7).map(([id, C0]) => [id, { name: C0.model + ' · 7', cells: FLOWER7, make: nb => fromSingle(C0, FLOWER7, 0, 0, nb) }])),
     ...Object.fromEntries(Object.entries(R3).map(([id, C0]) => [id, { name: C0.model + ' · 3', cells: T3, make: nb => fromSingle(C0, T3, .5, .866, nb) }])),
   };
+  for (const m of Object.values(M)) { const f = m.make; m.make = nb => { realNb = nb?.real || null; try { return f(nb); } finally { realNb = null; } }; }
+  return M;
 }

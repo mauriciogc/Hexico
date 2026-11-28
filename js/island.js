@@ -1,5 +1,5 @@
 // Une reglas (engine), mundo 3D (world) e interfaz (hud) en una isla jugable dentro de un contenedor.
-import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, QUEST_TERRAINS, isMulti, DIRS } from './engine.js';
+import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, QUEST_TERRAINS, isMulti, DIRS, pieceSides, sidesNb } from './engine.js';
 import { grandesModels, GRANDE_OF } from './cdmx-grandes.js';
 import { cdmxModels } from './cdmx.js';
 import { otrosModels } from './bld-otros.js';
@@ -174,18 +174,27 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   function makeGrande(id, q, r, rot = 0) {
     grandes ||= grandesModels(world.modelCtx);
     const G = grandes[GRANDE_OF[id]];
+    // tramos fijos (27 nov): cada orilla de afuera se dibuja con el terreno que le da el motor a ese lado
+    // (e = orilla de la vecina que mira a la pieza, en el marco de la pieza)
+    const sides = pieceSides(id), own = e => TERRS.has(sides[(e + 3) % 6]) ? sides[(e + 3) % 6] : null;
     // el modelo está en su marco (sin girar): su celda y su orilla se pasan al mundo con el giro
     const nbAt = (qL, rL, e) => {
-      const [a, b] = rotC(qL, rL, rot), n = game.tileAt(q + a, r + b), ew = (e + rot) % 6;
-      if (!n || n.ghost) return null;
+      const [a, b] = rotC(qL, rL, rot), n = game.tileAt(q + a, r + b);
+      if (!n || n.ghost) return own(e);
       // otro rincón de calle al lado (de cualquier tamaño): la calle sigue hasta allá
       const pid = n.rincon || n.piece;
       if (pid && STREET_IDS.has(pid) && STREET_IDS.has(id)) return 'street';
-      return !n.fixed && TERRS.has(n.edges[ew]) ? n.edges[ew] : null;
+      return own(e);
+    };
+    // el terreno de verdad de la vecina (para la franja de mezcla cuando no coincide con el tramo)
+    nbAt.real = (qL, rL, e) => {
+      const [a, b] = rotC(qL, rL, rot), n = game.tileAt(q + a, r + b);
+      const v = n && !n.ghost ? n.edges[(e + rot) % 6] : null;
+      return v && v !== 'x' ? v : null;
     };
     const make = () => G.make(nbAt);
     make.model = 'grande'; make.multi = true; make.street = STREET_IDS.has(id);
-    make.sig = () => G.cells.flatMap(([a, b]) => DIRS.map(([dq, dr], k) => nbAt(a + dq, b + dr, (k + 3) % 6) || '-')).join('');
+    make.sig = () => G.cells.flatMap(([a, b]) => DIRS.map(([dq, dr], k) => (nbAt(a + dq, b + dr, (k + 3) % 6) || '-') + (nbAt.real(a + dq, b + dr, (k + 3) % 6) || '-'))).join('');
     return make;
   }
   // con lugar (q, r): la pieza del tablero (grande si tiene huella); sin lugar: la de una loseta (miniaturas)
@@ -197,11 +206,11 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     return make;
   };
   // la pieza para fotos (miniaturas, tarjetas, final): la grande completa si tiene, si no la de una loseta
-  const photoMake = id => { if (!GRANDE_OF[id]) return makeRincon(id, 7); grandes ||= grandesModels(world.modelCtx); const G = grandes[GRANDE_OF[id]]; return () => G.make(null); };
+  const photoMake = id => { if (!GRANDE_OF[id]) return makeRincon(id, 7); grandes ||= grandesModels(world.modelCtx); const G = grandes[GRANDE_OF[id]]; return () => G.make(sidesNb(id)); };
   const photoKey = id => (GRANDE_OF[id] ? 'g-' : 'r-') + id;
   // Dibuja una loseta del motor: las partes de una pieza grande no se dibujan (las dibuja su ancla)
   function drawTile(t, animate = false) {
-    if (t.part) return world.addPart(t.q, t.r, t.part);
+    if (t.part) return world.addPart(t.q, t.r, t.part, t.edges);
     return world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, fixed: t.fixed && !t.multi, make: t.rincon ? (t.multi ? makeRincon(t.rincon, t.seed, t.q, t.r, t.rot || 0) : makeRincon(t.rincon, t.seed)) : undefined }, animate);
   }
   // un rincón de la mano visto como loseta (para la vista previa y la miniatura)
@@ -364,7 +373,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       const id = game.rinconHand[sel.index];
       const res = game.placeRincon(sel.index, q, r, rot);
       if (!res) return;
-      if (res.tile.multi) { for (const c of res.tile.cells) if (c.q !== q || c.r !== r) world.addPart(c.q, c.r, key(q, r)); drawTile(res.tile, true); }
+      if (res.tile.multi) { for (const c of res.tile.cells) if (c.q !== q || c.r !== r) world.addPart(c.q, c.r, key(q, r), game.tileAt(c.q, c.r).edges); drawTile(res.tile, true); }
       else world.addTile({ q, r, id: res.tile.id, seed: res.tile.seed, edges0: PIECES[id].edges, rot, make: makeRincon(id, res.tile.seed) });
       sfx.place(res.matches.length); sfx.build();
       hud.popup(q, r, '+' + (res.points + res.own), 'bld big', 300, 1);
@@ -423,7 +432,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       world.setJoyaSpots(game.joyaInfo(), (id, s) => makeRincon(id, 7, s.q, s.r));
       // la pieza y, si es grande, sus demás celdas
       const jt = game.tileAt(j.q, j.r);
-      if (jt?.multi) { for (const c of jt.cells) if (c.q !== j.q || c.r !== j.r) world.addPart(c.q, c.r, key(j.q, j.r)); drawTile(jt, true); }
+      if (jt?.multi) { for (const c of jt.cells) if (c.q !== j.q || c.r !== j.r) world.addPart(c.q, c.r, key(j.q, j.r), game.tileAt(c.q, c.r).edges); drawTile(jt, true); }
       else world.addTile({ q: j.q, r: j.r, id: 'joya-' + j.id, seed: 7, edges0: PIECES[j.id].edges, rot: 0, make: makeRincon(j.id, 7) });
       setTimeout(() => { world.confetti(j.q, j.r); sfx.perfect(); }, 350);
       hud.popup(j.q, j.r, '+' + j.points, 'bld big', 500, 1);
