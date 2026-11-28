@@ -253,7 +253,7 @@ export const STATE_RULES = {
   CDMX: {
     buildings: ['tortilleria', 'invernadero', 'lanchas', 'lavaderos', 'cabana', 'truchas', 'tiendita', 'taqueria', 'apiario'],
     evolutions: ['barrio', 'villa', 'city', 'milpa', 'hortaliza', 'nopal', 'rancho', 'hacienda', 'chinampa'],
-    stars: [800, 1500, 2500],
+    stars: [1000, 1900, 3200], // 27 nov: ×1.27 por los tramos de las piezas grandes (sim: 4,251 → 5,395 puntos)
     // CDMX es ciudad: sale más pueblo y menos pradera (así sí se arma una ciudad)
     deck: { base: { grass: 21, forest: 22, field: 20, water: 14, town: 23 }, runs: { grass: 20, forest: 20, field: 19, water: 20, town: 21 } },
   },
