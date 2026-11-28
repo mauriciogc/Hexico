@@ -223,8 +223,8 @@ export function createHud(root, style, world, cb) {
         gT.appendChild(c);
       });
       // Rincones y oficios (27 nov, diseño de dev/mano-ideas.html): UNA pieza 3D por grupo (la escogida, la recién
-      // ganada o la primera), con la misma inclinación y sombra que las losetas; si hay más tipos, capas debajo
-      // (como el mazo) y un botón «+N» en su orilla derecha que abre una bandeja con todos. Un solo tipo repetido:
+      // ganada o la primera), con la misma inclinación y sombra que las losetas; si hay más tipos, un botón «+N»
+      // en su orilla derecha que abre una bandeja con todos (sin capas debajo: solo una pieza). Un solo tipo repetido:
       // chip oscuro «×N» (no es botón). Una bandeja a la vez.
       const groups = {};
       buildings.forEach((b, i) => { (groups[b] ||= []).push(i); });
@@ -239,9 +239,8 @@ export function createHud(root, style, world, cb) {
       // una columna: { el, kind, items: [{ key, img, name, rule, n, pick, extra, fresh }], front, title }
       const grupo = (el, kind, items, front, title) => {
         if (!items.length) return;
-        const one = items[front], rest = items.length - 1, hidden = items.filter((_, i) => i !== front).slice(0, 2);
+        const one = items[front], rest = items.length - 1;
         const uno = h('div', 'uno');
-        hidden.reverse().forEach((it, j) => uno.insertAdjacentHTML('beforeend', `<img class="capa" src="${it.img}" style="bottom:${(hidden.length - j) * -6}px" alt="">`));
         const c = h('button', 'card hp1 ' + (one.extra || ''), `<img src="${one.img}" alt="">`);
         c.title = one.name + ': ' + one.rule.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
         c.dataset.kind = kind; c.dataset.i = one.index; if (one.b) c.dataset.b = one.b; if (one.r) c.dataset.r = one.r;
