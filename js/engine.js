@@ -31,6 +31,7 @@ export const EVOLUTIONS = {
   villa: { name: 'Villa', from: 'town', points: 15, size: [5, 9], near: ['forest', 'water', 'hill'], over: ['barrio'], text: 'Un pueblo de 5 a 9 losetas, junto a bosque o agua. Al llegar a 10 losetas puede volverse ciudad.' },
   // over: evoluciones que esta puede reemplazar (la villa que crece se vuelve ciudad)
   city: { name: 'Ciudad', from: 'town', points: 25, size: [10, 999], grows: true, over: ['villa', 'barrio'], text: 'Un pueblo de 10 losetas o más (también una villa que creció).' },
+  faldas: { name: 'Pueblo del volcán', from: 'town', points: 25, touch: 'hill', text: 'Un pueblo que toca la sierra o un volcán: las casas suben por la falda y la capilla mira a la cumbre.', donde: ['CDMX', 'MEX', 'MOR', 'PUE', 'TLAX'] },
   minero: { name: 'Pueblo minero', from: 'town', points: 20, touch: 'hill', text: 'Un pueblo que toca cerro: las casas suben y aparece la mina.', donde: ['GTO', 'ZAC', 'GRO', 'HGO', 'SLP', 'CHIH', 'DGO', 'SON', 'MEX'] },
   milpa: { name: 'Milpa', from: 'field', points: 15, touch: 'town', by: 'tortilleria', text: 'Un campo que toca un pueblo (o junto a una tortillería).' },
   hortaliza: { name: 'Hortalizas', from: 'field', points: 15, touch: 'water', by: 'invernadero', text: 'Un campo que toca un canal (o junto a un invernadero).', donde: ['CDMX', 'MEX', 'PUE', 'GTO', 'SIN', 'SON', 'BC', 'MOR', 'TLAX', 'QRO'] },
@@ -199,7 +200,7 @@ export const pieceCells = (id, q, r, rot = 0) => (PIECES[id]?.cells || [[0, 0]])
 // JOYA_TILES: losetas que da conectar una joya (para que valga la pena ir por ella)
 // JOYA_MAX: joyas por isla (27 nov: salían ~10 en islas largas); JOYA_GAP: losetas libres mínimas entre dos joyas
 // JOYA_DIST: la primera, a 7 del cuerpo de la isla; cada una +1 (28 nov; 6 se sentía cerca). JOYA_MIN: ninguna loseta más cerca que eso.
-export const JOYA_TILES = 5, JOYA_AT = 8, JOYA_EVERY = 16, JOYA_DIST = 7, JOYA_MIN = 3, JOYA_NEAR = 2, JOYA_MAX = 4, JOYA_GAP = 4;
+export const JOYA_TILES = 5, JOYA_AT = 8, JOYA_EVERY = 16, JOYA_DIST = 7, JOYA_MIN = 3, JOYA_NEAR = 2, SHOW_NEAR = 5, JOYA_MAX = 4, JOYA_GAP = 4;
 // hacia dónde sale cada joya (grados, 0 = atrás de la isla): enfrente de la anterior, luego a los lados…
 const JOYA_SIDES = [0, 180, 90, 270, 45, 225, 135, 315];
 export const hexDist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
@@ -219,12 +220,12 @@ export const oficioAt = n => n < 0 ? 0 : (n + 1) * OFICIO_FIRST + OFICIO_STEP * 
 // kind 'count' = se cuenta desde que empieza la tanda («Haz 2 milpas» en la tanda 2 pide 2 nuevas);
 // kind 'abs' = tamaño de lo que ya hay (si ya se tiene, pide más que lo que hay).
 export const RETO_POINTS = 40, RETOS_N = 3;
-const upCount = (g, kind) => [...g.tiles.values()].filter(t => t.upgrade === kind).length;
+const upCount = (g, kind) => [...g.tiles.values()].filter(t => t.upgrade === kind && !t.paraje).length;
 // grupos que evolucionan juntos (villa, ciudad…): uno por grupo
 const upGroups = (g, kind) => { const seen = new Set(); let n = 0; for (const t of g.tiles.values()) if (t.upgrade === kind && !seen.has(key(t.q, t.r))) { n++; for (const c of g.area(t, EVOLUTIONS[kind].from).tiles) if (c.upgrade === kind) seen.add(key(c.q, c.r)); } return n; };
 // el grupo evolucionado más grande (villa, ciudad, nopalera) en losetas
 const upBiggest = (g, kind) => { let best = 0; const seen = new Set(); for (const t of g.tiles.values()) if (t.upgrade === kind && !seen.has(key(t.q, t.r))) { const a = g.area(t, EVOLUTIONS[kind].from); a.tiles.forEach(c => seen.add(key(c.q, c.r))); best = Math.max(best, a.size); } return best; };
-const groupsOf = (g, terr) => { const out = []; const seen = new Set(); for (const t of g.tiles.values()) if (!t.ghost && !t.fixed && !seen.has(key(t.q, t.r)) && t.edges.includes(terr)) { const a = g.area(t, terr); a.tiles.forEach(c => seen.add(key(c.q, c.r))); out.push(a.size); } return out; };
+const groupsOf = (g, terr) => { const out = []; const seen = new Set(); for (const t of g.tiles.values()) if (!t.ghost && !t.fixed && !t.wild && !seen.has(key(t.q, t.r)) && t.edges.includes(terr)) { const a = g.area(t, terr); a.tiles.forEach(c => seen.add(key(c.q, c.r))); out.push(a.size); } return out; };
 const biggest = (g, terr) => Math.max(0, ...groupsOf(g, terr));
 const nGroups = (g, terr, min) => groupsOf(g, terr).filter(n => n >= min).length;
 const has = kind => o => o.evos.includes(kind);
@@ -240,6 +241,7 @@ export const RETOS = {
     { id: 'barrios', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz un barrio' : `Haz ${n} barrios`, have: g => upGroups(g, 'barrio'), when: has('barrio') },
     { id: 'haciendas', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz una hacienda' : `Haz ${n} haciendas`, have: g => upCount(g, 'hacienda'), when: has('hacienda') },
     { id: 'huertas', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz una huerta' : `Haz ${n} huertas`, have: g => upCount(g, 'huerta'), when: has('huerta') },
+    { id: 'faldas', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz un pueblo del volcán' : `Haz ${n} pueblos del volcán`, have: g => upCount(g, 'faldas'), when: has('faldas') },
     { id: 'mineros', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz un pueblo minero' : `Haz ${n} pueblos mineros`, have: g => upCount(g, 'minero'), when: has('minero') },
     { id: 'nieblas', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz un bosque de niebla' : `Haz ${n} bosques de niebla`, have: g => upCount(g, 'niebla'), when: has('niebla') },
     { id: 'monarca', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz un santuario de la monarca' : `Haz ${n} santuarios de la monarca`, have: g => upGroups(g, 'monarca'), when: has('monarca') },
@@ -289,11 +291,12 @@ export const retoLeft = () => null; // ya no hay retos con límite de losetas
 export const STATE_RULES = {
   CDMX: {
     buildings: ['tortilleria', 'invernadero', 'lanchas', 'lavaderos', 'cabana', 'truchas', 'tiendita', 'taqueria', 'apiario'],
-    evolutions: ['barrio', 'villa', 'city', 'milpa', 'hortaliza', 'nopal', 'rancho', 'hacienda', 'chinampa',
+    evolutions: ['barrio', 'villa', 'city', 'milpa', 'hortaliza', 'nopal', 'rancho', 'hacienda', 'chinampa', 'faldas',
       'cempasuchil', 'lenieros', 'estanque', 'muelleCanal', 'lavadero', 'puestosCalle',
       'tortilleria2', 'invernadero2', 'apiario2', 'cabana2', 'truchas2', 'lanchas2', 'lavaderos2', 'tiendita2', 'taqueria2'],
     stars: [1000, 1900, 3200], // 27 nov: ×1.27 por los tramos de las piezas grandes (sim: 4,251 → 5,395 puntos)
     // CDMX es ciudad: sale más pueblo y menos pradera (así sí se arma una ciudad)
+    parajes: ['volcan', 'chinampas', 'hacienda', 'barrio'],
     deck: { base: { grass: 21, forest: 22, field: 20, water: 14, town: 23 }, runs: { grass: 20, forest: 20, field: 19, water: 20, town: 21 } },
   },
 };
@@ -386,6 +389,66 @@ export const FORMAS = {
     tiles: () => [{ q: 0, r: 0, fixed: true, edges: fill('hill') }, { q: 1, r: 0, fixed: true, edges: fill('hill') }],
   },
 };
+// ---------- sierras del estado ----------
+// 28 nov: cerros FIJOS muy retirados de la isla (36-39 losetas: ni poniendo en fila todas las losetas de inicio se
+// llega; se ven solo si la isla crece lo suficiente) (losetas de cerro, como el de la forma «cerro»): no dan ni quitan
+// coincidencias y cierran los grupos que los tocan; unas solo estorban y otras abren algo (un pueblo que las toca
+// puede volverse «Pueblo del volcán», `faldas`). Ángulos en grados: 0 = atrás de la vista inicial (−z), 90 = derecha.
+// d = distancia en losetas desde el centro; rows = filas hacia afuera. peaks = cumbres: look 'nevado' (nieve) o
+// 'volcan', alt = altura, smoke (fumarola), crater. En CDMX «atrás» es el oriente: de entrada se ven los volcanes.
+export const SIERRAS = {
+  CDMX: [
+    { name: 'Sierra Nevada', a: [-9, 8], d: 38, rows: 2, peaks: [
+      { a: 4, d: 39, look: 'nevado', alt: 2.1, smoke: true },               // Popocatépetl
+      { a: -1.5, d: 39, look: 'nevado', alt: 1.35, crater: false, smoke: false }, // Iztaccíhuatl: cabeza, pecho y rodillas
+      { a: -4, d: 39, look: 'nevado', alt: 1.6, crater: false, smoke: false },
+      { a: -6.5, d: 39, look: 'nevado', alt: 1.3, crater: false, smoke: false },
+    ] },
+    { name: 'Ajusco', a: [108, 116], d: 36, rows: 1, peaks: [{ a: 112, d: 36, alt: 1.7 }] },
+    { name: 'Sierra de las Cruces', a: [184, 196], d: 38, rows: 1 },
+    { name: 'Sierra de Guadalupe', a: [-93, -87], d: 36, rows: 1 },
+  ],
+};
+// ---------- parajes ----------
+// 28 nov (idea del usuario: «a lo lejos se ve un pueblo minero: ¡conéctalo!»): islitas de 3 a 5 losetas ya armadas,
+// con su evolución hecha, que aparecen lejos de la isla como las joyas (PARAJE_AT y cada PARAJE_EVERY losetas, hasta
+// PARAJE_MAX), a PARAJE_DIST del cuerpo de la isla. Mientras están sueltas (wild) no evolucionan, no cuentan para
+// grupos ni retos y no sirven de apoyo para poner. Al poner una loseta junto a una, se conectan: dan PARAJE_POINTS y
+// PARAJE_TILES losetas, y sus losetas ya son de la isla (coinciden y hacen grupo como cualquiera; su evolución no
+// cuenta para los retos). tiles: [dq, dr, terreno (o edges), extra]; hill = cerro fijo.
+export const PARAJE_AT = 14, PARAJE_EVERY = 16, PARAJE_MAX = 3, PARAJE_DIST = 4, PARAJE_MIN = 3, PARAJE_POINTS = 30, PARAJE_TILES = 3;
+export const PARAJES = {
+  volcan: { name: 'Pueblo del volcán', text: 'Unas casitas en la falda de un cerro.', tiles: [[0, 0, 'hill', { alt: 1.3 }], [1, 0, 'town', { upgrade: 'faldas' }], [0, 1, 'town', { upgrade: 'faldas' }], [1, -1, 'forest']] },
+  chinampas: { name: 'Chinampas', text: 'Un canal entre dos campos sembrados.', tiles: [[0, 0, 'water', { upgrade: 'chinampa' }], [1, 0, 'field'], [0, 1, 'field'], [-1, 1, 'water']] },
+  hacienda: { name: 'Hacienda', text: 'El casco entre el campo y el pueblo.', tiles: [[0, 0, 'grass', { upgrade: 'hacienda' }], [1, 0, 'field'], [0, 1, 'town'], [1, -1, 'field'], [-1, 1, 'grass']] },
+  barrio: { name: 'Barrio', text: 'Un barrio con su capilla.', tiles: [[0, 0, 'town', { upgrade: 'barrio' }], [1, 0, 'town', { upgrade: 'barrio', center: false }], [0, 1, 'town', { upgrade: 'barrio', center: false }], [1, -1, 'grass']] },
+};
+export const parajesOf = state => STATE_RULES[state]?.parajes || [];
+
+// celda de la loseta en un ángulo y distancia (en losetas)
+function hexAt(aDeg, d) {
+  const a = aDeg * Math.PI / 180, R = d * Math.sqrt(3), x = Math.sin(a) * R, z = -Math.cos(a) * R;
+  const q = (2 / 3) * x, r = (-1 / 3) * x + (Math.sqrt(3) / 3) * z;
+  let rq = Math.round(q), rr = Math.round(r); const rs = Math.round(-q - r);
+  const dq = Math.abs(rq - q), dr = Math.abs(rr - r), ds = Math.abs(rs + q + r);
+  if (dq > dr && dq > ds) rq = -rr - rs; else if (dr > ds) rr = -rq - rs;
+  return { q: rq, r: rr };
+}
+export function sierraTiles(state, rand) {
+  const out = new Map();
+  for (const S of SIERRAS[state] || []) {
+    for (let row = 0; row < (S.rows || 1); row++) {
+      const d = S.d + row, step = 180 / Math.PI / d * .7;
+      for (let a = S.a[0]; a <= S.a[1] + 1e-6; a += step) {
+        const c = hexAt(a, d);
+        out.set(key(c.q, c.r), { ...c, fixed: true, sierra: S.name, hidden: true, edges: fill('hill'), alt: .85 + rand() * .45 });
+      }
+    }
+    for (const p of S.peaks || []) { const c = hexAt(p.a, p.d); out.set(key(c.q, c.r), { ...c, fixed: true, sierra: S.name, hidden: true, edges: fill('hill'), alt: p.alt, look: p.look, smoke: p.smoke, crater: p.crater }); }
+  }
+  return [...out.values()];
+}
+
 // La forma de una isla: la que pida opts.forma, o una de las del estado con la semilla.
 export const formasOf = (state = 'CDMX') => (STATE_RULES[state] || STATE_RULES.CDMX).formas || Object.keys(FORMAS);
 export function formaFor(seed, state = 'CDMX') {
@@ -424,6 +487,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     rinconesGot: 0,
     joyaSpots: [], // [{ q, r, id }]: joyas escondidas en el mapa, mientras no se conectan
     joyaCount: 0,  // cuántas han salido en esta isla (marca la siguiente y su lado)
+    parajeCount: 0, parajePts: 0, // parajes que han salido · puntos por conectarlos
     tilePoints: 0,
     placed: 0,
     perfects: 0,
@@ -465,6 +529,8 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   {
     const rf = rng(seed * 17 + 5);
     for (const t of F.tiles(rf)) g.tiles.set(key(t.q, t.r), { ...t, id: nextId++, seed: 1 + Math.floor(rf() * 1e6), building: null });
+    // las sierras del estado (el tutorial no las trae)
+    if (opts.sierras !== false) for (const t of sierraTiles(state, rng(seed * 23 + 9))) if (!g.tiles.has(key(t.q, t.r))) g.tiles.set(key(t.q, t.r), { ...t, id: nextId++, seed: 1 + Math.floor(rf() * 1e6), building: null });
   }
 
   function draw() {
@@ -498,7 +564,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   // ---------- deshacer: foto de la partida antes de cada jugada (loseta, edificio o evolución) ----------
   const history = [];
-  const SCALARS = ['rinconHand', 'oficios', 'rinconesGot', 'joyaSpots', 'joyaCount', 'deck', 'tilePoints', 'placed', 'perfects', 'evolved', 'questCount', 'sinceQuest', 'ignored', 'questN', 'retos', 'tanda', 'retosHechos', 'good3', 'good4', 'evoPts', 'scriptAt', 'joyaAt', 'over'];
+  const SCALARS = ['rinconHand', 'oficios', 'rinconesGot', 'joyaSpots', 'joyaCount', 'parajeCount', 'parajePts', 'deck', 'tilePoints', 'placed', 'perfects', 'evolved', 'questCount', 'sinceQuest', 'ignored', 'questN', 'retos', 'tanda', 'retosHechos', 'good3', 'good4', 'evoPts', 'scriptAt', 'joyaAt', 'over'];
   // rehacer: lo deshecho se guarda aparte; cualquier jugada nueva lo borra
   const future = [];
   const capture = () => ({ tiles: [...g.tiles.values()].map(t => ({ ...t })), hand: g.hand.slice(), buildingHand: g.buildingHand.slice(), nextId, rand: rand.state(), ...Object.fromEntries(SCALARS.map(k => [k, g[k]])) });
@@ -539,6 +605,10 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     // piezas grandes guardadas cuando sus orillas eran neutrales: toman sus tramos
     for (const t of d.tiles) if (t.multi && t.cells && t.edges.every(e => e === 'x')) { const pe = pieceEdges(t.rincon, t.q, t.r, t.rot || 0); for (const [k, e] of pe) { const c = g.tiles.get(k); if (c) c.edges = e; } }
     g.hand = d.hand; g.buildingHand = d.buildingHand; nextId = d.nextId; rand.state(d.rand);
+    // sierras guardadas antes de que se escondieran: escondidas, salvo las que la isla ya toca
+    if ([...g.tiles.values()].some(t => t.sierra && t.hidden === undefined)) { for (const t of g.tiles.values()) if (t.sierra) t.hidden = true; revealSierras(); }
+    // guardadas antes de las sierras: se les ponen (donde no haya nada)
+    if (opts.sierras !== false && ![...g.tiles.values()].some(t => t.sierra)) { const rs = rng(seed * 23 + 9); for (const t of sierraTiles(state, rs)) if (!g.tiles.has(key(t.q, t.r))) g.tiles.set(key(t.q, t.r), { ...t, id: nextId++, seed: 1 + Math.floor(rs() * 1e6), building: null }); }
     // partidas guardadas con una versión anterior: lo que no traen toma su valor de inicio
     for (const k of SCALARS) if (d[k] !== undefined) g[k] = d[k];
     // guardados con una sola joya escondida
@@ -565,11 +635,13 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   const tileAt = (q, r) => g.tiles.get(key(q, r));
   const neighbors = (q, r) => DIRS.map(([dq, dr]) => tileAt(q + dq, r + dr));
   // fija que no es pieza grande (el cerro): no da ni quita coincidencias
-  const plainFixed = n => n.fixed && !n.part && !n.multi;
+  // (un paraje suelto también: no se sabe qué es hasta conectarlo)
+  const plainFixed = n => (n.fixed && !n.part && !n.multi) || n.wild;
 
   function candidates() {
     const out = new Set();
-    for (const t of g.tiles.values()) for (const [dq, dr] of DIRS) {
+    // junto a una sierra sola no se pone: hay que llegar desde la isla
+    for (const t of g.tiles.values()) if (!t.sierra && !t.wild) for (const [dq, dr] of DIRS) {
       const k = key(t.q + dq, t.r + dr);
       if (!g.tiles.has(k)) out.add(k);
     }
@@ -583,7 +655,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   function canPlacePiece(id, q, r, rot = 0) {
     const cs = pieceCells(id, q, r, rot), busy = spotCells();
     if (cs.some(c => g.tiles.has(key(c.q, c.r)) || busy.has(key(c.q, c.r)))) return false;
-    return cs.some(c => neighbors(c.q, c.r).some(n => n && !n.ghost));
+    return cs.some(c => neighbors(c.q, c.r).some(n => n && !n.ghost && !n.sierra && !n.wild));
   }
   // pone una pieza grande: el ancla lleva la pieza (rincon) y su huella; las demás celdas son «parte» de ella
   function putPiece(id, q, r, rot, seedv) {
@@ -736,7 +808,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
         }
         continue;
       }
-      const free = t => (!t.upgrade || E.over?.includes(t.upgrade)) && !t.ghost && !t.rincon && !t.fixed && most(t, E.from);
+      const free = t => (!t.upgrade || E.over?.includes(t.upgrade)) && !t.ghost && !t.rincon && !t.fixed && !t.wild && most(t, E.from);
       const seen = new Set();
       for (const t of g.tiles.values()) {
         const k = key(t.q, t.r);
@@ -892,11 +964,13 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     let jPoints = 0; const joyaMatches = [];
     if (js && isMulti(js.id)) { const pe = pieceEdges(js.id, js.q, js.r, 0); DIRS.forEach(([dq, dr], k) => { const e = pe.get(key(q + dq, r + dr)); if (e && e[(k + 3) % 6] === edges[k]) { jPoints += MATCH_POINTS; joyaMatches.push(k); } }); }
     const gPoints = grows.reduce((a, e) => a + e.points, 0);
-    return { matches, mismatches, perfect, points, bDelta, quests: quests_, joya, evos: [...grows, ...evos.map(e => ({ kind: e.kind, name: EVOLUTIONS[e.kind].name, points: e.points, center: e.center }))], combos, linked, joyaMatches, total: points + bDelta + gPoints + jPoints };
+    // junto a un paraje suelto: al ponerla, se conecta (da PARAJE_POINTS)
+    const pw = neighbors(q, r).find(n => n?.wild), paraje = pw ? PARAJES[pw.paraje]?.name || pw.paraje : null;
+    return { matches, mismatches, perfect, points, bDelta, quests: quests_, joya, paraje, evos: [...grows, ...evos.map(e => ({ kind: e.kind, name: EVOLUTIONS[e.kind].name, points: e.points, center: e.center }))], combos, linked, joyaMatches, total: points + bDelta + gPoints + jPoints + (paraje ? PARAJE_POINTS : 0) };
   }
 
   // ---------- joya escondida ----------
-  const nearest = c => Math.min(...[...g.tiles.values()].map(t => hexDist(t, c)));
+  const nearest = c => Math.min(...[...g.tiles.values()].filter(t => !t.sierra && !t.wild).map(t => hexDist(t, c)));
   // Cada JOYA_EVERY losetas (desde JOYA_AT) esconde la siguiente joya abierta, a JOYA_DIST de la orilla y del
   // lado que le toca (JOYA_SIDES). Con su propio azar, para no mover el orden de las losetas que salen.
   const wpos = c => ({ x: 1.5 * c.q, z: Math.sqrt(3) * (c.r + c.q / 2) });
@@ -908,7 +982,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   function spawnJoya() {
     const out = [];
     while (g.joyaCount < joyaPool.length && g.placed >= (g.joyaAt ?? JOYA_AT) + g.joyaCount * JOYA_EVERY) {
-      const all = [...g.tiles.values()].filter(t => !t.ghost), id = joyaPool[g.joyaCount], side = JOYA_SIDES[g.joyaCount % JOYA_SIDES.length] * Math.PI / 180;
+      const all = [...g.tiles.values()].filter(t => !t.ghost && !t.sierra && !t.wild), id = joyaPool[g.joyaCount], side = JOYA_SIDES[g.joyaCount % JOYA_SIDES.length] * Math.PI / 180;
       // 28 nov (A + B): cada una más lejos que la anterior (JOYA_DIST + n) y medida desde el CUERPO de la isla, no
       // desde la loseta más cercana: así un brazo largo no la acerca. El cuerpo = centro de la isla y el radio que
       // abarca el 70 % de sus losetas. Ninguna loseta queda a menos de JOYA_MIN. El tutorial (joyaDist) sigue a
@@ -963,9 +1037,69 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     if (got.length) g.joyaSpots = g.joyaSpots.filter(s => !got.some(x => x.q === s.q && x.r === s.r));
     return got;
   }
+  // ---------- parajes: aparecen lejos y se conectan ----------
+  const parajePool = (() => { const rp = rng(seed * 61 + 5), l = parajesOf(state).slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rp() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l.slice(0, PARAJE_MAX); })();
+  function spawnParaje() {
+    const out = [];
+    while (opts.parajes !== false && g.parajeCount < parajePool.length && g.placed >= PARAJE_AT + g.parajeCount * PARAJE_EVERY) {
+      const id = parajePool[g.parajeCount], P = PARAJES[id], rp = rng(seed * 89 + g.placed * 7 + g.parajeCount);
+      g.parajeCount++;
+      const all = [...g.tiles.values()].filter(t => !t.ghost && !t.sierra && !t.wild);
+      const cq = all.reduce((a, t) => a + t.q, 0) / all.length, cr = all.reduce((a, t) => a + t.r, 0) / all.length;
+      const fromC = c => (Math.abs(c.q - cq) + Math.abs(c.r - cr) + Math.abs(c.q + c.r - cq - cr)) / 2;
+      const ds = all.map(fromC).sort((a, b) => a - b), want = ds[Math.floor((ds.length - 1) * .7)] + PARAJE_DIST;
+      const n = Math.floor(rp() * 6), cells = P.tiles.map(([dq, dr, ...rest]) => [...rotCell([dq, dr], n), ...rest]);
+      // lo que no se puede encimar ni tener pegado: losetas, joyas escondidas y otros parajes (con un hueco de 1)
+      const busy = spotCells(), R0 = Math.ceil(want + 3), q0 = Math.round(cq), r0 = Math.round(cr), opt = [];
+      for (let dq = -R0; dq <= R0; dq++) for (let dr = -R0; dr <= R0; dr++) {
+        const fp = cells.map(([a, b]) => ({ q: q0 + dq + a, r: r0 + dr + b }));
+        if (fp.some(p => g.tiles.has(key(p.q, p.r)) || busy.has(key(p.q, p.r)) || DIRS.some(([x, y]) => { const t = g.tiles.get(key(p.q + x, p.r + y)); return (t && (t.sierra || t.wild)) || busy.has(key(p.q + x, p.r + y)); }))) continue;
+        const near = Math.min(...fp.map(p => Math.min(...all.map(t => hexDist(t, p)))));
+        if (near < PARAJE_MIN) continue;
+        opt.push({ fp, fit: Math.abs(Math.min(...fp.map(fromC)) - want) });
+      }
+      if (!opt.length) continue;
+      const bestFit = Math.min(...opt.map(o => o.fit)), good = opt.filter(o => o.fit <= bestFit + .75);
+      const pick = good[Math.floor(rp() * good.length)].fp;
+      const made = cells.map(([, , terr, extra = {}], i) => {
+        const t = { q: pick[i].q, r: pick[i].r, id: nextId++, seed: 1 + Math.floor(rp() * 1e6), edges: Array.isArray(terr) ? rotateEdges(terr, n) : fill(terr), rot: 0, building: null, paraje: id, wild: true, ...extra };
+        if (terr === 'hill') t.fixed = true;
+        if (t.upgrade && t.center === undefined) t.center = true;
+        g.tiles.set(key(t.q, t.r), t);
+        return t;
+      });
+      out.push({ id, name: P.name, tiles: made });
+    }
+    return out;
+  }
+  // ¿la jugada llegó a una sierra escondida (solo su contorno)? se descubre entera
+  function revealSierras() {
+    const got = [];
+    for (const t of [...g.tiles.values()]) {
+      if (!t.hidden || got.some(x => x.name === t.sierra)) continue;
+      if (!neighbors(t.q, t.r).some(n => n && !n.ghost && !n.wild && !n.sierra)) continue;
+      const mine = [...g.tiles.values()].filter(x => x.hidden && x.sierra === t.sierra);
+      mine.forEach(x => { delete x.hidden; });
+      got.push({ name: t.sierra, q: t.q, r: t.r, tiles: mine });
+    }
+    return got;
+  }
+  // ¿la jugada tocó un paraje suelto? se conecta entero
+  function connectParaje() {
+    const got = [];
+    for (const t of [...g.tiles.values()]) {
+      if (!t.wild) continue;
+      if (!neighbors(t.q, t.r).some(n => n && !n.ghost && !n.wild && !n.sierra)) continue;
+      const mine = [...g.tiles.values()].filter(x => x.wild && x.paraje === t.paraje);
+      mine.forEach(x => { delete x.wild; });
+      g.deck += PARAJE_TILES; g.tilePoints += PARAJE_POINTS; g.parajePts = (g.parajePts || 0) + PARAJE_POINTS;
+      got.push({ id: t.paraje, name: PARAJES[t.paraje]?.name || t.paraje, q: t.q, r: t.r, points: PARAJE_POINTS, tiles: PARAJE_TILES });
+    }
+    return got;
+  }
   // Cómo se ve cada joya escondida desde la isla: lejos (solo el contorno) o cerca (la pieza en blanco).
   function joyaInfo() {
-    return g.joyaSpots.map(s => { const fp = pieceCells(s.id, s.q, s.r); return { ...s, cells: fp, near: Math.min(...fp.map(nearest)) <= JOYA_NEAR }; });
+    return g.joyaSpots.map(s => { const fp = pieceCells(s.id, s.q, s.r), dist = Math.min(...fp.map(nearest)); return { ...s, cells: fp, dist, near: dist <= JOYA_NEAR }; });
   }
   // ---------- oficios: se ganan con puntos ----------
   // Cada oficio pide más puntos que el anterior: el salto crece OFICIO_STEP cada vez (oficioAt).
@@ -1035,7 +1169,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     // edificios que subieron
     const bumps = [];
     for (const [k, v] of before) { const t = g.tiles.get(k), now = buildingScore(t); if (now !== v) bumps.push({ q: t.q, r: t.r, delta: now - v }); }
-    const joyas = connectJoya();
+    const joyas = connectJoya(), parajes = connectParaje(), sierras = revealSierras();
     const { done: questsDone, failed: questsFailed } = payQuests();
     g.hand[handIndex] = draw();
     refill();
@@ -1045,8 +1179,9 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     const fresh = choices().filter(e => !wasReady.has(e.id));
     const earned = earnBuildings();
     spawnJoya();
+    const parajesNew = spawnParaje();
     checkOver();
-    return { tile: placed, ...p, bumps, bonusTiles, earned: [...grown.flatMap(x => x.earned), ...earned], grown, fresh, questsDone, questsFailed, joyas, score: score() };
+    return { tile: placed, ...p, bumps, bonusTiles, earned: [...grown.flatMap(x => x.earned), ...earned], grown, fresh, questsDone, questsFailed, joyas, parajes, parajesNew, sierras, score: score() };
   }
 
   // Poner un rincón en un hueco (como loseta, con giro).
@@ -1067,13 +1202,14 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     g.rinconHand = g.rinconHand.filter((_, i) => i !== index);
     const own = buildingScore(placed), bumps = [];
     for (const [k, v] of before) { const t = g.tiles.get(k), now = buildingScore(t); if (now !== v) bumps.push({ q: t.q, r: t.r, delta: now - v }); }
-    const joyas = connectJoya();
+    const joyas = connectJoya(), parajes = connectParaje(), sierras = revealSierras();
     const { done: questsDone, failed: questsFailed } = payQuests();
     refill();
     const earned = earnBuildings();
     spawnJoya();
+    const parajesNew = spawnParaje();
     checkOver();
-    return { tile: placed, ...p, own, bumps, earned, questsDone, questsFailed, joyas, grown: [], fresh: [], bonusTiles: p.perfect ? PERFECT_TILES : 0, score: score() };
+    return { tile: placed, ...p, own, bumps, earned, questsDone, questsFailed, joyas, parajes, parajesNew, sierras, grown: [], fresh: [], bonusTiles: p.perfect ? PERFECT_TILES : 0, score: score() };
   }
 
   function previewBuilding(type, q, r) {
@@ -1115,6 +1251,6 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   const stars = () => starsFor(state, score());
   const retosDone = () => g.retosHechos;
   // de dónde salieron los puntos (final de isla): losetas (orillas, perfectas, joyas), evoluciones, oficios y rincones, encargos y retos
-  const breakdown = () => { const evo = g.evoPts || 0, enc = g.questCount * QUEST_POINTS, ret = g.retosHechos * RETO_POINTS, bld = buildingPoints(); return { losetas: g.tilePoints - evo - enc - ret, evoluciones: evo, oficios: bld, encargos: enc, retos: ret }; };
+  const breakdown = () => { const evo = g.evoPts || 0, enc = g.questCount * QUEST_POINTS, ret = g.retosHechos * RETO_POINTS, par = g.parajePts || 0, bld = buildingPoints(); return { losetas: g.tilePoints - evo - enc - ret - par, evoluciones: evo, oficios: bld, encargos: enc, retos: ret, parajes: par }; };
   return Object.assign(g, { tileAt, neighbors, candidates, preview, placeTile, previewBuilding, previewBuildingEvos, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, canPlacePiece, previewPiece, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, breakdown, ignore, placeRincon, stars, goals: R.stars, rules: R });
 }

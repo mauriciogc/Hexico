@@ -22,7 +22,7 @@ const RINCON = 'kiosko', JOYA = 'angel';
 // Cómo se arma la isla del tutorial (semilla fija, siempre la misma)
 export const TUTORIAL = {
   seed: 7070, forma: 'llano',
-  game: { forma: 'llano', script: SCRIPT, deck: SCRIPT.length + 12, rincones: [RINCON, JOYA], joyaAt: 999, joyaDist: 2 },
+  game: { forma: 'llano', sierras: false, script: SCRIPT, deck: SCRIPT.length + 12, rincones: [RINCON, JOYA], joyaAt: 999, joyaDist: 2 },
 };
 
 const most = (t, terr) => t.edges.filter(e => e === terr).length >= 3;

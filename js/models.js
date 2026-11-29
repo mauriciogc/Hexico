@@ -514,12 +514,12 @@ export function buildTileOrganic(tile, style, { hasBuilding = false, bare = fals
   // así embona con la loseta vecina
   const hills = [0, 1, 2, 3, 4, 5].filter(k => tile.edges[k] === 'hill');
   const hp = hills.reduce((a, k) => { const m = [(cs[k][0] + cs[k + 1][0]) * .5, (cs[k][1] + cs[k + 1][1]) * .5]; return [a[0] + m[0] * .5 / hills.length, a[1] + m[1] * .5 / hills.length]; }, [0, 0]);
-  const hAmp = hills.length ? (.08 + .055 * hills.length) * (U === 'minero' ? 1.6 : tile.peak ? 2.3 : 1) : 0, hR = .55 + .08 * hills.length;
+  const hAmp = hills.length ? (.08 + .055 * hills.length) * (U === 'minero' || U === 'faldas' ? 1.6 : tile.peak ? 2.3 * (tile.alt || 1) : 1) : 0, hR = .55 + .08 * hills.length;
   // volcán: cono alto con cráter
-  const VA = .9;
+  const VA = .9 * (tile.alt || 1);
   const volcano = (x, z) => {
     const d = Math.hypot(x, z), cone = v => Math.pow(Math.max(0, 1 - v / .98), 1.7);
-    const h = d < .13 ? cone(.13) - (.13 - d) * 1.1 : cone(d);
+    const h = d < .13 && tile.crater !== false ? cone(.13) - (.13 - d) * 1.1 : cone(d);
     return VA * h * rimK(x, z, .2) * (1 + .06 * organicNoise(x * 5, z * 5, 3));
   };
   const bump = (x, z) => {
@@ -553,7 +553,7 @@ export function buildTileOrganic(tile, style, { hasBuilding = false, bare = fals
       const k = bump(x, z) / VA;
       c.set('#9a8a70').lerp(C('#6e6258'), Math.min(1, k * 1.5));
       if (k > (U === 'nevado' ? .3 : .55) + organicNoise(x * 6, z * 6, 8) * .08) c.set('#f4f6f8');
-      if (Math.hypot(x, z) < .13) c.set('#4e443e');
+      if (Math.hypot(x, z) < .13 && tile.crater !== false) c.set('#4e443e');
     } else if (t === 'hill' && volc) {
       const k = bump(x, z) / Math.max(hAmp, .01);
       c.set('#8a7c68').lerp(C('#5e544c'), Math.min(1, k + organicNoise(x * 3, z * 3, 2) * .2));
@@ -772,12 +772,12 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
   if (count('hill')) {
     pickIn('hill', Math.round(count('hill') * 1.2), (x, z) => b.shape('ico0', V(x, gy(x, z) + .015, z), V(.05 + rand() * .05, .035 + rand() * .03, .045 + rand() * .03), C(rand() < .5 ? '#a39a8e' : '#8f857a'), { rot: new THREE.Euler(rand(), rand(), rand()), jitter: .12, rand }));
     // el cerro de la forma de la isla (peak): alto y con oyameles en las faldas
-    pickIn('hill', Math.round(count('hill') * (tile.peak ? 1.5 : .45)), (x, z) => fir(b, x, gy(x, z) - .01, z, .7 + rand() * .3, rand));
+    pickIn('hill', Math.round(count('hill') * (tile.sierra ? .8 : tile.peak ? 1.5 : .45)), (x, z) => fir(b, x, gy(x, z) - .01, z, .7 + rand() * .3, rand));
     pickIn('hill', Math.round(count('hill') * .6), (x, z) => b.shape('oct1', V(x, gy(x, z) + .025, z), V(.05, .04, .05), C('#7d9a58'), { sway: .3, jitter: .15, rand }));
     pickIn('hill', Math.round(count('hill') * 1.6), (x, z) => { const y = gy(x, z) - .005; for (let j = 0; j < 3; j++) b.shape('cone4', V(x + (j - 1) * .014, y, z + (j % 2) * .01), V(.011, .04 + rand() * .02, .011), C('#b5a56a'), { rot: new THREE.Euler((j - 1) * .4, 0, (j - 1) * .35), sway: .6 }); });
   }
   // volcán: humo saliendo del cráter
-  if ((U === 'volcan' || U === 'nevado') && CEN) { const y = gy(0, 0); for (let i = 0; i < 3; i++) puff(b, (rand() - .5) * .05 + i * .03, y + .12 + i * .1, (rand() - .5) * .05, .8 + i * .35, i ? '#e8e4de' : '#cfc8c0', rand); }
+  if ((U === 'volcan' || U === 'nevado') && CEN && tile.smoke !== false) { const y = gy(0, 0); for (let i = 0; i < 3; i++) puff(b, (rand() - .5) * .05 + i * .03, y + .12 + i * .1, (rand() - .5) * .05, .8 + i * .35, i ? '#e8e4de' : '#cfc8c0', rand); }
   // cenote: piedras en la orilla del hoyo y lianas que cuelgan hacia el agua
   if (U === 'cenote') for (let i = 0; i < 14; i++) {
     const a = i / 14 * 6.28 + rand() * .3, r = .43 + rand() * .04, x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -991,6 +991,20 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
       const c0 = corner(hk, s), c1 = corner((hk + 1) % 6, s), mxE = (c0[0] + c1[0]) / 2, mzE = (c0[1] + c1[1]) / 2, L = Math.hypot(mxE, mzE);
       const px = mxE / L * .5, pz = mzE / L * .5, rot = Math.atan2(-px, -pz);
       if (free(px, pz, .14)) { headframe(b, px, T - .01, pz, 1.3, rot); mineMouth(b, mxE / L * .66, T, mzE / L * .66, 1.3, rot); placed.push([px, pz, .22]); }
+    }
+    // pueblo del volcán: del lado de la sierra, una ermita chiquita al final de una escalinata de piedra
+    // con terrazas (si la loseta no tiene vecina de cerro, como en el catálogo, la pone hacia atrás)
+    if (U === 'faldas') {
+      const k = hk >= 0 ? hk : 4, c0 = corner(k, s), c1 = corner((k + 1) % 6, s), ex = (c0[0] + c1[0]) / 2, ez = (c0[1] + c1[1]) / 2, L = Math.hypot(ex, ez);
+      const ux = ex / L, uz = ez / L, rot = Math.atan2(-ux, -uz);
+      const px = ux * .62, pz = uz * .62;
+      if (free(px, pz, .12)) {
+        for (let i = 0; i < 4; i++) { const f = .3 + i * .075; b.shape('box', V(ux * f, T, uz * f), V(.11, .012 + i * .016, .06), C('#cbbfa8'), { rot: E(0, rot, 0) }); }
+        chapel(b, px, T + .06, pz, .85, '#f3e3c4');
+        b.shape('box', V(px, T, pz), V(.2, .06, .2), C('#bfb29a'), { rot: E(0, rot, 0) });
+        for (const sd of [-1, 1]) { const qx = ux * .4 - uz * sd * .2, qz = uz * .4 + ux * sd * .2; b.shape('box', V(qx, T, qz), V(.16, .03, .03), C('#b5a88f'), { rot: E(0, rot + Math.PI / 2, 0) }); }
+        placed.push([px, pz, .2], [ux * .4, uz * .4, .1]);
+      }
     }
     // si no cabe ninguna con la regla normal (poco pueblo en la loseta), se busca con menos exigencia:
     // toda loseta con pueblo lleva al menos una casita

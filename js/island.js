@@ -1,5 +1,5 @@
 // Une reglas (engine), mundo 3D (world) e interfaz (hud) en una isla jugable dentro de un contenedor.
-import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, QUEST_TERRAINS, isMulti, DIRS, pieceSides, sidesNb } from './engine.js';
+import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, QUEST_TERRAINS, SHOW_NEAR, isMulti, DIRS, pieceSides, sidesNb } from './engine.js';
 import { grandesModels, GRANDE_OF } from './cdmx-grandes.js';
 import { cdmxModels } from './cdmx.js';
 import { otrosModels } from './bld-otros.js';
@@ -115,6 +115,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     world.clear();
     // cada loseta con su giro original (así sus árboles y casas quedan igual que cuando se puso)
     for (const t of game.tiles.values()) drawTile(t, false);
+    world.setHiddenCells(hiddenCells());
     if (resumed) for (const t of game.tiles.values()) {
       if (t.upgrade) world.setUpgrade(t.q, t.r, t.upgrade, t.center, false);
       if (t.building) world.setBuilding(t.q, t.r, t.building, false);
@@ -210,7 +211,21 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   const photoMake = id => { if (!GRANDE_OF[id]) return makeRincon(id, 7); grandes ||= grandesModels(world.modelCtx); const G = grandes[GRANDE_OF[id]]; return () => G.make(sidesNb(id)); };
   const photoKey = id => (GRANDE_OF[id] ? 'g-' : 'r-') + id;
   // Dibuja una loseta del motor: las partes de una pieza grande no se dibujan (las dibuja su ancla)
+  // sierras y parajes que no se han descubierto: solo su contorno (como las joyas escondidas)
+  // Nada se ve hasta que la isla queda a SHOW_NEAR casillas o menos, y se descubre casilla por casilla:
+  // sierras, parajes y joyas (pedido del usuario: «sale un cuadro, me acerco y salen más»). Qué es, hasta conectarlo.
+  const hexD = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+  const islandTiles = () => [...game.tiles.values()].filter(t => !t.hidden && !t.wild && !t.sierra);
+  const distTo = (land, c) => { let m = Infinity; for (const t of land) { const d = hexD(t, c); if (d < m) m = d; } return m; };
+  function hiddenCells() {
+    const land = islandTiles();
+    return [...game.tiles.values()].filter(t => (t.hidden || t.wild) && distTo(land, t) <= SHOW_NEAR).map(t => ({ q: t.q, r: t.r, far: !!t.sierra, sierra: t.sierra || null, paraje: t.wild ? t.paraje : null }));
+  }
+  // joyas escondidas: solo sus casillas ya cerca, siempre como relleno (nunca la pieza antes de conectarla)
+  const joyasVisibles = () => { const land = islandTiles(); return game.joyaInfo().map(j => ({ ...j, near: false, cells: j.cells.filter(c => distTo(land, c) <= SHOW_NEAR) })).filter(j => j.cells.length); };
+  const showJoyas = () => world.setJoyaSpots(joyasVisibles(), (id, s) => makeRincon(id, 7, s.q, s.r));
   function drawTile(t, animate = false) {
+    if (t.hidden || t.wild) return null;
     if (t.part) return world.addPart(t.q, t.r, t.part, t.edges);
     return world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, fixed: t.fixed && !t.multi, make: t.rincon ? (t.multi ? makeRincon(t.rincon, t.seed, t.q, t.r, t.rot || 0) : makeRincon(t.rincon, t.seed)) : undefined }, animate);
   }
@@ -241,12 +256,26 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   // aparece y el montón que se acaba. Al empezar o cargar una isla, lo que ya había cuenta como visto.
   let seen = null;
   function watchNews(quiet = false) {
-    const q = game.hand.filter(t => t?.quest), j = game.joyaSpots;
-    if (!seen || quiet) { seen = { q: new Set(q.map(t => t.id)), j: new Set(j.map(x => x.id)), deck: game.deck }; return; }
+    const q = game.hand.filter(t => t?.quest);
+    // lo escondido (joya o paraje) se anuncia cuando ya se ve (a SHOW_NEAR o menos), sin decir qué es
+    const j = [...joyasVisibles().map(x => 'j:' + x.id), ...new Set(hiddenCells().filter(c => c.paraje).map(c => 'p:' + c.paraje))];
+    if (!seen || quiet) { seen = { q: new Set(q.map(t => t.id)), j: new Set([...j, ...hiddenCells().filter(c => c.sierra).map(c => 's:' + c.sierra)]), deck: game.deck + game.hand.filter(Boolean).length }; return; }
     for (const t of q) if (!seen.q.has(t.id)) { seen.q.add(t.id); hud.log(`Nuevo encargo: ${QUEST_TERRAINS[t.quest.t].toLowerCase()} de ${t.quest.n} uniones`); }
-    for (const x of j) if (!seen.j.has(x.id)) { seen.j.add(x.id); hud.log(`Apareció una joya escondida: ${pieceInfo(x.id)?.name || x.id}`); }
-    for (const n of [5, 1]) if (seen.deck > n && game.deck <= n && game.deck > 0) hud.flash(n === 1 ? 'Queda 1 loseta en el montón' : `Quedan ${game.deck} losetas en el montón`);
-    seen.deck = game.deck;
+    // lo escondido que ya se ve (joya, paraje o sierra): mensaje genérico, nunca dice qué es; la joya, con pista
+    const sie = [...new Set(hiddenCells().filter(c => c.sierra).map(c => 's:' + c.sierra))];
+    const nuevos = [...j, ...sie].filter(x => !seen.j.has(x));
+    if (nuevos.length) {
+      nuevos.forEach(x => seen.j.add(x));
+      const joya = nuevos.some(x => x.startsWith('j:')), pick = a => a[Math.floor(Math.random() * a.length)];
+      const msg = joya ? pick(['Se ve algo cerca. Puede ser algo importante: ¡conéctalo!', 'Algo brilla cerca de la isla. ¡Conéctalo!', 'Ahí hay algo que vale la pena. ¡Conéctalo!'])
+        : pick(['Se ve algo cerca. ¡Conéctalo!', 'Hay algo ahí cerca. ¡Llega hasta él!', 'Algo se asoma cerca de la isla. ¡Conéctalo!']);
+      setTimeout(() => { sfx.select(); hud.flash(msg); }, 700); hud.log('Se ve algo cerca de la isla');
+    }
+    // cuenta las del montón Y las de la mano (solo el montón confundía: «queda 1» con 3 más en la mano)
+    const left = game.deck + game.hand.filter(Boolean).length;
+    // de 5 para abajo, cada vez que baja
+    if (left <= 5 && left > 0 && left < seen.deck) hud.flash(left === 1 ? 'Te queda 1 loseta' : `Te quedan ${left} losetas`);
+    seen.deck = left;
   }
   function refresh() {
     watchNews();
@@ -260,7 +289,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     hud.setQuests(game.quests());
     hud.setRetos(game.retos, game.tanda);
     // la joya escondida: contorno de lejos, pieza en blanco de cerca
-    world.setJoyaSpots(game.joyaInfo(), (id, s) => makeRincon(id, 7, s.q, s.r));
+    showJoyas();
+    world.setHiddenCells(hiddenCells());
     refreshReady();
     updateGhost();
     tut?.update();
@@ -464,7 +494,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     if (game.tandaJust) { const n = game.tandaJust; game.tandaJust = 0; setTimeout(() => { sfx.perfect(); hud.tandaDone(n); }, 1300 + just.length * 300); }
     // se conectó una joya escondida: entra a la isla con su modelo y se presenta
     for (const j of res.joyas || []) {
-      world.setJoyaSpots(game.joyaInfo(), (id, s) => makeRincon(id, 7, s.q, s.r));
+      showJoyas();
       // la pieza y, si es grande, sus demás celdas
       const jt = game.tileAt(j.q, j.r);
       if (jt?.multi) { for (const c of jt.cells) if (c.q !== j.q || c.r !== j.r) world.addPart(c.q, c.r, key(j.q, j.r), game.tileAt(c.q, c.r).edges); drawTile(jt, true); }
@@ -484,6 +514,21 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
           .then(() => { if (!TUTO) box.setJSON('joyas-conectadas', [...new Set([...box.getJSON('joyas-conectadas', []), j.id])]); })
           .finally(() => revealingJ.delete(j.id)), 1100);
       } else if (!revealingJ.has(j.id)) hud.banner('¡Joya conectada!');
+    }
+    // parajes: aparecen a lo lejos ya armados (con su evolución) y se conectan al ponerles algo junto
+    // (solo su contorno: no se sabe qué son hasta conectarlos)
+    for (const P of res.parajes || []) {
+      const own = [...game.tiles.values()].filter(t => t.paraje === P.id);
+      own.forEach((t, i) => setTimeout(() => { drawTile(t, true); if (t.upgrade) world.setUpgrade(t.q, t.r, t.upgrade, t.center, false); }, 200 + i * 140));
+      setTimeout(() => { world.confetti(P.q, P.r); sfx.perfect(); }, 350);
+      hud.popup(P.q, P.r, '+' + P.points, 'bld big', 500, 1);
+      setTimeout(() => hud.flyToDeck(P.q, P.r, '+' + P.tiles + ' losetas'), 900);
+      hud.banner(`¡${P.name} conectado!`); hud.log(`Conectaste un paraje: ${P.name}`);
+    }
+    // sierras: al llegar a una, se descubre entera
+    for (const S of res.sierras || []) {
+      S.tiles.forEach((t, i) => setTimeout(() => drawTile(t, true), 200 + i * 60));
+      hud.banner(`¡Llegaste a ${S.name}!`); hud.log(`Descubriste ${S.name}`);
     }
     // especiales medianos que se desbloquean con lo que va la isla
     // y desde ya pueden salir en esta misma isla (al cumplir un encargo)
@@ -536,7 +581,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
 
   // Deshacer / rehacer: las reglas cambian y el dibujo se empareja con ellas (quita, pone y redibuja lo distinto).
   function syncWorld() {
-    const want = new Map([...game.tiles.values()].map(t => [key(t.q, t.r), t]));
+    const want = new Map([...game.tiles.values()].filter(t => !t.hidden && !t.wild).map(t => [key(t.q, t.r), t]));
     const have = new Set();
     for (const w of world.tileState()) {
       const t = want.get(key(w.q, w.r));

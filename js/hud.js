@@ -532,6 +532,7 @@ export function createHud(root, style, world, cb) {
     if (!isBuilding) {
       if (p.name) html += `<span class="nm">${p.name}</span>`;
       if (p.joya) html += `<span class="nm joy">Conectas: ${p.joyaName}</span>`;
+      if (p.paraje) html += `<span class="nm joy">Conectas un paraje</span>`;
       for (const o of evs) html += `<span class="ev">${UP}<span>${o.name}</span><b>+${o.points}</b></span>`;
 
       // encargos: cuánto avanza cada uno, o si se cumple, se cierra o le queda una salida
@@ -715,7 +716,7 @@ export function createHud(root, style, world, cb) {
     const next = stats.goals[stats.stars], miss = next ? next - stats.score : 0;
     const joyas = (stats.newPro || []).map(id => Object.values(ESPECIALES).flatMap(E => E.pro).find(x => x.id === id)?.name).filter(Boolean);
     const fmt = n => (n || 0).toLocaleString('es-MX');
-    const B = stats.breakdown || {}, parts = [['losetas', 'por losetas'], ['evoluciones', 'por evoluciones'], ['oficios', 'por oficios y rincones'], ['encargos', 'por encargos'], ['retos', 'por retos']].filter(([k]) => B[k] > 0);
+    const B = stats.breakdown || {}, parts = [['losetas', 'por losetas'], ['evoluciones', 'por evoluciones'], ['oficios', 'por oficios y rincones'], ['encargos', 'por encargos'], ['parajes', 'por parajes'], ['retos', 'por retos']].filter(([k]) => B[k] > 0);
     const cells = [[stats.placed, 'losetas puestas'], [stats.perfects, 'perfectas'], [stats.evolved, 'evoluciones'], [stats.quests, 'encargos'], [stats.buildings, 'oficios puestos'], [stats.retosN, 'retos cumplidos']];
     const tdone = (stats.retos || []).filter(r => r.done).length;
     ui.classList.add('ended');

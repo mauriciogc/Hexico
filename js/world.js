@@ -156,12 +156,12 @@ export function createWorld(container, style) {
     return rec;
   }
 
-  function addTile({ q, r, id, seed, edges0, rot, make, river, fixed }, animate = true) {
+  function addTile({ q, r, id, seed, edges0, rot, make, river, fixed, sierra, look, alt, smoke, crater }, animate = true) {
     const group = new THREE.Group();
     const { x, z } = hexToWorld(q, r);
     group.position.set(x, 0, z);
     const inner = new THREE.Group(); inner.rotation.y = -rot * Math.PI / 3; group.add(inner);
-    const t = { id, seed, edges: edges0, make, river, peak: fixed, nb: style.organic ? neighborEdges(q, r, rot) : null, nbMake: make ? neighborMakes(q, r, rot) : null };
+    const t = { id, seed, edges: edges0, make, river, peak: fixed, sierra, upgrade: look, alt, smoke, crater, nb: style.organic ? neighborEdges(q, r, rot) : null, nbMake: make ? neighborMakes(q, r, rot) : null };
     const { lm, wm } = tileMeshes(t, inner, mats, false);
     let foam = null;
     if (style.sea) { foam = new THREE.Mesh(foamGeo, foamMat); foam.position.y = baseY - group.position.y + .01; group.add(foam); }
@@ -417,21 +417,19 @@ export function createWorld(container, style) {
   }
 
   // ---------- joya escondida (engine joyaInfo) ----------
-  // Lejos: solo el contorno blanco de su lugar, flotando sobre el mar de papel. Cerca: la pieza entera en
-  // blanco (maqueta de papel, sin color), cerrada; al conectarla, island.js la pone como loseta de verdad.
-  const joyaRingMat = new THREE.MeshBasicMaterial({ color: '#fffdf7', transparent: true, opacity: .95, depthWrite: false, toneMapped: false });
-  const joyaRingGeo = new THREE.RingGeometry(style.gap * .74, style.gap * .95, 6, 1).rotateX(-Math.PI / 2);
-  // sombrita bajo el contorno: sobre el papel claro, el blanco solo no se lee
-  const joyaShadeMat = new THREE.MeshBasicMaterial({ color: '#b39b74', transparent: true, opacity: .35, depthWrite: false, toneMapped: false });
-  const joyaShadeGeo = new THREE.RingGeometry(style.gap * .7, style.gap * .99, 6, 1).rotateX(-Math.PI / 2);
-  const joyaClay = new THREE.MeshLambertMaterial({ color: '#f4eee3', transparent: true, opacity: .93 });
+  // Solo se ve ya cerca (island.js filtra a SHOW_NEAR): cada celda rellena de café discreto, plana, sin sombra
+  // ni contorno; a JOYA_NEAR o menos, la pieza entera en blanco. Al conectarla, island.js la pone de verdad.
+  const hidFillMat = new THREE.MeshBasicMaterial({ color: '#b59c78', transparent: true, opacity: .32, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const hidFillGeo = new THREE.CircleGeometry(style.gap * .93, 6).rotateX(-Math.PI / 2);
+  const hidCell = (x, z) => { const m = new THREE.Mesh(hidFillGeo, hidFillMat); m.position.set(x, baseY + .04, z); m.renderOrder = -1; m.castShadow = m.receiveShadow = false; return m; };
+  const joyaClay = new THREE.MeshLambertMaterial({ color: '#efe7da', transparent: true, opacity: .82 });
   // varias a la vez: una por lugar (clave «q,r»), cada una lejos (contorno) o cerca (pieza en blanco)
   const joyaGs = new Map();
-  function dropJoya(k) { const g = joyaGs.get(k); if (!g) return; world.remove(g); g.traverse(o => { if (o.isMesh && o.geometry !== joyaRingGeo && o.geometry !== joyaShadeGeo) o.geometry.dispose(); }); joyaGs.delete(k); }
+  function dropJoya(k) { const g = joyaGs.get(k); if (!g) return; world.remove(g); g.traverse(o => { if (o.isMesh && o.geometry !== hidFillGeo) o.geometry.dispose(); }); joyaGs.delete(k); }
   function setJoyaSpots(list = [], makeFor) {
     const want = new Map(list.map(j => [`${j.q},${j.r}`, j]));
     let changed = false;
-    for (const [k, g] of [...joyaGs]) { const j = want.get(k); if (!j || g.userData.sig !== `${j.id}|${j.near}`) { dropJoya(k); changed = true; } }
+    for (const [k, g] of [...joyaGs]) { const j = want.get(k); if (!j || g.userData.sig !== `${j.id}|${j.near}|${j.cells?.length}`) { dropJoya(k); changed = true; } }
     for (const [k, info] of want) {
       if (joyaGs.has(k)) continue;
       const g = new THREE.Group(), { x, z } = hexToWorld(info.q, info.r);
@@ -446,13 +444,29 @@ export function createWorld(container, style) {
         // contorno de cada celda de su huella (las piezas grandes ocupan varias)
         for (const c of info.cells || [{ q: info.q, r: info.r }]) {
           const p = hexToWorld(c.q, c.r), ox = p.x - x, oz = p.z - z;
-          const shade = new THREE.Mesh(joyaShadeGeo, joyaShadeMat); shade.position.set(ox + .04, baseY + .03, oz + .06); g.add(shade);
-          const ring = new THREE.Mesh(joyaRingGeo, joyaRingMat); ring.position.set(ox, baseY + .06, oz); g.add(ring);
+          g.add(hidCell(ox, oz));
         }
         g.userData.noOutline = true;
       }
-      g.userData.sig = `${info.id}|${info.near}`; g.userData.ext = (info.cells?.length || 1) > 1 ? 3.2 : 1.5;
+      g.userData.sig = `${info.id}|${info.near}|${info.cells?.length}`; g.userData.ext = (info.cells?.length || 1) > 1 ? 3.2 : 1.5;
       world.add(g); joyaGs.set(k, g); changed = true;
+    }
+    if (changed) refreshFrame();
+  }
+
+  // ---------- sierras y parajes sin descubrir: solo su relleno café, ya cerca (como una joya escondida) ----------
+  const hiddenGs = new Map(); // clave → { g, far }
+  function setHiddenCells(list = []) {
+    const want = new Map(list.map(c => [key(c.q, c.r), c]));
+    let changed = false;
+    for (const [k, h] of [...hiddenGs]) if (!want.has(k)) { world.remove(h.g); hiddenGs.delete(k); changed = true; }
+    for (const [k, c] of want) {
+      if (hiddenGs.has(k)) continue;
+      const g = new THREE.Group(), { x, z } = hexToWorld(c.q, c.r);
+      g.position.set(x, 0, z);
+      g.add(hidCell(0, 0));
+      g.userData.noOutline = true;
+      world.add(g); hiddenGs.set(k, { g, far: c.far }); changed = true;
     }
     if (changed) refreshFrame();
   }
@@ -658,7 +672,7 @@ export function createWorld(container, style) {
   }
   // loseta de un terreno antes y después de evolucionar (para presentar la evolución la primera vez)
   // las que dependen del cerro lo traen en la loseta (en la foto no hay vecinas)
-  const VIEW_EDGES = { minero: ['hill', 'hill', 'town', 'town', 'town', 'town'], niebla: ['hill', 'forest', 'forest', 'forest', 'forest', 'hill'] };
+  const VIEW_EDGES = { minero: ['hill', 'hill', 'town', 'town', 'town', 'town'], faldas: ['hill', 'town', 'town', 'town', 'town', 'town'], niebla: ['hill', 'forest', 'forest', 'forest', 'forest', 'hill'] };
   function viewEvolution(from, kind, size = 320) {
     // el oficio que sube: su edificio antes y después, sobre una loseta del terreno que transforma
     const EO = EVOLUTIONS[kind]?.oficio;
@@ -719,19 +733,22 @@ export function createWorld(container, style) {
   const cam = { theta: .0, phi: style.camPhi ?? .78, zoom: 1, tx: 0, tz: 0, dist: 10, px: 0, pz: 0 };
   function refreshFrame() {
     let sx = 0, sz = 0, n = 0;
-    for (const t of tiles.values()) { const { x, z } = hexToWorld(t.q, t.r); sx += x; sz += z; n++; }
+    // las sierras del estado no entran al encuadre: están muy lejos y se ven solo si la isla crece hasta allá
+    for (const t of tiles.values()) if (!t.t?.sierra) { const { x, z } = hexToWorld(t.q, t.r); sx += x; sz += z; n++; }
     frame.cx = n ? sx / n : 0; frame.cz = n ? sz / n : 0;
     // con joyas escondidas, el centro es el de la caja que junta la isla y sus joyas (así caben todas)
     if (joyaGs.size && n) {
       const xs = [], zs = [];
-      for (const t of tiles.values()) { const p = hexToWorld(t.q, t.r); xs.push(p.x); zs.push(p.z); }
+      for (const t of tiles.values()) if (!t.t?.sierra) { const p = hexToWorld(t.q, t.r); xs.push(p.x); zs.push(p.z); }
       for (const g of joyaGs.values()) { xs.push(g.position.x); zs.push(g.position.z); }
       frame.cx = (Math.min(...xs) + Math.max(...xs)) / 2; frame.cz = (Math.min(...zs) + Math.max(...zs)) / 2;
     }
     let ext = 1;
-    for (const t of tiles.values()) { const { x, z } = hexToWorld(t.q, t.r); ext = Math.max(ext, Math.hypot(x - frame.cx, z - frame.cz)); }
+    for (const t of tiles.values()) if (!t.t?.sierra) { const { x, z } = hexToWorld(t.q, t.r); ext = Math.max(ext, Math.hypot(x - frame.cx, z - frame.cz)); }
     // las joyas escondidas también entran en el encuadre (si no, de lejos ni se ven)
     for (const g of joyaGs.values()) ext = Math.max(ext, Math.hypot(g.position.x - frame.cx, g.position.z - frame.cz) + (g.userData.ext || 1.5));
+    // lo escondido que ya se ve (solo sale a 5 casillas o menos de la isla)
+    for (const h of hiddenGs.values()) ext = Math.max(ext, Math.hypot(h.g.position.x - frame.cx, h.g.position.z - frame.cz) + 1);
     frame.ext = ext;
     const sr = ext + 3;
     Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, near: .5, far: 60 });
@@ -845,8 +862,6 @@ export function createWorld(container, style) {
     resize();
   }
   const onFrame = [];
-  // el contorno de la joya escondida respira despacio
-  onFrame.push(() => { if (joyaGs.size) joyaRingMat.opacity = .6 + .3 * Math.sin(performance.now() / 600); });
   const perf = { ms: 0, calls: 0, tris: 0 };
   const tmpV = new THREE.Vector3();
   function loop(now) {
@@ -878,6 +893,9 @@ export function createWorld(container, style) {
     baseDist = Math.max((7 + frame.ext * 2.15) * aspectBoost * (style.camDist ?? 1), (frame.ext + 1.05) / Math.tan(hf));
     const want = baseDist * cam.zoom;
     if (scene.fog) { const far = Math.max(0, cam.dist - 18); scene.fog.near = fog0[0] + far * 1.6; scene.fog.far = fog0[1] + far * 2; }
+    // sierras: más allá de la niebla no se dibujan (están a ~38 losetas y casi siempre quedan ocultas)
+    if (scene.fog) { for (const rec of tiles.values()) if (rec.t?.sierra) rec.group.visible = camera.position.distanceTo(rec.group.position) < scene.fog.far + 2;
+      for (const h of hiddenGs.values()) if (h.far) h.g.visible = camera.position.distanceTo(h.g.position) < scene.fog.far + 2; }
     cam.dist += (want - cam.dist) * Math.min(1, dt * 3);
     cam.tx += (frame.cx + cam.px - cam.tx) * Math.min(1, dt * 2.5);
     cam.tz += (frame.cz + cam.pz - cam.tz) * Math.min(1, dt * 2.5);
@@ -980,6 +998,7 @@ export function createWorld(container, style) {
   function clear() {
     clearReady();
     setJoyaSpots([]);
+    setHiddenCells([]);
     for (const t of tiles.values()) { world.remove(t.group); t.group.traverse(o => { if (o.isMesh && o.geometry !== foamGeo) o.geometry.dispose(); }); }
     tiles.clear();
     for (const m of markers) world.remove(m.g);
@@ -995,7 +1014,7 @@ export function createWorld(container, style) {
     destroy() { dead = true; ro.disconnect(); io.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
     get litOn() { return litOn; }, setLitOn(on) { litOn = on; localStorage.setItem('islas-marcos', on ? '1' : '0'); litKey = ''; },
     get litByTerrain() { return litByTerrain; }, setLitByTerrain(on) { litByTerrain = on; localStorage.setItem('islas-marcos-color', on ? '1' : '0'); litKey = ''; },
-    addTile, addPart, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, thumbTop, modelCtx, viewBuilding, viewEvolution, postal, photo, thumbBuilding,
+    addTile, addPart, setHiddenCells, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, thumbTop, modelCtx, viewBuilding, viewEvolution, postal, photo, thumbBuilding,
     get theta() { return cam.theta; }, get zoom() { return cam.zoom; }, setGhostTile, setGhostBuilding, setMarkers, confetti, project, clear, onFrame,
     hexCorner: corner,
     on(name, fn) { handlers[name] = fn; },
