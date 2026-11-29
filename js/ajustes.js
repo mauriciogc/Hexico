@@ -7,7 +7,7 @@ import * as store from './store.js';
 import { openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 import { ESTADOS } from './estados.js';
-import { STATE_RULES, EVOLUTIONS, BUILDINGS, OFICIO_NEED, touchOf, RETOS_N, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
+import { STATE_RULES, EVOLUTIONS, BUILDINGS, OFICIO_NEED, ESTACION, ESTACION_MODOS, touchOf, RETOS_N, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES, resumen } from './especiales.js';
 import { sellosDe, selloHTML, fillSellos } from './sellos.js';
 import { STAR } from './hud.js';
@@ -128,6 +128,8 @@ export function openAjustes(host, C = {}) {
           <h4>Vista</h4><div class="set-opts">${sw('data-v="islas-tinta"', 'Línea de contorno', 'La tinta alrededor de todo, estilo ilustración.', on('islas-tinta', '1'))}
           ${sw('data-v="islas-marcos"', 'Marcos de unión', 'Al colocar, se marcan las losetas que quedarían unidas a la nueva.', on('islas-marcos', '1'))}
           ${sw('data-v="islas-marcos-color"', 'Marcos por color', 'Cada marco con un tono oscuro de su terreno; apagado, todos blancos.', on('islas-marcos-color', '0'))}</div>
+          <h4>Estaciones</h4><div class="set-seg">${ESTACION_MODOS.map(m => `<button class="${(localStorage.getItem('islas-estacion') || 'combinado') === m ? 'on' : ''}" data-est="${m}">${m === 'combinado' ? 'Combinado' : ESTACION[m].name}</button>`).join('')}</div>
+          <p class="set-note">Combinado: la isla pasa por zonas grandes de cada estación. O escoge una para toda la isla. Solo cambia cómo se ve.</p>
           ${C.world ? '<div class="set-opts"><button class="opt big" data-center><div><b>Centrar la isla</b><span>Regresa la cámara al centro y al acercamiento normal (tecla C).</span></div></button></div>' : ''}
           <p class="set-note">Esto vale para todas tus islas.</p>`;
       }],
@@ -166,6 +168,8 @@ export function openAjustes(host, C = {}) {
         if (W) { if (k === 'islas-tinta') W.setInk(val); if (k === 'islas-marcos') W.setLitOn(val); if (k === 'islas-marcos-color') W.setLitByTerrain(val); }
         show();
       }
+      const es = t.closest('[data-est]');
+      if (es) { localStorage.setItem('islas-estacion', es.dataset.est); dispatchEvent(new CustomEvent('islas-estacion', { detail: es.dataset.est })); show(); }
       if (t.closest('[data-intro]')) { sh.close(); C.onTutorial?.(); }
       if (t.closest('[data-center]')) { sh.close(); C.world?.recenter(); }
       const c = t.closest('[data-col]'); if (c) import('./especiales-panel.js').then(m => m.openEspeciales(host, c.dataset.col));

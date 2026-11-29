@@ -6,6 +6,8 @@ import { rng } from './engine.js';
 import { BUILDERS } from './buildings.js';
 import { variantOf, drawVariant } from './variantes.js';
 import { OFICIO_FLOOR, drawOficioFloor } from './evo-oficio.js';
+import { paintSeason, seasonSoil, waterTint } from './estaciones.js';
+import { seasonDecor, cropSeason, nopalSeason, pumpkinsIn, spikeColor, balesIn, SINK, MUERTOS } from './estaciones-kit.js';
 import { saguaro, barrel, snowFir, snowRock, palm, ceiba, bigLeaf, foam, mangrove, headframe, mineMouth, pier, boat, palapa, coffee, puff, cow, fence, hacienda, butterfly, monarchFir, whaleBack, whaleTail, turtle, nest, macaw, monkey, giantCeiba, cornLite, nopal, lettuce, agave, CROPS, pumpkin, house, house2, chapel, parish, kiosk, cityBlock, fir, chinampaPlot, WALLS, CITY, fruitTree, haciendaCasco, papelPicado, canoaRed, tule, rowHouse, streetLamp } from './decor-mx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -73,8 +75,9 @@ export function setGround(edges, seed, T) {
 
 // ---------- juntador de geometría ----------
 export class Builder {
-  constructor() { this.p = []; this.n = []; this.c = []; this.s = []; }
-  _push(v, n, col, sw) { this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.c.push(col.r, col.g, col.b); this.s.push(sw); }
+  // role: marca de estación (0 nada · 1 pasto del piso · 2 árbol de hoja · 3 oyamel/conífera) + una fracción al azar por árbol
+  constructor() { this.p = []; this.n = []; this.c = []; this.s = []; this.a = []; this.role = 0; }
+  _push(v, n, col, sw) { this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.c.push(col.r, col.g, col.b); this.s.push(sw); this.a.push(this.role); }
   tri(a, b, c, col, hint = null, sw = 0) {
     const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
     if (hint && n.dot(hint) < 0) { [b, c] = [c, b]; n.negate(); }
@@ -114,6 +117,9 @@ export class Builder {
   }
   // techo de dos aguas
   gable(x, y, z, w, d, h, col, rotY = 0) {
+    const o = this.role; this.role = 4; this.gable0(x, y, z, w, d, h, col, rotY); this.role = o;
+  }
+  gable0(x, y, z, w, d, h, col, rotY = 0) {
     const R = (vx, vy, vz) => { const c = Math.cos(rotY), s = Math.sin(rotY); return V(x + vx * c + vz * s, y + vy, z - vx * s + vz * c); };
     const a = R(-w / 2, 0, -d / 2), b = R(w / 2, 0, -d / 2), c = R(w / 2, 0, d / 2), e = R(-w / 2, 0, d / 2);
     const t1 = R(-w / 2, h, 0), t2 = R(w / 2, h, 0);
@@ -130,6 +136,7 @@ export class Builder {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('aSway', new THREE.Float32BufferAttribute(this.s, 1));
+    if (this.a.some(x => x)) g.setAttribute('aSeason', new THREE.Float32BufferAttribute(this.a, 1));
     g.computeBoundingSphere();
     return g;
   }
@@ -545,20 +552,25 @@ export function buildTileOrganic(tile, style, { hasBuilding = false, bare = fals
   };
   const H = (t, x, z) => hOf(t) + extra(t, x, z);
   const cropK = tile.crop || style.crop || 'milpa', crop = style.mx && CROPS[cropK];
+  const soilS = crop && seasonSoil(cropK, tile.season);
   const pal = t => (t === 'town' && tile.upgrade === 'city' && style.terrain.city) ? style.terrain.city
-    : (t === 'field' && crop) ? { top: crop.soil, side: crop.soilSide } : style.terrain[t];
+    : (t === 'field' && crop) ? (soilS ? { top: soilS[0], side: soilS[1] } : { top: crop.soil, side: crop.soilSide }) : style.terrain[t];
   const colOf = (t, x, z) => {
     const c = C(t === 'water' ? style.bed : t === 'sea' ? pal(t).bed : pal(t).top);
     if (t === 'hill' && volc && CEN) {
       const k = bump(x, z) / VA;
       c.set('#9a8a70').lerp(C('#6e6258'), Math.min(1, k * 1.5));
-      if (k > (U === 'nevado' ? .3 : .55) + organicNoise(x * 6, z * 6, 8) * .08) c.set('#f4f6f8');
+      if (k > (U === 'nevado' ? .3 : .55) - (tile.season === 'invierno' ? .14 + (tile.snow ?? .25) * .2 : 0) + organicNoise(x * 6, z * 6, 8) * .08) c.set('#f4f6f8');
       if (Math.hypot(x, z) < .13 && tile.crater !== false) c.set('#4e443e');
     } else if (t === 'hill' && volc) {
       const k = bump(x, z) / Math.max(hAmp, .01);
       c.set('#8a7c68').lerp(C('#5e544c'), Math.min(1, k + organicNoise(x * 3, z * 3, 2) * .2));
-      if (U === 'nevado' && k > .45 + organicNoise(x * 6, z * 6, 8) * .15) c.set('#f4f6f8');
-    } else if (t === 'hill') c.lerp(C(pal(t).rock), Math.min(1, bump(x, z) / Math.max(hAmp, .01) * 1.1 + organicNoise(x * 3, z * 3, 2) * .25));
+      if ((U === 'nevado' || tile.season === 'invierno') && k > .45 + (U === 'nevado' ? 0 : .25 - (tile.snow ?? .25) * .3) + organicNoise(x * 6, z * 6, 8) * .15) c.set('#f4f6f8');
+    } else if (t === 'hill') {
+      c.lerp(C(pal(t).rock), Math.min(1, bump(x, z) / Math.max(hAmp, .01) * 1.1 + organicNoise(x * 3, z * 3, 2) * .25));
+      // invierno: los cerros altos (sierras, cerro de la isla) amanecen nevados arriba
+      if (tile.season === 'invierno' && (tile.peak || tile.sierra) && bump(x, z) / Math.max(hAmp, .01) > .72 - (tile.snow ?? .25) * .35 + organicNoise(x * 6, z * 6, 8) * .1) c.set('#f4f6f8');
+    }
     if (U === 'canon' && t === 'desert') c.lerp(C('#e0a070'), .35);
     if (U === 'dunas' && t === 'desert') c.lerp(C('#fbeac0'), Math.min(1, extra(t, x, z) * 9)).lerp(C('#d9b077'), Math.max(0, .5 - extra(t, x, z) * 12) * .5);
     if (t === 'beach') c.lerp(C('#fbecc4'), Math.max(0, organicNoise(x * 4, z * 1.2, 3)) * .6);
@@ -569,19 +581,21 @@ export function buildTileOrganic(tile, style, { hasBuilding = false, bare = fals
     // campo: manchas pintadas en la misma tierra (verdosas y doradas), sin piezas extra
     if (t === 'field' && crop && cropK === 'campo') {
       const n1 = organicNoise(x * 2.3 + 1.7, z * 2.3, 5), n2 = organicNoise(x * 3.1, z * 3.1 - 2, 9);
-      c.lerp(C('#c9c15a'), Math.max(0, n1) * .55).lerp(C('#efd27a'), Math.max(0, n2) * .5);
+      c.lerp(C(soilS ? soilS[2] : '#c9c15a'), Math.max(0, n1) * .55).lerp(C(soilS ? soilS[3] : '#efd27a'), Math.max(0, n2) * .5);
     }
     return c;
   };
   let anyWater = false;
   const anySea = tile.edges.includes('sea') || U === 'cenote', wCells = [];
-  const wTint = t => C(t === 'sea' ? style.terrain.sea.tint : U === 'cenote' ? '#c4ffe6' : '#ffffff');
+  const wTint = t => C(t === 'sea' ? style.terrain.sea.tint : U === 'cenote' ? '#c4ffe6' : waterTint(tile.season) || '#ffffff');
   const poly = (pts, t) => {
     if (isW(t)) { anyWater = true; if (anySea) wCells.push([pts, t]); }
     const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cz = pts.reduce((a, p) => a + p[1], 0) / pts.length;
     const col = colOf(t, cx, cz);
     const P3 = p => V(p[0], H(t, p[0], p[1]), p[1]);
+    b.role = SEASON_FLOOR[t] && !(t === 'hill' && volc) && !(col.r > .9 && col.g > .9 && col.b > .9) ? 1 : 0; // lo nevado ya no se pinta
     for (let i = 1; i < pts.length - 1; i++) b.tri(P3(pts[0]), P3(pts[i]), P3(pts[i + 1]), col, up);
+    b.role = 0;
   };
   // pared de la orilla entre dos terrenos de distinta altura
   // tA es el terreno del vértice A (el que quedó solo en el triangulito): con él se sabe hacia dónde mira la pared
@@ -649,9 +663,11 @@ export function buildTileOrganic(tile, style, { hasBuilding = false, bare = fals
   if (anySea) for (const [pts, t] of wCells) { const col = wTint(t); for (let i = 1; i < pts.length - 1; i++) w.tri(V(pts[0][0], WY, pts[0][1]), V(pts[i][0], WY, pts[i][1]), V(pts[i + 1][0], WY, pts[i + 1][1]), col, up); }
   else if (anyWater) for (let k = 0; k < 6; k++) {
     const [ax, az] = cs[k], [bx, bz] = cs[k + 1];
-    w.tri(V(0, WY, 0), V(ax, WY, az), V(bx, WY, bz), C('#ffffff'), up);
+    w.tri(V(0, WY, 0), V(ax, WY, az), V(bx, WY, bz), wTint('water'), up);
   }
   if (!bare) decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy: (x, z) => H(terr(x, z), x, z) }); // bare: piso limpio (medianos que dibujan todo)
+  // estación de la loseta: colores de lo marcado (pasto, árboles, oyameles, techos)
+  if (tile.season) paintSeason(b, tile.season, tile.snow ?? .25, (tile.seed % 97) * 1.7, (tile.seed % 89) * 1.3);
   return { land: b.build(), water: w.p.length ? w.build() : null };
 }
 
@@ -673,6 +689,7 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
   };
   const U = tile.upgrade, CEN = tile.center !== false;
   const avoid = []; // lo que ocupa la variante de la loseta (abajo)
+  const occ = []; // casas, capilla, kiosko… (los adornos de temporada se acomodan alrededor)
   // cenote y cañón cambian el terreno de la loseta: los adornos siguen al terreno que se ve
   const count = U === 'cenote' ? t => (t === 'jungle' ? 4 : 0) : U === 'canon' ? t => (t === 'desert' ? 2 : 0)
     : t => tile.edges.filter(e => e === t).length;
@@ -695,14 +712,16 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
   // santuario de la monarca: el oyamel gigante (solo en el centro) y mariposas volando
   if (U === 'monarca') {
     if (CEN) monarchFir(b, 0, T, 0, 2.4, rand);
-    for (let i = 0; i < 18; i++) { const p = spot(); if (p) butterfly(b, p[0], T + .18 + rand() * .25, p[1], rand() * 6.28, 1.5, .026); }
+    // las monarcas llegan en invierno: con otra estación no vuelan (se gasta el azar igual)
+    const mb = !tile.season || tile.season === 'invierno' ? b : SINK;
+    for (let i = 0; i < 18; i++) { const p = spot(); if (p) butterfly(mb, p[0], T + .18 + rand() * .25, p[1], rand() * 6.28, 1.5, .026); }
   }
   // bosque de niebla: nubes bajas entre los árboles
   if (U === 'niebla') for (let i = 0, n = 0; i < 40 && n < 5; i++) {
     const p = spot(); if (!p || hexDist(p[0], p[1], s) > .7) continue;
     puff(b, p[0], gy(p[0], p[1]) + .2 + rand() * .1, p[1], 1.3 + rand() * .6, '#f4f6f4', rand); n++;
   }
-  if (style.mx) decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, count, gy, avoid });
+  if (style.mx) decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, count, gy, avoid, occ });
   // desierto: sahuaros, biznagas, nopales, piedras rojizas y matas secas
   if (count('desert')) {
     const dk = U === 'dunas' ? .3 : U === 'canon' ? .5 : 1;
@@ -797,7 +816,7 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
     const p = spot(); if (!p) continue;
     const t = terr(p[0], p[1]); if (t !== 'grass' && t !== 'forest') continue;
     const sc = .7 + rand() * .5;
-    b.shape('oct1', V(p[0], T + .035 * sc, p[1]), V(.07 * sc, .055 * sc, .07 * sc), pickC(style.trees.bush), { sway: .3, jitter: .15, rand });
+    seasonRole(b, 2, p[0], p[1], () => b.shape('oct1', V(p[0], T + .035 * sc, p[1]), V(.07 * sc, .055 * sc, .07 * sc), pickC(style.trees.bush), { sway: .3, jitter: .15, rand }));
     if (rand() < .55) for (let j = 0; j < 3; j++) b.shape('ico0', V(p[0] + (rand() - .5) * .09 * sc, T + .05 * sc + rand() * .03, p[1] + .035 * sc + rand() * .02), V(.014, .014, .014), C(style.berry));
     if (i > nBush) break;
   }
@@ -845,6 +864,8 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
     const p = spot(); if (!p || terr(p[0], p[1]) !== 'water') continue;
     b.shape('cyl12', V(p[0], WY + .003, p[1]), V(.05, .006, .05), C(style.lily));
   }
+  // estación: adornos de temporada (cempasúchil, nochebuenas, charcos, hojas…), con su propio azar
+  if (style.mx && tile.season) seasonDecor(b, tile, { T, WY, s, terr, gy, hexDist, avoid, occ, hasBuilding, count });
 }
 
 // Barrio: calles empedradas del centro a cada orilla de pueblo (hasta 3), con fachadas pegadas de colores a los dos
@@ -883,21 +904,21 @@ function barrioStreets(b, tile, rand, { T, s, terr, free, placed, center, hasBui
     }
     // un papel picado cruzando la calle y un farol
     const tm = r0 + (len - r0) * .5;
-    if (si === 0 || !straight) papelPicado(b, ux * tm + nx * .11, uz * tm + nz * .11, ux * tm - nx * .11, uz * tm - nz * .11, T + .26);
+    if (si === 0 || !straight) papelPicado(b, ux * tm + nx * .11, uz * tm + nz * .11, ux * tm - nx * .11, uz * tm - nz * .11, T + .26, ...(tile.season === 'otono' ? [MUERTOS] : []));
     streetLamp(b, ux * (tm + .13) + nx * .09, T, uz * (tm + .13) + nz * .09);
     for (let i = 0; i < 2; i++) { const t = r0 + .05 + rand() * (len - r0 - .1), o = (rand() - .5) * .07, x = ux * t + nx * o, z = uz * t + nz * o; b.shape('cyl6', V(x, T, z), V(.012, .04, .012), C(['#3b6e8f', '#c8352e', '#fbf6ec', '#f6d36b', '#7fb8e0', '#e98a5b'][Math.floor(rand() * 6)])); b.shape('ico0', V(x, T + .05, z), V(.011, .011, .011), C('#c9926a')); }
   });
 }
 
 // Lo mexicano: milpa, pueblo o ciudad, y chinampas cuando el agua se transforma.
-function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, count, gy, avoid = [] }) {
+function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, count, gy, avoid = [], occ = [] }) {
   const U = tile.upgrade;
   // cultivo (milpa por omisión; style.crop o tile.crop —la evolución de cada loseta— lo cambian a campo, nopalera, hortalizas o magueyal)
   const cropK = tile.crop || style.crop || 'milpa';
   // cultivos sueltos (nopalera): manchones al azar de 1 a 3 matas, como el bosque
   const cropS = CROPS[cropK];
   if (count('field') && cropS.scatter) {
-    const plant = (x, z, sc) => nopal(b, x, T + .005, z, sc, rand);
+    const plant = (x, z, sc) => { nopal(b, x, T + .005, z, sc, rand); nopalSeason(b, tile.season, x, T + .005, z, sc); };
     for (let i = 0, n = 0, want = count('field') * cropS.scatter; i < want * 4 && n < want; i++) {
       const p = spot(); if (!p || terr(p[0], p[1]) !== 'field') continue;
       n++;
@@ -928,12 +949,12 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
         const sc = .8 + rand() * .3, y = T + .012;
         switch (cropK) {
           case 'nopal': nopal(b, x, y, z, sc, rand); break;
-          case 'hortaliza': lettuce(b, x, y, z, sc, rand); break;
+          case 'hortaliza': if (!cropSeason(b, tile.season, cropK, x, y, z, sc, rand, lettuce)) lettuce(b, x, y, z, sc, rand); break;
           case 'maguey': agave(b, x, y, z, sc, rand); break;
           case 'cafe': coffee(b, x, y - .01, z, sc, rand); break;
           case 'huerta': fruitTree(b, x, y - .01, z, sc * 1.15, rand); break;
-          case 'campo': b.shape('cyl12', V(x, y + .035, z), V(.045, .09, .045), C('#e8c860'), { rot: new THREE.Euler(Math.PI / 2, 0, rand() * 3) }); break;
-          default: if (rand() < .1) pumpkin(b, x, y, z, .75); else cornLite(b, x, y, z, sc * .95, rand);
+          case 'campo': (balesIn(tile.season) ? b : SINK).shape('cyl12', V(x, y + .035, z), V(.045, .09, .045), C('#e8c860'), { rot: new THREE.Euler(Math.PI / 2, 0, rand() * 3) }); break;
+          default: if (rand() < .1) { if (pumpkinsIn(tile.season)) pumpkin(b, x, y, z, .75); } else if (!cropSeason(b, tile.season, cropK, x, y, z, sc * .95, rand, cornLite)) cornLite(b, x, y, z, sc * .95, rand);
         }
       }
     }
@@ -942,7 +963,8 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
   if (count('field') && cropK === 'campo') {
     for (let i = 0; i < count('field') * 5; i++) {
       const p = spot(); if (!p || terr(p[0], p[1]) !== 'field') continue;
-      for (let j = 0; j < 3; j++) b.shape('cone4', V(p[0] + (j - 1) * .014, T, p[1] + (j % 2) * .01), V(.012, .05 + rand() * .025, .012), C('#c9a23e'), { rot: new THREE.Euler((j - 1) * .3, 0, (j - 1) * .3), sway: .9 });
+      const sk = spikeColor(tile.season);
+      for (let j = 0; j < 3; j++) (sk ? b : SINK).shape('cone4', V(p[0] + (j - 1) * .014, T, p[1] + (j % 2) * .01), V(.012, .05 + rand() * .025, .012), C(sk || '#c9a23e'), { rot: new THREE.Euler((j - 1) * .3, 0, (j - 1) * .3), sway: .9 });
     }
   }
   // pueblo (casitas y capilla), villa (casas de dos pisos, plaza, kiosko y parroquia) o ciudad
@@ -1018,12 +1040,13 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
       if ((tt !== 'town' && !(mine && tt === 'hill')) || hexDist(x, z, s) > (late ? .9 : .84) || !free(x, z, rad)) continue;
       houses++;
       const rot = Math.round(rand() * 3) * Math.PI / 2 + (rand() - .5) * .3;
-      if (mine) { house(b, x, gy(x, z) - .05, z, (.11 + rand() * .03) * HS, (.1 + rand() * .03) * HS, (.13 + rand() * .04) * HS, WALLS[Math.floor(rand() * WALLS.length)], rot, rand); placed.push([x, z, rad * .85]); n++; continue; }
+      if (mine) { house(b, x, gy(x, z) - .05, z, (.11 + rand() * .03) * HS, (.1 + rand() * .03) * HS, (.13 + rand() * .04) * HS, WALLS[Math.floor(rand() * WALLS.length)], rot, rand); placed.push([x, z, rad * .85, 'house']); n++; continue; }
       if (city) cityBlock(b, x, T, z, (.14 + rand() * .05) * 1.35, .3 + rand() ** 1.6 * .85, CITY[Math.floor(rand() * CITY.length)], rot, rand);
       else if (villa) house2(b, x, T, z, (.13 + rand() * .04) * HS, (.11 + rand() * .03) * HS, (.14 + rand() * .05) * HS, WALLS[Math.floor(rand() * WALLS.length)], rot, rand);
       else house(b, x, T, z, (.13 + rand() * .05) * HS, (.11 + rand() * .04) * HS, (.08 + rand() * .05) * HS, WALLS[Math.floor(rand() * WALLS.length)], rot, rand, houses === 1 ? 'gable' : true);
-      placed.push([x, z, rad]); n++;
+      placed.push([x, z, rad, city ? 'city' : 'house']); n++;
     }
+    occ.push(...placed);
   }
   // lago: canoas de pescadores con su red de mariposa y matas de tule en la orilla
   if (U === 'lago' && count('water')) {
@@ -1061,12 +1084,17 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
       const [x, z] = p, rot = Math.round(rand()) * Math.PI / 3 + .2;
       const ok = [-.17, 0, .17].every(d => terr(x + Math.sin(rot) * d, z + Math.cos(rot) * d) === 'water') && hexDist(x, z, s) < .72;
       if (!ok || placed.some(([px, pz]) => Math.hypot(px - x, pz - z) < .26)) continue;
-      chinampaPlot(b, x, WY, T * .9, z, .38, rot, rand); placed.push([x, z]); n++;
+      chinampaPlot(b, x, WY, T * .9, z, .38, rot, rand, tile.season); placed.push([x, z]); n++;
     }
   }
 }
 
-function paintTree(b, style, x, y, z, sc, rand, pickC) {
+// marca de estación con un número fijo por árbol (no gasta el azar de la loseta: no mueve nada de lugar)
+const SEASON_FLOOR = { grass: 1, forest: 1, hill: 1 };
+const treeK = (x, z) => { const v = Math.sin(x * 91.7 + z * 47.3) * 43758.5453; return (v - Math.floor(v)) * .98; };
+export const seasonRole = (b, role, x, z, fn) => { const o = b.role; b.role = role + treeK(x, z); fn(); b.role = o; };
+function paintTree(b, style, x, y, z, sc, rand, pickC) { seasonRole(b, 2, x, z, () => paintTree0(b, style, x, y, z, sc, rand, pickC)); }
+function paintTree0(b, style, x, y, z, sc, rand, pickC) {
   const tr = style.trees;
   b.shape('trunk', V(x, y, z), V(.022 * sc, .1 * sc, .022 * sc), C(tr.trunk));
   const col = pickC(tr.cone);

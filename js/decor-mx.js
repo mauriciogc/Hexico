@@ -37,7 +37,7 @@ export function pumpkin(b, x, y, z, sc = 1) {
 export function house(b, x, y, z, w, d, h, wall, rot, r, roof = true) {
   b.shape('box', V(x, y, z), V(w, h, d), C(wall), { rot: E(0, rot, 0) });
   if (roof === 'gable' || (roof && r() < .5)) b.gable(x, y + h, z, w * 1.12, d * 1.1, h * .5, C('#c8553d'), rot);
-  else b.shape('box', V(x, y + h, z), V(w * 1.04, .015, d * 1.04), C(wall).multiplyScalar(.85), { rot: E(0, rot, 0) });
+  else { const o = b.role; b.role = 4; b.shape('box', V(x, y + h, z), V(w * 1.04, .015, d * 1.04), C(wall).multiplyScalar(.85), { rot: E(0, rot, 0) }); b.role = o; }
   const c = Math.cos(rot), s = Math.sin(rot);
   b.shape('box', V(x + s * d * .51, y, z + c * d * .51), V(w * .25, h * .55, .006), C('#6b4226'), { rot: E(0, rot, 0) });
   b.shape('box', V(x + s * d * .51 + c * w * .3, y + h * .5, z + c * d * .51 - s * w * .3), V(w * .16, h * .2, .006), C('#3b6e8f'), { rot: E(0, rot, 0) });
@@ -52,13 +52,17 @@ export function chapel(b, x, y, z, sc = 1, col = '#fbf4e6') {
 }
 // edificio de ciudad con ventanas al frente y a veces tinaco
 export function cityBlock(b, x, y, z, w, h, col, rot, r) {
-  b.shape('box', V(x, y, z), V(w, h, w * .95), C(col), { rot: E(0, rot, 0) });
+  { const o = b.role; b.role = 4; b.shape('box', V(x, y, z), V(w, h, w * .95), C(col), { rot: E(0, rot, 0) }); b.role = o; } // azotea marcada como techo
   const c = Math.cos(rot), s = Math.sin(rot);
   for (let fy = .04; fy < h - .03; fy += .05) b.shape('box', V(x + s * w * .48, y + fy, z + c * w * .48), V(w * .7, .018, .004), C('#5d7a94'), { rot: E(0, rot, 0) });
   if (r() < .4) b.shape('cyl12', V(x, y + h, z), V(.022, .035, .022), C('#ffffff'));
 }
 // oyamel: abeto de tres pisos
 export function fir(b, x, y, z, sc, r) {
+  const o = b.role; b.role = 3 + (((Math.sin(x * 91.7 + z * 47.3) * 43758.5453) % 1 + 1) % 1) * .98;
+  fir0(b, x, y, z, sc, r); b.role = o;
+}
+function fir0(b, x, y, z, sc, r) {
   const col = C(['#2f6b55', '#3a7a5f', '#2a5f52', '#3f8064'][Math.floor(r() * 4)]);
   b.shape('trunk', V(x, y, z), V(.018 * sc, .06 * sc, .018 * sc), C('#5a4430'));
   for (let k = 0; k < 3; k++) b.shape('cone6', V(x, y + (.05 + k * .08) * sc, z), V((.1 - k * .025) * sc, .16 * sc, (.1 - k * .025) * sc), col.clone().multiplyScalar(1 + k * .06), { sway: (.3 + k * .3) * sc });
@@ -69,7 +73,10 @@ export function ahuejote(b, x, y, z, sc, r) {
   b.shape('ico1', V(x, y + .2 * sc, z), V(.045 * sc, .17 * sc, .045 * sc), C('#5c8f4a').multiplyScalar(.9 + r() * .2), { sway: .7 });
 }
 // islote de chinampa: tierra oscura, cultivo verde con flores y ahuejotes en las orillas
-export function chinampaPlot(b, x, yWater, yTop, z, len, rot, r) {
+// season: el cultivo cambia de color (otoño: cempasúchil, como en Xochimilco; primavera: brotes; invierno: hojas oscuras)
+const CHIN = { primavera: ['#c7e88a', '#f6d04d', '#b8de7a'], otono: ['#f29a1e', '#f7b52a', '#e0892e'], invierno: ['#4f8f6a', '#e0413a', '#5f9a72'], secas: ['#a9b86a', '#d9b45a', '#a8b870'] };
+export function chinampaPlot(b, x, yWater, yTop, z, len, rot, r, season = null) {
+  const cc = CHIN[season] || ['#f39c12', '#e0413a', '#a8d86a'];
   const c = Math.cos(rot), s = Math.sin(rot);
   const P = (dx, dz) => [x + dx * c + dz * s, z - dx * s + dz * c];
   b.shape('box', V(x, yWater - .04, z), V(.2, yTop - yWater + .04, len), C('#6b4a2e'), { rot: E(0, rot, 0) });
@@ -77,7 +84,7 @@ export function chinampaPlot(b, x, yWater, yTop, z, len, rot, r) {
   for (let d = -len / 2 + .04; d <= len / 2 - .03; d += .06) {
     for (const off of [-.045, .045]) {
       const [px, pz] = P(off, d);
-      b.shape('ico0', V(px, yTop + .02, pz), V(.024, .02, .024), C(r() < .25 ? (r() < .5 ? '#f39c12' : '#e0413a') : '#a8d86a'));
+      b.shape('ico0', V(px, yTop + .02, pz), V(.024, .02, .024), C(r() < .25 ? (r() < .5 ? cc[0] : cc[1]) : cc[2]));
     }
   }
   for (const side of [-1, 1]) for (let d = -len / 2 + .06; d <= len / 2 - .04; d += .2) { const [px, pz] = P(side * .09, d); ahuejote(b, px, yTop, pz, .75 + r() * .3, r); }
@@ -85,7 +92,8 @@ export function chinampaPlot(b, x, yWater, yTop, z, len, rot, r) {
 
 // ---------- cultivos alternativos a la milpa (todos ligeros: pocas piezas por mata) ----------
 // nopal: 3 o 4 pencas y a veces tunas
-export function nopal(b, x, y, z, sc, r) {
+export function nopal(b, x, y, z, sc, r) { const o = b.role; b.role = 5; nopal0(b, x, y, z, sc, r); b.role = o; }
+function nopal0(b, x, y, z, sc, r) {
   const g = C('#5f9a4a').multiplyScalar(.92 + r() * .14);
   const a = r() * 3;
   b.shape('oct1', V(x, y + .06 * sc, z), V(.045 * sc, .06 * sc, .012 * sc), g, { rot: E(0, a, 0) });
@@ -399,9 +407,8 @@ export function haciendaCasco(b, x, y, z, rot, k = 1) {
   { const [px, pz] = P(.25, .08); b.shape('cyl12', V(px, y, pz), V(.05 * k, .08 * k, .05 * k), C('#d9c08a')); b.shape('cone6', V(px, y + .08 * k, pz), V(.062 * k, .05 * k, .062 * k), C('#b08a4a')); }
 }
 // papel picado: un cordón entre dos puntos con banderitas de colores
-export function papelPicado(b, x0, z0, x1, z1, y) {
+export function papelPicado(b, x0, z0, x1, z1, y, cols = ['#e84a8a', '#2fa3d9', '#f2c230', '#5aa860', '#f07a3a', '#8e5bb5']) {
   const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(3, Math.round(L / .055)), rot = Math.atan2(x1 - x0, z1 - z0);
-  const cols = ['#e84a8a', '#2fa3d9', '#f2c230', '#5aa860', '#f07a3a', '#8e5bb5'];
   for (let i = 1; i < n; i++) { const t = i / n, sag = Math.sin(t * Math.PI) * .02; b.shape('box', V(x0 + (x1 - x0) * t, y - sag - .018, z0 + (z1 - z0) * t), V(.026, .028, .003), C(cols[i % cols.length]), { rot: E(0, rot + Math.PI / 2, 0), sway: .6 }); }
   for (const [px, pz] of [[x0, z0], [x1, z1]]) b.shape('cyl6', V(px, y - .13, pz), V(.004, .13, .004), C('#6e5640'));
 }

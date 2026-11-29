@@ -32,11 +32,14 @@ export function casa(b, x, y, z, w, d, h, wall = WALL, { roof = TEJA, rh = h * .
     b.shape('box', V(px, y + h * .42, pz), V(Math.min(.03, w * .14), Math.min(.034, h * .26), .006), C(WIN), { rot: R });
   }
 }
-export function tree(b, x, y, z, sc, r, col = GREEN) {
+// árboles de los oficios: marcados para las estaciones (2 = de hoja, 3 = conífera)
+export function tree(b, x, y, z, sc, r, col = GREEN) { const o = b.role; b.role = 2 + ((Math.sin(x * 91.7 + z * 47.3) * 43758.5453) % 1 + 1) % 1 * .98; tree0(b, x, y, z, sc, r, col); b.role = o; }
+function tree0(b, x, y, z, sc, r, col) {
   b.shape('trunk', V(x, y, z), V(.014 * sc, .07 * sc, .014 * sc), C('#6e5640'));
   b.shape('oct1', V(x, y + .1 * sc, z), V(.06 * sc, .055 * sc, .06 * sc), C(col).multiplyScalar(.9 + r() * .2), { sway: .5 });
 }
-export function cypress(b, x, y, z, sc) { b.shape('cone6', V(x, y, z), V(.035 * sc, .26 * sc, .035 * sc), C('#3d6b4a'), { sway: .4 }); }
+export function cypress(b, x, y, z, sc) { const o = b.role; b.role = 3; cypress0(b, x, y, z, sc); b.role = o; }
+function cypress0(b, x, y, z, sc) { b.shape('cone6', V(x, y, z), V(.035 * sc, .26 * sc, .035 * sc), C('#3d6b4a'), { sway: .4 }); }
 export function flowers(b, y, r, n, cols, rad = .34, keep = () => true) {
   for (let i = 0; i < n; i++) {
     const a = r() * 6.28, d = .12 + r() * (rad - .12), x = Math.cos(a) * d, z = Math.sin(a) * d;

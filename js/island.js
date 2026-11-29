@@ -103,7 +103,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     if (VIEW) saved = VIEW;
     const forma = TUTO ? TUTORIAL.forma : opts.forma || (saved ? saved.forma || 'llano' : nextForma());
     if (!TUTO && !VIEW) box.set('forma-ultima-' + state, forma);
-    game = createGame(saved?.seed ?? s, state, TUTO ? TUTORIAL.game : { rincones: [...unlocked(state)], forma, joyasVistas: box.getJSON('joyas-conectadas', []) });
+    game = createGame(saved?.seed ?? s, state, TUTO ? { ...TUTORIAL.game, estaciones: false } : { estacion: localStorage.getItem('islas-estacion') || 'combinado', rincones: [...unlocked(state)], forma, joyasVistas: box.getJSON('joyas-conectadas', []) });
     const resumed = !!saved && game.load(saved);
     hud.setRules(game.rules.buildings, game.rules.evolutions, () => {
       // las piezas de ejemplo de «Premios» en la Ayuda: el primer oficio, rincón y joya del estado
@@ -113,6 +113,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     });
     hud.setForma(FORMAS[game.forma]);
     world.clear();
+    // estaciones: cada loseta se dibuja con la estación de su lugar (la misma cuenta que da los puntos)
+    world.setSeason(game.seasonOn ? game.seasonAt : null, { snow: game.seasonSnow });
     // cada loseta con su giro original (así sus árboles y casas quedan igual que cuando se puso)
     for (const t of game.tiles.values()) drawTile(t, false);
     world.setHiddenCells(hiddenCells());
@@ -755,6 +757,9 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     const at = all.findIndex(o => o.kind === sel?.kind && o.index === sel?.index);
     sfx.select(); setSel(all[(at + 1) % all.length]);
   }
+  // Configuración → Estaciones: la isla abierta se vuelve a dibujar con la nueva opción (todas las losetas valen igual)
+  const onEstacion = e => { if (!game?.seasonOn) return; game.setSeasonMode(e.detail); world.setSeason(game.seasonAt, { snow: game.seasonSnow }); };
+  addEventListener('islas-estacion', onEstacion);
   const api = {
     key(e) {
       if (container.closest('[hidden]') || !container.getClientRects().length || container.querySelector('.modal-bg')) return;
@@ -806,7 +811,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     newGame,
     another: () => newGame(nextSeed()),
     // cerrar del todo (isla del tutorial)
-    destroy() { tut?.finish(false); if (activeIsland === api) activeIsland = null; world.destroy(); container.innerHTML = ''; },
+    destroy() { removeEventListener('islas-estacion', onEstacion); tut?.finish(false); if (activeIsland === api) activeIsland = null; world.destroy(); container.innerHTML = ''; },
     get game() { return game; },
     stats: () => world.stats(),
     _world: world,

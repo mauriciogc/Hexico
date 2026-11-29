@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { DIRS, key, rotateEdges, EVOLUTIONS, evosBy } from './engine.js';
 import { createInk } from './ink.js';
 import { buildTile, buildTileOrganic, buildBuilding, makeLandMaterial, makeWaterMaterial, hexToWorld, worldToHex, corner, setGround } from './models.js';
+import { paintObject } from './estaciones.js';
 
 const ease = {
   outBack: k => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2,
@@ -84,9 +85,25 @@ export function createWorld(container, style) {
   const foamMat = new THREE.MeshBasicMaterial({ color: style.sea ? style.sea.foam : '#ffffff', transparent: true, opacity: .75, depthWrite: false });
   const foamGeo = new THREE.RingGeometry(style.gap * .99, style.gap + .07, 6, 1).rotateX(-Math.PI / 2);
 
+  // Estaciones: cada loseta puesta se pinta según la estación de su lugar (estaciones.js)
+  // seasonAt(q, r) → estación de esa celda (la del motor: game.seasonAt); cada loseta toma la suya al dibujarse
+  let seasonAt = null, seasonOpts = {};
+  const seasonFor = (q, r) => seasonAt ? seasonAt(q, r) : null;
+  function setSeason(at, opts = {}) {
+    seasonAt = at; seasonOpts = opts;
+    for (const rec of tiles.values()) {
+      if (rec.t.part) continue;
+      rec.t.season = seasonFor(rec.q, rec.r); rec.t.snow = opts.snow;
+      // rincón o joya: se vuelve a pintar (sus árboles, techos y piso están marcados); loseta: se redibuja
+      if (rec.t.make) paintObject(rec.lm, rec.t.season, rec.t.snow); else rebuildTile(rec);
+      if (rec.building?.isObject3D) paintObject(rec.building, rec.t.season, rec.t.snow); // oficio: techos y arbolitos
+    }
+    ghost.edgesId = null;
+    meter.lastActive = time;
+  }
   function tileMeshes(t, group, matSet, hasBuilding) {
     // rincón: la loseta es su propio modelo (calle, tianguis…), hecho con make()
-    if (t.make) { const g = t.make(t.nbMake); g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); group.add(g); return { lm: g, wm: null }; }
+    if (t.make) { const g = t.make(t.nbMake); g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); if (t.season) paintObject(g, t.season, t.snow); group.add(g); return { lm: g, wm: null }; }
     const { land, water } = buildTile(t, style, { hasBuilding });
     const lm = new THREE.Mesh(land, matSet.land); lm.castShadow = true; lm.receiveShadow = true; group.add(lm);
     let wm = null;
@@ -161,7 +178,8 @@ export function createWorld(container, style) {
     const { x, z } = hexToWorld(q, r);
     group.position.set(x, 0, z);
     const inner = new THREE.Group(); inner.rotation.y = -rot * Math.PI / 3; group.add(inner);
-    const t = { id, seed, edges: edges0, make, river, peak: fixed, sierra, upgrade: look, alt, smoke, crater, nb: style.organic ? neighborEdges(q, r, rot) : null, nbMake: make ? neighborMakes(q, r, rot) : null };
+    const t = { id, seed, edges: edges0, make, river, peak: fixed, sierra, upgrade: look, alt, smoke, crater, nb: style.organic ? neighborEdges(q, r, rot) : null, nbMake: make ? neighborMakes(q, r, rot) : null,
+      season: seasonFor(q, r), snow: seasonOpts.snow };
     const { lm, wm } = tileMeshes(t, inner, mats, false);
     let foam = null;
     if (style.sea) { foam = new THREE.Mesh(foamGeo, foamMat); foam.position.y = baseY - group.position.y + .01; group.add(foam); }
@@ -248,6 +266,7 @@ export function createWorld(container, style) {
     b.userData.size = BLD_SCALE;
     b.rotation.y = -rec.inner.rotation.y + (type === 'mill' ? -.25 : 0);
     rec.inner.add(b); rec.building = b;
+    if (rec.t.season) paintObject(b, rec.t.season, rec.t.snow);
     b.scale.setScalar(BLD_SCALE);
     if (animate) {
       b.scale.setScalar(.01);
@@ -334,12 +353,13 @@ export function createWorld(container, style) {
     // rincón conectable: la vista previa ya conecta sus calles con los rincones de junto (en ese lugar y giro)
     const nbMake = tile.make && cell ? neighborMakes(cell[0], cell[1], rot) : null;
     const nk = nbMake ? makesKey(nbMake) : '';
-    const gid = tile.id + ':' + tile.seed + ':' + tile.edges.join('');
+    const gs = cell ? seasonFor(cell[0], cell[1]) : null;
+    const gid = tile.id + ':' + tile.seed + ':' + tile.edges.join('') + ':' + gs;
     if (ghost.edgesId !== gid || (tile.make && cell && nk !== ghost.nbKey)) {
       if (ghost.edgesId !== gid) ghost.rotShown = rot;
       if (tile.make) ghost.inner.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
       ghost.inner.clear();
-      tileMeshes({ id: tile.id, seed: tile.seed, edges: tile.edges, make: tile.make, nbMake }, ghost.inner, ghostMats, false);
+      tileMeshes({ id: tile.id, seed: tile.seed, edges: tile.edges, make: tile.make, nbMake, season: gs, snow: seasonOpts.snow }, ghost.inner, ghostMats, false);
       ghost.edgesId = gid;
       ghost.nbKey = nk;
     }
@@ -1014,6 +1034,7 @@ export function createWorld(container, style) {
     destroy() { dead = true; ro.disconnect(); io.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
     get litOn() { return litOn; }, setLitOn(on) { litOn = on; localStorage.setItem('islas-marcos', on ? '1' : '0'); litKey = ''; },
     get litByTerrain() { return litByTerrain; }, setLitByTerrain(on) { litByTerrain = on; localStorage.setItem('islas-marcos-color', on ? '1' : '0'); litKey = ''; },
+    setSeason,
     addTile, addPart, setHiddenCells, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, thumbTop, modelCtx, viewBuilding, viewEvolution, postal, photo, thumbBuilding,
     get theta() { return cam.theta; }, get zoom() { return cam.zoom; }, setGhostTile, setGhostBuilding, setMarkers, confetti, project, clear, onFrame,
     hexCorner: corner,

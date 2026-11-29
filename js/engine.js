@@ -298,8 +298,76 @@ export const STATE_RULES = {
     // CDMX es ciudad: sale más pueblo y menos pradera (así sí se arma una ciudad)
     parajes: ['volcan', 'chinampas', 'hacienda', 'barrio'],
     deck: { base: { grass: 21, forest: 22, field: 20, water: 14, town: 23 }, runs: { grass: 20, forest: 20, field: 19, water: 20, town: 21 } },
+    // estaciones: las 4 (sur tropical: secas en vez de invierno); snow = cuánta escarcha o nieve en invierno
+    estaciones: { orden: ['primavera', 'verano', 'otono', 'invierno'], snow: .25 },
   },
 };
+// ---------- Estaciones (28 nov) ----------
+// Solo se ven: todas las losetas valen igual; la estación del LUGAR decide cómo se dibuja (un bosque en invierno sale
+// escarchado, en otoño de colores). El jugador escoge en Configuración (islas-estacion): «combinado» = manchones de
+// ~SEASON_ZONE² losetas (uno por estación, vecinos siempre distintos) o una sola estación en toda la isla. La isla
+// empieza cerca del centro de un manchón: la primera vez que cambia es ya creciendo (pedido del usuario: a plazo largo).
+export const SEASON_ZONE = 14; // separación de los manchones en losetas (≈200 losetas cada uno, como un círculo de radio 8)
+export const ESTACION_MODOS = ['combinado', 'primavera', 'verano', 'otono', 'invierno'];
+export const ESTACION = {
+  primavera: { name: 'Primavera', t: 'grass' }, verano: { name: 'Lluvias', t: 'water' }, otono: { name: 'Otoño', t: 'field' },
+  invierno: { name: 'Invierno', t: 'forest' }, secas: { name: 'Secas', t: 'town' },
+};
+const SQ3 = Math.sqrt(3);
+export const cellXZ = (q, r) => ({ x: 1.5 * q, z: SQ3 * (r + q / 2) }); // igual que hexToWorld de models.js
+// pesos de estación en un punto (x, z): gajos alrededor de (cx, cz) con orilla mezclada de `blend` radianes
+export function zonas(order, { cx = 0, cz = 0, a0 = 0, blend = .7 } = {}) {
+  const n = order.length, step = Math.PI * 2 / n;
+  return (x, z) => {
+    let a = Math.atan2(x - cx, -(z - cz)) - a0; // 0 = atrás (-z), crece hacia la derecha
+    a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const f = a / step, i = Math.floor(f), t = f - i, half = blend / step / 2;
+    if (t > 1 - half) { const u = (t - (1 - half)) / (2 * half), s = u * u * (3 - 2 * u); return [[order[i % n], 1 - s], [order[(i + 1) % n], s]]; }
+    if (t < half) { const u = (t + half) / (2 * half), s = u * u * (3 - 2 * u); return [[order[(i - 1 + n) % n], 1 - s], [order[i], s]]; }
+    return [[order[i], 1]];
+  };
+}
+export const toda = s => () => [[s, 1]];
+// una sola estación para la celda (q, r): en la orilla entre dos sale una u otra, revueltas
+export function seasonPick(at, q, r) {
+  const { x, z } = cellXZ(q, r), W = at(x, z); if (W.length === 1) return W[0][0];
+  const v = Math.sin(q * 127.1 + r * 311.7) * 43758.5453, u = v - Math.floor(v);
+  let acc = 0; for (const [s, w] of W) { acc += w; if (u < acc) return s; }
+  return W[W.length - 1][0];
+}
+// Combinado: centros en un panal de SEASON_ZONE (corrido por la semilla), cada celda toma el centro más cercano;
+// la estación del centro (i, j) es orden[(i + 2j + k) mod n]: con 4 estaciones dos vecinos nunca se repiten.
+// Orilla irregular (ruido) y mezcla de ~1 loseta revuelta entre dos manchones.
+function valueNoise(x, z) {
+  const h = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+  const a = h(xi, zi), b = h(xi + 1, zi), c = h(xi, zi + 1), d = h(xi + 1, zi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+export function seasonMap(seed, state, modo = 'combinado') {
+  const EST = STATE_RULES[state]?.estaciones; if (!EST) return null;
+  const order = EST.orden;
+  if (modo !== 'combinado') { const s = ESTACION[modo] ? modo : order[0]; return () => s; }
+  // el centro del manchón (0, 0) queda a 0-2 losetas del inicio de la isla
+  const R = rng(seed * 17 + 5), Z = SEASON_ZONE, oq = Math.floor(R() * 5) - 2, or = Math.floor(R() * 5) - 2, k0 = Math.floor(R() * order.length);
+  const hash = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233 + seed * .17) * 43758.5453; return v - Math.floor(v); };
+  const centre = (i, j) => { const c = cellXZ(i * Z + oq, j * Z + or); return { x: c.x + (hash(i, j) - .5) * 3, z: c.z + (hash(j, i) - .5) * 3, s: order[(((i + 2 * j + k0) % order.length) + order.length) % order.length] }; };
+  const memo = new Map();
+  return (q, r) => {
+    const key_ = q + ',' + r; if (memo.has(key_)) return memo.get(key_);
+    const { x, z } = cellXZ(q, r), i0 = Math.floor((q - oq) / Z), j0 = Math.floor((r - or) / Z);
+    const wob = (valueNoise(x * .16 + seed % 7, z * .16) - .5) * 5; // orilla irregular
+    let a = null, b = null;
+    for (let i = i0 - 1; i <= i0 + 2; i++) for (let j = j0 - 1; j <= j0 + 2; j++) {
+      const c = centre(i, j), d = Math.hypot(c.x - x, c.z - z) + (c.s === order[0] ? wob : -wob) * .5;
+      if (!a || d < a.d) { if (a && a.s !== c.s) b = a; a = { d, s: c.s }; } else if ((!b || d < b.d) && c.s !== a.s) b = { d, s: c.s };
+    }
+    // cerca de la orilla entre dos manchones: una u otra, revueltas
+    const gap = b ? b.d - a.d : 99, mix = 2.4;
+    const s = gap < mix && hash(q * 3.1, r * 1.7) > .5 + .5 * gap / mix ? b.s : a.s;
+    memo.set(key_, s); return s;
+  };
+}
 export const starsFor = (state, score) => (STATE_RULES[state]?.stars || []).filter(s => score >= s).length;
 
 // Generador con semilla (mulberry32): la misma semilla da la misma isla.
@@ -459,6 +527,11 @@ export function formaFor(seed, state = 'CDMX') {
 export const rotateEdges = (edges, n) => edges.map((_, k) => edges[((k - n) % 6 + 6) % 6]);
 
 export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
+  // estaciones de esta isla, solo dibujo (opts.estaciones = false las apaga: tutorial; opts.estacion = modo)
+  const EST = opts.estaciones === false ? null : STATE_RULES[state]?.estaciones || null;
+  let seasonFn = EST && seasonMap(seed, state, opts.estacion);
+  const seasonAt = (q, r) => seasonFn ? seasonFn(q, r) : null;
+  const setSeasonMode = m => { if (EST) seasonFn = seasonMap(seed, state, m); };
   // rincones desbloqueados que pueden salir en esta isla
   const rinconPool = (opts.rincones || []).filter(id => RINCONES[id]);
   // joyas de esta isla: hasta JOYA_MAX al azar (por semilla) entre las abiertas; primero las que nunca has conectado
@@ -1252,5 +1325,5 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   const retosDone = () => g.retosHechos;
   // de dónde salieron los puntos (final de isla): losetas (orillas, perfectas, joyas), evoluciones, oficios y rincones, encargos y retos
   const breakdown = () => { const evo = g.evoPts || 0, enc = g.questCount * QUEST_POINTS, ret = g.retosHechos * RETO_POINTS, par = g.parajePts || 0, bld = buildingPoints(); return { losetas: g.tilePoints - evo - enc - ret - par, evoluciones: evo, oficios: bld, encargos: enc, retos: ret, parajes: par }; };
-  return Object.assign(g, { tileAt, neighbors, candidates, preview, placeTile, previewBuilding, previewBuildingEvos, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, canPlacePiece, previewPiece, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, breakdown, ignore, placeRincon, stars, goals: R.stars, rules: R });
+  return Object.assign(g, { seasonAt, setSeasonMode, seasonOn: !!EST, seasonSnow: EST?.snow ?? .25, tileAt, neighbors, candidates, preview, placeTile, previewBuilding, previewBuildingEvos, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, canPlacePiece, previewPiece, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, breakdown, ignore, placeRincon, stars, goals: R.stars, rules: R });
 }
