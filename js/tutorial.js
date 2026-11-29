@@ -183,8 +183,8 @@ const STEPS = [
   {
     allow: ['help'],
     id: 'ayuda', title: 'Ayuda', button: 'Siguiente',
-    text: () => 'En el engrane están la ayuda (combinaciones, qué necesita cada premio y los controles) y los ajustes: sonido, vista y tu partida.',
-    anchor: c => ({ el: c.ui.querySelector('.hud-top .hud-btn.gear'), side: 'bottom' }),
+    text: () => 'En <b>?</b> está la ayuda: combinaciones, qué necesita cada premio y los controles. Junto, en el engrane, cambias estación, hora, vista y sonido.',
+    anchor: c => ({ el: c.ui.querySelector('.hud-top .hud-btn.help'), side: 'bottom' }),
   },
   {
     allow: [],
@@ -218,7 +218,7 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
     const b = t.closest('button, .rg');
     if (!b) return 'free';
     if (b.classList.contains('msgs')) return 'free';
-    if (b.classList.contains('gear')) return 'help';
+    if (b.classList.contains('gear') || b.classList.contains('help')) return 'help';
     if (b.classList.contains('col')) return 'col';
     if (b.classList.contains('home')) return 'exit';
     if (b.closest('.hud-top')) return { Mapa: 'exit', Vista: 'view', 'Colección': 'col' }[b.textContent] || 'help';

@@ -115,6 +115,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     world.clear();
     // estaciones: cada loseta se dibuja con la estación de su lugar (la misma cuenta que da los puntos)
     world.setSeason(game.seasonOn ? game.seasonAt : null, { snow: game.seasonSnow });
+    applyHoraModo(true);
     // cada loseta con su giro original (así sus árboles y casas quedan igual que cuando se puso)
     for (const t of game.tiles.values()) drawTile(t, false);
     world.setHiddenCells(hiddenCells());
@@ -279,8 +280,23 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     if (left <= 5 && left > 0 && left < seen.deck) hud.flash(left === 1 ? 'Te queda 1 loseta' : `Te quedan ${left} losetas`);
     seen.deck = left;
   }
+  // Hora (Configuración → Hora, islas-hora): día, atardecer, noche, o ciclo que avanza con las losetas puestas
+  // (una vuelta cada HORA_VUELTA: día, atardecer, noche, amanecer). Solo dibujo.
+  const HORA_VUELTA = 40;
+  function horaCiclo(n) {
+    const p = (n % HORA_VUELTA) / HORA_VUELTA, ramp = (a, b) => Math.max(0, Math.min(1, (p - a) / (b - a)));
+    if (p < .4) return { dusk: 0, night: 0 };
+    if (p < .55) return { dusk: ramp(.4, .5), night: ramp(.5, .55) };
+    if (p < .85) return { dusk: 1, night: 1 };
+    return { dusk: 1 - ramp(.92, 1), night: 1 - ramp(.85, .92) }; // amanecer: rosita y luego día
+  }
+  const horaModo = () => TUTO ? 'dia' : localStorage.getItem('islas-hora') || 'dia';
+  function applyHoraModo(now = false) { const m = horaModo(); world.setHora(m === 'ciclo' ? horaCiclo(game.placed) : m, now); hud.setAmbiente?.(world.hora); }
+  const onHora = () => applyHoraModo();
+  addEventListener('islas-hora', onHora);
   function refresh() {
     watchNews();
+    if (horaModo() === 'ciclo') applyHoraModo();
     if (bigRincon()) world.setMarkers(bigAnchors(bigRincon()), 'tile');
     else if (tileLike()) world.setMarkers([...game.candidates()].map(unkey), 'tile');
     else if (sel?.kind === 'building') world.setMarkers(buildingSpots(game.buildingHand[sel.index]), 'building');
@@ -811,7 +827,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     newGame,
     another: () => newGame(nextSeed()),
     // cerrar del todo (isla del tutorial)
-    destroy() { removeEventListener('islas-estacion', onEstacion); tut?.finish(false); if (activeIsland === api) activeIsland = null; world.destroy(); container.innerHTML = ''; },
+    destroy() { removeEventListener('islas-estacion', onEstacion); removeEventListener('islas-hora', onHora); tut?.finish(false); if (activeIsland === api) activeIsland = null; world.destroy(); container.innerHTML = ''; },
     get game() { return game; },
     stats: () => world.stats(),
     _world: world,

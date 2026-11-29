@@ -2,7 +2,8 @@
 import { BUILDINGS, EVOLUTIONS, QUEST_TERRAINS, QUEST_TILES, QUEST_POINTS, RETO_POINTS, RETOS_N, retoText, retoHave, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES } from './especiales.js';
 import { fillSellos } from './sellos.js';
-import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE, GEAR, MSG_ICON, BOOK, HOME } from './iconos.js';
+import { TERRAIN_ICON, REDO, CHECK, LOCK, BUBBLE, GEAR, MSG_ICON, BOOK, HOME, HELP } from './iconos.js';
+import { ESTACION, ESTACION_MODOS } from './engine.js';
 import { openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 import { enqueue } from './cola.js';
@@ -109,11 +110,51 @@ export function createHud(root, style, world, cb) {
   const exitB = h('button', 'hud-btn small hx home', HOME);
   exitB.title = 'Volver al mapa'; exitB.setAttribute('aria-label', 'Volver al mapa');
   const viewB = h('button', 'hud-btn small hx gear', GEAR);
-  viewB.title = 'Ajustes y ayuda'; viewB.setAttribute('aria-label', 'Ajustes y ayuda');
-  viewB.onclick = () => showHelp('config');
+  viewB.title = 'Configuración'; viewB.setAttribute('aria-label', 'Configuración');
+  viewB.onclick = () => openCfg();
+  // ayuda (combinaciones, premios, controles): ventana completa; la tecla ? abre Combinaciones
+  const helpB = h('button', 'hud-btn small hx help', HELP);
+  helpB.title = 'Ayuda (?)'; helpB.setAttribute('aria-label', 'Ayuda');
+  helpB.onclick = () => showHelp('combos');
   if (cb.exit) top.append(exitB);
   if (cb.especiales) { top.append(espB); espB.onclick = () => { espB.classList.remove('news'); cb.especiales(); }; }
-  top.append(viewB);
+  top.append(helpB, viewB);
+  // Configuración: hoja de lado sin velo (la isla se sigue viendo y cambia al momento): estaciones, hora, vista y
+  // sonido. Vale para todas las islas.
+  const lsOn = (k, def) => (localStorage.getItem(k) ?? def) === '1';
+  const seg = (attr, cur, opts, cls = '') => `<div class="cfg-grid ${cls}">${opts.map(([v, t]) => `<button class="${cur === v ? 'on' : ''}" ${attr}="${v}">${t}</button>`).join('')}</div>`;
+  const tog = (k, t, d, v) => `<button class="opt big" data-tog="${k}"><div><b>${t}</b><span>${d}</span></div><i class="sw ${v ? 'on' : ''}"></i></button>`;
+  const cfgHTML = () => `<h4 class="cfg-h">Estaciones</h4>${seg('data-est', localStorage.getItem('islas-estacion') || 'combinado', [['combinado', 'Combinado']], 'one')}${seg('data-est', localStorage.getItem('islas-estacion') || 'combinado', ESTACION_MODOS.slice(1).map(m => [m, ESTACION[m].name]))}
+      <p class="cfg-note">Combinado: la isla pasa por zonas grandes de cada estación. Solo cambia cómo se ve.</p>
+      <h4 class="cfg-h">Hora</h4>${seg('data-hora', localStorage.getItem('islas-hora') || 'dia', [['dia', 'Día'], ['atardecer', 'Atardecer'], ['noche', 'Noche'], ['ciclo', 'Ciclo']])}
+      <p class="cfg-note">Ciclo: el día avanza mientras pones losetas. De noche se prenden ventanas y faroles.</p>
+      <h4 class="cfg-h">Vista</h4><div class="set-opts">${tog('islas-tinta', 'Línea de contorno', 'La tinta alrededor de todo, estilo ilustración.', lsOn('islas-tinta', '1'))}
+      ${tog('islas-marcos', 'Marcos de unión', 'Al colocar, se marcan las losetas que quedarían unidas.', lsOn('islas-marcos', '1'))}
+      ${tog('islas-marcos-color', 'Marcos por color', 'Cada marco con un tono oscuro de su terreno.', lsOn('islas-marcos-color', '0'))}</div>
+      <h4 class="cfg-h">Sonido</h4><div class="set-opts">${tog('sonido', 'Efectos', 'Golpes de loseta, campanitas y fanfarrias.', !sfx.muted)}</div>`;
+  // de alto completo, del lado derecho; se cierra con su tache, Esc o el engrane (atajo)
+  function openCfg() {
+    const open = ui.querySelector('.sheet.cfg'); if (open) { open.closest('.sheet-wrap')._close?.(); return; }
+    const outside = e => { if (!sh.el.contains(e.target) && !viewB.contains(e.target)) sh.close(); };
+    const sh = openSheet(ui, { title: 'Configuración', size: 'narrow', modeless: true, body: cfgHTML(), onClose: () => removeEventListener('pointerdown', outside, true) });
+    sh.el.classList.add('cfg');
+    addEventListener('pointerdown', outside, true); // clic afuera la cierra
+    sh.body.addEventListener('click', e => {
+      const es = e.target.closest('[data-est]'), ho = e.target.closest('[data-hora]'), tg = e.target.closest('[data-tog]');
+      if (es) { localStorage.setItem('islas-estacion', es.dataset.est); dispatchEvent(new CustomEvent('islas-estacion', { detail: es.dataset.est })); }
+      if (ho) { localStorage.setItem('islas-hora', ho.dataset.hora); dispatchEvent(new CustomEvent('islas-hora', { detail: ho.dataset.hora })); }
+      if (tg) {
+        const k = tg.dataset.tog;
+        if (k === 'sonido') sfx.setMuted(!sfx.muted);
+        else {
+          const val = !lsOn(k, k === 'islas-marcos-color' ? '0' : '1');
+          localStorage.setItem(k, val ? '1' : '0');
+          if (k === 'islas-tinta') world.setInk(val); if (k === 'islas-marcos') world.setLitOn(val); if (k === 'islas-marcos-color') world.setLitByTerrain(val);
+        }
+      }
+      if (es || ho || tg) { sfx.select(); sh.body.innerHTML = cfgHTML(); }
+    });
+  }
   // bandeja de mensajes: los avisos duran poco en pantalla; aquí se quedan (el más nuevo arriba)
   const msgB = h('button', 'hud-btn hx msgs', BUBBLE + '<span class="badge"></span><kbd class="kh">B</kbd>');
   msgB.title = 'Bitácora (B)';
@@ -786,6 +827,8 @@ export function createHud(root, style, world, cb) {
       bar.querySelector('[data-list]').onclick = () => info.onList?.();
       bar.querySelector('[data-vista]').onclick = () => vistaMenu(info.names);
     },
+    // hora del ambiente: la interfaz se ajusta para no desentonar (número sin fondo legible, papel más suave de noche)
+    setAmbiente(h) { ui.classList.toggle('noche', h.night > .5); ui.classList.toggle('tarde', h.night <= .5 && h.dusk > .5); },
     log: logMsg, note, noteEvo, setHand, setScore, setRetos, retoDone, tandaDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
     setUndo(on, redo = false) { undoBtn.classList.toggle('off', !on); redoBtn.classList.toggle('off', !redo); },
     // qué edificios y evoluciones explica la ayuda (los del estado)

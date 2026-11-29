@@ -410,7 +410,7 @@
 .ui-pastel .hud-btn.pill.hx{padding:0 22px}
 .ui-pastel .hud-btn.small.hx{--hx:11px;width:46px}
 /* acción: hexágono de loseta (el ancho es 1.15 el alto) */
-.ui-pastel .hud-btn.rot.hx,.ui-pastel .hud-btn.ok.hx,.ui-pastel .hud-btn.undo.hx,.ui-pastel .hud-btn.redo.hx,.ui-pastel .hud-top .hud-btn.hx.gear,.ui-pastel .hud-top .hud-btn.hx.col,.ui-pastel .hud-top .hud-btn.hx.home{--hx:25%;width:calc(var(--h-act) * 1.15);height:var(--h-act)}
+.ui-pastel .hud-btn.rot.hx,.ui-pastel .hud-btn.ok.hx,.ui-pastel .hud-btn.undo.hx,.ui-pastel .hud-btn.redo.hx,.ui-pastel .hud-top .hud-btn.hx.gear,.ui-pastel .hud-top .hud-btn.hx.help,.ui-pastel .hud-top .hud-btn.hx.col,.ui-pastel .hud-top .hud-btn.hx.home{--hx:25%;width:calc(var(--h-act) * 1.15);height:var(--h-act)}
 .ui-pastel .hud-btn.ok.hx{--bg:var(--ok);color:var(--paper)}
 .ui-pastel .hud-btn.ok.hx::before{background:#3a6f44}
 .ui-pastel .hud-btn.wide.hx{--hx:18px;--bg:var(--ink);color:var(--paper)}
@@ -1408,3 +1408,36 @@
 .set-seg button{height:40px;padding:0 16px;border:0;border-radius:var(--r-btn);background:var(--paper-2);color:var(--ink);font-family:var(--display);font-size:16px;cursor:pointer;box-shadow:inset 0 0 0 2px var(--line)}
 .set-seg button:hover{box-shadow:inset 0 0 0 2px var(--ink-soft)}
 .set-seg button.on{background:var(--ink);color:var(--paper);box-shadow:none}
+/* hora: cielo de papel detrás de la isla (world.js setHora); de día no se ve */
+.isla .sky{position:absolute;inset:0;z-index:0;pointer-events:none}
+.isla .sky i{position:absolute;inset:0;opacity:0}
+.isla .sky .dusk{background:radial-gradient(120% 90% at 50% 40%,#fbe3c8 0%,#f3bd98 55%,#dc957c 100%)}
+.isla .sky .night{background:radial-gradient(120% 90% at 50% 40%,#34416a 0%,#232c4a 55%,#141a2e 100%)}
+/* Configuración en la isla: hoja de lado de alto completo (hud.js openCfg), como la Ayuda pero angosta */
+.sheet .cfg-h{margin:18px 0 8px;font-family:var(--display);font-size:17px;font-weight:400;color:var(--ink)}
+.sheet .cfg-h:first-child{margin-top:4px}
+.sheet .cfg-note{margin:8px 0 0;font-size:13px;line-height:1.35;color:var(--ink-soft)}
+/* hoja de Configuración: botones parejos (una opción ancha, o una fila de 4 del mismo ancho) */
+.cfg-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.cfg-grid.one{grid-template-columns:1fr;margin-bottom:8px}
+.cfg-grid button{height:44px;padding:0 4px;border:0;border-radius:var(--r-btn,12px);background:var(--paper-2);color:var(--ink);font-family:var(--display);font-size:16px;cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--line);transition:background .15s,box-shadow .15s,transform .1s}
+.cfg-grid button:hover{background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--ink-soft)}
+.cfg-grid button:active{transform:scale(.97)}
+.cfg-grid button.on{background:var(--ink);color:var(--paper);box-shadow:none}
+.cfg-grid button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.sheet .opt span{display:block;line-height:1.35;margin-top:2px}
+.sheet .cfg-note{color:var(--ink-2)}
+/* tarde y noche: la interfaz no desentona con el ambiente */
+.hud.tarde,.hud.noche{--lift:0 6px 16px rgb(40 30 40 / .3);--float:0 22px 56px rgb(20 18 30 / .4)}
+.hud.noche{--lift:0 6px 18px rgb(5 8 20 / .45);--float:0 22px 56px rgb(5 8 20 / .55)}
+.hud .hud-score.sc3 .num{transition:color .6s,text-shadow .6s}
+.hud.noche .hud-score.sc3 .num{color:var(--paper);text-shadow:0 2px 10px rgb(10 14 30 / .7)}
+.hud.noche .hud-btn,.hud.noche .hud-score .rg,.hud.noche .hand-deck b,.hud.noche .quest,.hud.noche .qtag,.hud.noche .hud-chip{filter:brightness(.9) saturate(.92)}
+/* hover que sí se nota (la hoja es del mismo papel que el botón) */
+.cfg-grid button:hover:not(.on){background:var(--paper-3);box-shadow:inset 0 0 0 2px var(--ink-soft)}
+.cfg-grid button.on:hover{background:#2f241a}
+/* de tarde y de noche los botones de papel se entonan, sin perder su hover */
+.hud.tarde .hud-btn,.hud.tarde .hud-score .rg,.hud.tarde .hand-deck b,.hud.tarde .quest,.hud.tarde .qtag,.hud.tarde .hud-chip{filter:brightness(.97) saturate(.94)}
+.ui-pastel .hud.noche .hud-btn.hx:hover{filter:brightness(1) saturate(1) drop-shadow(0 7px 12px rgb(5 8 20 / .55))}
+.ui-pastel .hud.tarde .hud-btn.hx:hover{filter:brightness(1.02) drop-shadow(0 7px 10px rgb(60 30 30 / .35))}
+.ui-pastel .hud.noche .hud-btn:not(.hx):hover,.ui-pastel .hud.tarde .hud-btn:not(.hx):hover{filter:none}

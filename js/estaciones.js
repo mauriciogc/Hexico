@@ -88,8 +88,32 @@ function paintArrays(Pa, Na, Ca, Ra, season, snow, ox, oz) {
     Ca[i * 3] = c.r; Ca[i * 3 + 1] = c.g; Ca[i * 3 + 2] = c.b;
   }
 }
-// en el Builder, antes de build() (losetas)
-export function paintSeason(b, season, snow = .25, ox = 0, oz = 0) { if (season) paintArrays(b.p, b.n, b.c, b.a, season, snow, ox, oz); }
+// en el Builder, antes de build() (losetas). Usa la posición de la loseta en el MUNDO (tile.wx, wz y su giro wr) para que la
+// escarcha siga de una loseta a la otra, y cerca de cada orilla mezcla el color con la estación de la vecina (tile.nbs, en
+// el orden propio de la loseta): en la orilla queda mitad y mitad, así el cambio de estación no se ve cortado.
+const SEC = Math.PI / 3, APO = Math.sqrt(3) / 2, BLEND = .42;
+export function paintSeason(b, tile) {
+  const season = tile.season; if (!season) return;
+  const snow = tile.snow ?? .25, nbs = tile.nbs || [], s = tile.gap || 1;
+  const cr = Math.cos(tile.wr || 0), sr = Math.sin(tile.wr || 0), wx = tile.wx || 0, wz = tile.wz || 0;
+  const c = new THREE.Color(), c2 = new THREE.Color();
+  for (let i = 0; i < b.a.length; i++) {
+    const r = b.a[i]; if (!r) continue;
+    const role = Math.floor(r), k = r - role, lx = b.p[i * 3], lz = b.p[i * 3 + 2], ny = b.n[i * 3 + 1];
+    const x = wx + lx * cr + lz * sr, z = wz - lx * sr + lz * cr;
+    c.setRGB(b.c[i * 3], b.c[i * 3 + 1], b.c[i * 3 + 2]); c2.copy(c);
+    paint(season, c, role, k, x, z, ny, snow);
+    // ¿la vecina de este lado es de otra estación? cerca de la orilla, mitad y mitad
+    let e = Math.floor(Math.atan2(lz, lx) / SEC); e = ((e % 6) + 6) % 6;
+    const ns = nbs[e];
+    if (ns && ns !== season) {
+      const d = APO * s - (lx * Math.cos((e + .5) * SEC) + lz * Math.sin((e + .5) * SEC));
+      const t = Math.max(0, Math.min(1, d / BLEND)), w = .5 * (1 - t * t * (3 - 2 * t));
+      if (w > .002) { paint(ns, c2, role, k, x, z, ny, snow); c.lerp(c2, w); }
+    }
+    b.c[i * 3] = c.r; b.c[i * 3 + 1] = c.g; b.c[i * 3 + 2] = c.b;
+  }
+}
 // en un modelo ya armado (rincones y joyas: sus árboles, techos y piso están marcados). Guarda el color de
 // siempre (color0) para poder cambiar de estación o quitarla.
 export function paintObject(obj, season, snow = .25) {

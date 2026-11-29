@@ -36,7 +36,7 @@ export function createWorld(container, style) {
   else scene.fog = new THREE.Fog(style.sea.deep, 30, 70);
   const fog0 = [scene.fog.near, scene.fog.far];
   const camera = new THREE.PerspectiveCamera(34, 1, .1, 200);
-  const uniforms = { uTime: { value: 0 } };
+  const uniforms = { uTime: { value: 0 }, uNight: { value: 0 } };
   const mats = { land: makeLandMaterial(style, uniforms), water: makeWaterMaterial(style, uniforms) };
   const ghostMats = { land: makeLandMaterial(style, uniforms, { transparent: true, opacity: .82 }), water: makeWaterMaterial(style, uniforms) };
   ghostMats.water.opacity = .6;
@@ -50,6 +50,43 @@ export function createWorld(container, style) {
   sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
   sun.shadow.radius = style.flat ? 3 : 6;
   scene.add(sun, sun.target);
+
+  // ---------- hora: día, atardecer y noche (solo dibujo) ----------
+  // hora = { dusk 0-1, night 0-1 }; la luz va llegando poco a poco a la que se pidió (setHora)
+  const HORA = {
+    dusk: { sun: '#ffa868', sunK: .85, sky: '#ffd6b4', gnd: '#9a6a5a', hemiK: .9, fog: '#f0c8a6', water: '#5fb0d0' },
+    night: { sun: '#9db5ea', sunK: .3, sky: '#7486bd', gnd: '#2a2638', hemiK: .5, fog: '#25304b', water: '#2c6690' },
+  };
+  const day = { sun: new THREE.Color(style.sun.color), sky: new THREE.Color(style.hemi[0]), gnd: new THREE.Color(style.hemi[1]), fog: scene.fog.color.clone(), water: new THREE.Color(style.water?.color || '#4cc3e8') };
+  const hora = { dusk: 0, night: 0 }, horaGo = { dusk: 0, night: 0 };
+  let groundShadow = null; // sombra de la isla sobre el papel: cambia con la hora (café de día; de noche, azul oscuro y suave)
+  let horaKey = '';
+  // cielo de papel detrás de la isla (atardecer y noche, con estrellitas)
+  let sky = null;
+  if (!style.sea) { sky = document.createElement('div'); sky.className = 'sky'; sky.innerHTML = '<i class="dusk"></i><i class="night"></i>'; container.prepend(sky); }
+  const mixC = (a, b, c, d, n) => a.clone().lerp(new THREE.Color(b), d).lerp(new THREE.Color(c), n);
+  function applyHora() {
+    const d = hora.dusk * (1 - hora.night), n = hora.night, k = d.toFixed(3) + n.toFixed(3);
+    if (k === horaKey) return; horaKey = k;
+    sun.color.copy(mixC(day.sun, HORA.dusk.sun, HORA.night.sun, d, n));
+    sun.intensity = style.sun.intensity * (1 + (HORA.dusk.sunK - 1) * d) * (1 + (HORA.night.sunK - 1) * n);
+    hemi.color.copy(mixC(day.sky, HORA.dusk.sky, HORA.night.sky, d, n));
+    hemi.groundColor.copy(mixC(day.gnd, HORA.dusk.gnd, HORA.night.gnd, d, n));
+    hemi.intensity = style.hemi[2] * (1 + (HORA.dusk.hemiK - 1) * d) * (1 + (HORA.night.hemiK - 1) * n);
+    scene.fog.color.copy(mixC(day.fog, HORA.dusk.fog, HORA.night.fog, d, n));
+    mats.water.color.copy(mixC(day.water, HORA.dusk.water, HORA.night.water, d, n));
+    uniforms.uNight.value = n;
+    markFill.color.copy(mixC(new THREE.Color(style.sea ? style.sea.shallow : '#d9cbb0'), '#d9a98c', '#3c4668', d, n));
+    markLine.color.copy(mixC(new THREE.Color(style.ring), '#b9806a', '#7684b0', d, n));
+    if (groundShadow) { groundShadow.color.copy(mixC(new THREE.Color(style.ground.shadowColor || '#5a4320'), '#8a4a3a', '#05070f', d, n)); groundShadow.opacity = style.ground.shadow * (1 - .15 * d) * (1 - .45 * n); }
+    if (sky) { sky.children[0].style.opacity = d; sky.children[1].style.opacity = n; }
+  }
+  // h = { dusk, night } o un nombre: 'dia' | 'atardecer' | 'noche'; now = sin transición
+  function setHora(h, now = false) {
+    if (typeof h === 'string') h = { dia: { dusk: 0, night: 0 }, atardecer: { dusk: 1, night: 0 }, noche: { dusk: 1, night: 1 } }[h] || { dusk: 0, night: 0 };
+    Object.assign(horaGo, h); if (now) { Object.assign(hora, h); applyHora(); }
+    meter.lastActive = time;
+  }
 
   // ---------- mar o piso ----------
   let sea = null;
@@ -74,6 +111,7 @@ export function createWorld(container, style) {
     scene.add(sea);
   } else {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: style.ground.shadow, color: style.ground.shadowColor || '#5a4320' }));
+    groundShadow = ground.material;
     ground.position.y = -style.depth; ground.receiveShadow = true;
     scene.add(ground);
   }
@@ -89,11 +127,19 @@ export function createWorld(container, style) {
   // seasonAt(q, r) → estación de esa celda (la del motor: game.seasonAt); cada loseta toma la suya al dibujarse
   let seasonAt = null, seasonOpts = {};
   const seasonFor = (q, r) => seasonAt ? seasonAt(q, r) : null;
+  // estación de las 6 vecinas, en el orden propio (girado) de la loseta: para mezclar el color cerca de cada orilla
+  function neighborSeasons(q, r, rot) {
+    if (!seasonAt) return null;
+    const w = DIRS.map(([dq, dr]) => seasonFor(q + dq, r + dr));
+    return w.map((_, kl) => w[(kl + rot) % 6]);
+  }
+  // lo que necesita una loseta para pintar su estación: la suya, las vecinas y dónde está en el mundo
+  const seasonInfo = (q, r, rot) => { const { x, z } = hexToWorld(q, r); return { season: seasonFor(q, r), nbs: neighborSeasons(q, r, rot), wx: x, wz: z, wr: -rot * Math.PI / 3, gap: style.gap, snow: seasonOpts.snow }; };
   function setSeason(at, opts = {}) {
     seasonAt = at; seasonOpts = opts;
     for (const rec of tiles.values()) {
       if (rec.t.part) continue;
-      rec.t.season = seasonFor(rec.q, rec.r); rec.t.snow = opts.snow;
+      Object.assign(rec.t, seasonInfo(rec.q, rec.r, rec.rot));
       // rincón o joya: se vuelve a pintar (sus árboles, techos y piso están marcados); loseta: se redibuja
       if (rec.t.make) paintObject(rec.lm, rec.t.season, rec.t.snow); else rebuildTile(rec);
       if (rec.building?.isObject3D) paintObject(rec.building, rec.t.season, rec.t.snow); // oficio: techos y arbolitos
@@ -179,7 +225,7 @@ export function createWorld(container, style) {
     group.position.set(x, 0, z);
     const inner = new THREE.Group(); inner.rotation.y = -rot * Math.PI / 3; group.add(inner);
     const t = { id, seed, edges: edges0, make, river, peak: fixed, sierra, upgrade: look, alt, smoke, crater, nb: style.organic ? neighborEdges(q, r, rot) : null, nbMake: make ? neighborMakes(q, r, rot) : null,
-      season: seasonFor(q, r), snow: seasonOpts.snow };
+      ...seasonInfo(q, r, rot) };
     const { lm, wm } = tileMeshes(t, inner, mats, false);
     let foam = null;
     if (style.sea) { foam = new THREE.Mesh(foamGeo, foamMat); foam.position.y = baseY - group.position.y + .01; group.add(foam); }
@@ -354,12 +400,13 @@ export function createWorld(container, style) {
     const nbMake = tile.make && cell ? neighborMakes(cell[0], cell[1], rot) : null;
     const nk = nbMake ? makesKey(nbMake) : '';
     const gs = cell ? seasonFor(cell[0], cell[1]) : null;
-    const gid = tile.id + ':' + tile.seed + ':' + tile.edges.join('') + ':' + gs;
+    // se rehace si cambia la estación del lugar o la de sus vecinas (cerca de otra zona la orilla se mezcla)
+    const gid = tile.id + ':' + tile.seed + ':' + tile.edges.join('') + ':' + gs + (gs ? ':' + neighborSeasons(cell[0], cell[1], rot).join() : '');
     if (ghost.edgesId !== gid || (tile.make && cell && nk !== ghost.nbKey)) {
       if (ghost.edgesId !== gid) ghost.rotShown = rot;
       if (tile.make) ghost.inner.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
       ghost.inner.clear();
-      tileMeshes({ id: tile.id, seed: tile.seed, edges: tile.edges, make: tile.make, nbMake, season: gs, snow: seasonOpts.snow }, ghost.inner, ghostMats, false);
+      tileMeshes({ id: tile.id, seed: tile.seed, edges: tile.edges, make: tile.make, nbMake, ...(cell ? seasonInfo(cell[0], cell[1], rot) : {}) }, ghost.inner, ghostMats, false);
       ghost.edgesId = gid;
       ghost.nbKey = nk;
     }
@@ -623,11 +670,13 @@ export function createWorld(container, style) {
   function snap(obj, cam, size = 192, inked = false) {
     if (size !== 192) thumbR.setSize(size, size);
     thumbScene.add(obj);
+    const un = uniforms.uNight.value; uniforms.uNight.value = 0; // las fotos siempre de día
     if (inked && style.outline && cam === tTilt) {
       tInk ||= createInk(thumbR, thumbScene, tTiltP, style, uniforms);
       tInk.resize(size, size); tInk.render();
     } else thumbR.render(thumbScene, cam);
     const url = thumbR.domElement.toDataURL();
+    uniforms.uNight.value = un;
     thumbScene.remove(obj);
     if (size !== 192) thumbR.setSize(192, 192);
     obj.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
@@ -1001,6 +1050,12 @@ export function createWorld(container, style) {
       b.position.set(frame.cx + Math.cos(u.a) * R, baseY + Math.sin(time * 2 + u.a) * .02, frame.cz + Math.sin(u.a) * R);
       b.rotation.y = -u.a; b.rotation.z = Math.sin(time * 1.7 + u.a) * .06;
     }
+    // la hora va llegando poco a poco
+    if (hora.dusk !== horaGo.dusk || hora.night !== horaGo.night) {
+      const st = dt * 1.6;
+      for (const k of ['dusk', 'night']) hora[k] += Math.max(-st, Math.min(st, horaGo[k] - hora[k]));
+      applyHora(); meter.lastActive = time;
+    }
     for (const c of clouds) { c.position.x += dt * c.userData.sp; if (c.position.x > cam.tx + 18) c.position.x = cam.tx - 18; }
     updateParts(dt);
     for (const f of onFrame) f(dt);
@@ -1034,7 +1089,7 @@ export function createWorld(container, style) {
     destroy() { dead = true; ro.disconnect(); io.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
     get litOn() { return litOn; }, setLitOn(on) { litOn = on; localStorage.setItem('islas-marcos', on ? '1' : '0'); litKey = ''; },
     get litByTerrain() { return litByTerrain; }, setLitByTerrain(on) { litByTerrain = on; localStorage.setItem('islas-marcos-color', on ? '1' : '0'); litKey = ''; },
-    setSeason,
+    setSeason, setHora, get hora() { return { ...horaGo }; },
     addTile, addPart, setHiddenCells, setBuilding, setUpgrade, removeTile, setJoyaSpots, removeBuilding, tileState, setReady, clearReady, thumbTile, thumbModel, thumbTop, modelCtx, viewBuilding, viewEvolution, postal, photo, thumbBuilding,
     get theta() { return cam.theta; }, get zoom() { return cam.zoom; }, setGhostTile, setGhostBuilding, setMarkers, confetti, project, clear, onFrame,
     hexCorner: corner,

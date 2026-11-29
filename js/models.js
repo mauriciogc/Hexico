@@ -75,9 +75,12 @@ export function setGround(edges, seed, T) {
 
 // ---------- juntador de geometría ----------
 export class Builder {
+  static WIN = new Set(['3b6e8f', '5d7a94', '2f3a44', '7f9fb5', 'cfe6ee']); // colores de vidrio (ventanas)
   // role: marca de estación (0 nada · 1 pasto del piso · 2 árbol de hoja · 3 oyamel/conífera) + una fracción al azar por árbol
-  constructor() { this.p = []; this.n = []; this.c = []; this.s = []; this.a = []; this.role = 0; }
-  _push(v, n, col, sw) { this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.c.push(col.r, col.g, col.b); this.s.push(sw); this.a.push(this.role); }
+  // glow: se prende de noche (1 = ventana encendida, farol). Las ventanas se reconocen solas en shape(): pieza
+  // delgadita con color de vidrio (Builder.WIN); ~3 de cada 4 encendidas.
+  constructor() { this.p = []; this.n = []; this.c = []; this.s = []; this.a = []; this.g = []; this.role = 0; this.glow = 0; }
+  _push(v, n, col, sw) { this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.c.push(col.r, col.g, col.b); this.s.push(sw); this.a.push(this.role); this.g.push(this.glow); }
   tri(a, b, c, col, hint = null, sw = 0) {
     const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
     if (hint && n.dot(hint) < 0) { [b, c] = [c, b]; n.negate(); }
@@ -98,6 +101,10 @@ export class Builder {
     const m = new THREE.Matrix4().compose(pos, rot ? new THREE.Quaternion().setFromEuler(rot) : new THREE.Quaternion(), scale);
     const nm = new THREE.Matrix3().getNormalMatrix(m);
     const color = col.clone();
+    const og = this.glow;
+    if (!og && Math.min(scale.x, scale.y, scale.z) <= .012 && Builder.WIN.has(col.getHexString())) {
+      const h = Math.sin(pos.x * 71.3 + pos.y * 13.7 + pos.z * 37.9) * 43758.5453; this.glow = h - Math.floor(h) > .25 ? 1 : 0;
+    }
     if (jitter) { const f = 1 + (rand() - .5) * jitter; color.r *= f; color.g *= f; color.b *= f; }
     const P = g.attributes.position, N = g.attributes.normal, v = new THREE.Vector3(), n = new THREE.Vector3();
     const round = name.startsWith('ico') || name.startsWith('oct');
@@ -109,6 +116,7 @@ export class Builder {
       n.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
       this._push(v, n, color, sway * ly);
     }
+    this.glow = og;
     if (Builder.ground || Builder.log) { // guarda la caja de la figura para asentar después (ver asentar())
       const P2 = this.p; let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
       for (let k = start; k < P2.length; k += 3) { const x = P2[k], y = P2[k + 1], z = P2[k + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
@@ -137,6 +145,7 @@ export class Builder {
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('aSway', new THREE.Float32BufferAttribute(this.s, 1));
     if (this.a.some(x => x)) g.setAttribute('aSeason', new THREE.Float32BufferAttribute(this.a, 1));
+    if (this.g.some(x => x)) g.setAttribute('aGlow', new THREE.Float32BufferAttribute(this.g, 1));
     g.computeBoundingSphere();
     return g;
   }
@@ -158,6 +167,11 @@ export function makeLandMaterial(style, uniforms, extra = {}) {
     : new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: style.flat, roughness: .86, metalness: 0, ...extra });
   m.onBeforeCompile = sh => {
     sh.uniforms.uTime = uniforms.uTime;
+    // noche: lo marcado (ventanas, faroles) se prende con luz cálida (uNight 0-1)
+    sh.uniforms.uNight = uniforms.uNight || { value: 0 };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;\nuniform float uNight;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .82, .45), vGlow * uNight);\ntotalEmissiveRadiance += vec3(1., .7, .32) * vGlow * uNight * 1.4;');
     if (style.paint) {
       // textura de pincel y papel, en coordenadas del mundo (no se estira ni se repite a la vista)
       sh.vertexShader = sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPW = (modelMatrix * vec4(transformed, 1.0)).xyz;').replace('#include <common>', '#include <common>\nvarying vec3 vPW;');
@@ -667,7 +681,7 @@ export function buildTileOrganic(tile, style, { hasBuilding = false, bare = fals
   }
   if (!bare) decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy: (x, z) => H(terr(x, z), x, z) }); // bare: piso limpio (medianos que dibujan todo)
   // estación de la loseta: colores de lo marcado (pasto, árboles, oyameles, techos)
-  if (tile.season) paintSeason(b, tile.season, tile.snow ?? .25, (tile.seed % 97) * 1.7, (tile.seed % 89) * 1.3);
+  if (tile.season) paintSeason(b, tile);
   return { land: b.build(), water: w.p.length ? w.build() : null };
 }
 

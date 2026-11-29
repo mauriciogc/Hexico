@@ -23,6 +23,7 @@ export const GEAR = W(`<path d="${(() => { const P = []; for (let i = 0; i < 8; 
 
 // libro abierto (tutorial): dos hojas con su lomo
 // casa clásica (regresar al mapa, el «inicio» del juego)
+export const HELP = W('<path d="M8.8 9.2a3.3 3.3 0 1 1 4.6 3c-.9.4-1.4 1.1-1.4 2v.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="18.2" r="1.45" fill="currentColor"/>');
 export const HOME = W('<path d="M3.5 11.5L12 4l8.5 7.5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9.5h4.5V15h3v4.5H18V10" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/>');
 export const BOOK = W('<path d="M12 6.5C10 5 7.2 4.6 4 5v13c3.2-.4 6 0 8 1.5 2-1.5 4.8-1.9 8-1.5V5c-3.2-.4-6 0-8 1.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 6.5v13" fill="none" stroke="currentColor" stroke-width="2.2"/>');
 // globito de diálogo (mensajes de la isla)

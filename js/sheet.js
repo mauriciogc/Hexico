@@ -13,6 +13,8 @@ export function openSheet(host, { title, sub = '', size = 'mid', body = '', onCl
     <header><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="sheet-x hx" aria-label="Cerrar">${CLOSE}</button></header>
     <div class="sheet-body">${body}</div>`);
   wrap.appendChild(el); host.appendChild(wrap);
+  // que el navegador la acomode primero escondida (fuera de la pantalla): si no, a veces sale de golpe sin deslizarse
+  void el.getBoundingClientRect();
   requestAnimationFrame(() => wrap.classList.add('on'));
   const close = () => {
     if (!wrap.isConnected) return;

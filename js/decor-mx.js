@@ -440,5 +440,5 @@ export function rowHouse(b, x, y, z, w, d, h, wall, rot, r) {
 // farol de calle
 export function streetLamp(b, x, y, z) {
   b.shape('cyl6', V(x, y, z), V(.005, .13, .005), C('#3a3a3a'));
-  b.shape('box', V(x, y + .13, z), V(.018, .022, .018), C('#f6d36b'));
+  const o = b.glow; b.glow = 1; b.shape('box', V(x, y + .13, z), V(.018, .022, .018), C('#f6d36b')); b.glow = o; // se prende de noche
 }

@@ -130,6 +130,8 @@ export function openAjustes(host, C = {}) {
           ${sw('data-v="islas-marcos-color"', 'Marcos por color', 'Cada marco con un tono oscuro de su terreno; apagado, todos blancos.', on('islas-marcos-color', '0'))}</div>
           <h4>Estaciones</h4><div class="set-seg">${ESTACION_MODOS.map(m => `<button class="${(localStorage.getItem('islas-estacion') || 'combinado') === m ? 'on' : ''}" data-est="${m}">${m === 'combinado' ? 'Combinado' : ESTACION[m].name}</button>`).join('')}</div>
           <p class="set-note">Combinado: la isla pasa por zonas grandes de cada estación. O escoge una para toda la isla. Solo cambia cómo se ve.</p>
+          <h4>Hora</h4><div class="set-seg">${[['dia', 'Día'], ['atardecer', 'Atardecer'], ['noche', 'Noche'], ['ciclo', 'Ciclo']].map(([m, t]) => `<button class="${(localStorage.getItem('islas-hora') || 'dia') === m ? 'on' : ''}" data-hora="${m}">${t}</button>`).join('')}</div>
+          <p class="set-note">Ciclo: el día avanza mientras pones losetas (día, atardecer, noche y amanecer). De noche se prenden ventanas y faroles.</p>
           ${C.world ? '<div class="set-opts"><button class="opt big" data-center><div><b>Centrar la isla</b><span>Regresa la cámara al centro y al acercamiento normal (tecla C).</span></div></button></div>' : ''}
           <p class="set-note">Esto vale para todas tus islas.</p>`;
       }],
@@ -140,9 +142,10 @@ export function openAjustes(host, C = {}) {
       teclas: ['Controles', () => keysHelp()],
     };
     // mismo acceso, distintas secciones: en la isla, configuración y ayuda; en el mapa, la partida y el tutorial
-    const GROUPS = C.where === 'isla' ? [['Ajustes', ['config']], ['Ayuda', ['combos', 'gana', 'teclas']]] : [['Ajustes', ['partida', 'partidas', 'config', 'tutorial']]];
+    // en la isla: solo la ayuda (la configuración es el panel chico del engrane); en el mapa: sin configuración por ahora
+    const GROUPS = C.where === 'isla' ? [['Ayuda', ['combos', 'gana', 'teclas']]] : [['Ajustes', ['partida', 'partidas', 'tutorial']]];
     const allowed = GROUPS.flatMap(g => g[1]);
-    const sh = openSheet(host, { title: C.where === 'isla' ? 'Ajustes y ayuda' : 'Ajustes', size: 'full', body: `<div class="cat2 help set2">
+    const sh = openSheet(host, { title: C.where === 'isla' ? 'Ayuda' : 'Ajustes', size: 'full', body: `<div class="cat2 help set2">
       <nav class="cat-nav">${GROUPS.map(([g, ks]) => `<h6 class="cat-kind">${g}</h6><ul>${ks.map(k => `<li><button class="cat-it" data-p="${k}"><span>${pages[k][0]}</span></button></li>`).join('')}</ul>`).join('')}</nav>
       <section class="help-page tab-body"></section></div>` });
     const page = sh.body.querySelector('.help-page');
@@ -168,6 +171,8 @@ export function openAjustes(host, C = {}) {
         if (W) { if (k === 'islas-tinta') W.setInk(val); if (k === 'islas-marcos') W.setLitOn(val); if (k === 'islas-marcos-color') W.setLitByTerrain(val); }
         show();
       }
+      const ho = t.closest('[data-hora]');
+      if (ho) { localStorage.setItem('islas-hora', ho.dataset.hora); dispatchEvent(new CustomEvent('islas-hora', { detail: ho.dataset.hora })); show(); }
       const es = t.closest('[data-est]');
       if (es) { localStorage.setItem('islas-estacion', es.dataset.est); dispatchEvent(new CustomEvent('islas-estacion', { detail: es.dataset.est })); show(); }
       if (t.closest('[data-intro]')) { sh.close(); C.onTutorial?.(); }
