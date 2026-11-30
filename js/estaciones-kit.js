@@ -184,6 +184,36 @@ export function seasonDecor(b, tile, ctx) {
     else if (season === 'primavera') many(Math.ceil(nF * .6), 'forest', (x, y, z) => { for (let j = 0; j < 3; j++) b.shape('ico0', V(x + (r() - .5) * .06, y + .012, z + (r() - .5) * .06), V(.014, .011, .014), C('#f4f1ea')); }, .03);
     else if (season === 'invierno' && snow >= .5) many(nF, 'forest', (x, y, z) => montonNieve(b, x, y, z, r), .05);
   }
+  // selva (29 nov): flores en primavera, charcos y hongos con lluvias, Hanal Pixán (velas y flores en el suelo) en
+  // otoño, hojarasca seca en secas e invierno
+  const nJ = count('jungle');
+  if (nJ) {
+    if (season === 'primavera') many(Math.ceil(nJ * .9), 'jungle', (x, y, z) => { const col = ['#e8433a', '#f29a3a', '#f6d04d', '#e84a8a'][Math.floor(r() * 4)]; for (let j = 0; j < 4; j++) b.shape('ico0', V(x + (r() - .5) * .07, y + .014, z + (r() - .5) * .07), V(.014, .011, .014), C(col)); }, .05);
+    else if (season === 'verano') { many(Math.ceil(nJ * .6), 'jungle', (x, y, z) => charco(b, x, y, z, r), .06); many(Math.ceil(nJ * .8), 'jungle', (x, y, z) => { hongo(b, x, y, z, r); if (r() < .5) hongo(b, x + .022, y, z + .012, r); }, .02); }
+    else if (season === 'otono') many(Math.ceil(nJ * .5), 'jungle', (x, y, z) => { // velita con sus flores de xpujuk (cempasúchil maya)
+      b.shape('cyl6', V(x, y, z), V(.007, .03, .007), C('#f4ead8')); b.shape('ico0', V(x, y + .036, z), V(.005, .008, .005), C('#f2c230'));
+      cempasuchil(b, x + .025, y, z + .01, r); }, .05);
+    else many(nJ * 5, 'jungle', (x, y, z) => b.shape('box', V(x, y + .002, z), V(.024, .003, .018), C(['#b89a5a', '#a8804a', '#c9ad74'][Math.floor(r() * 3)]), { rot: E(0, r() * 3, 0) }), .01);
+  }
+  // playa: flores moradas de riñonina (primavera), sargazo en la orilla (lluvias), velitas (otoño), gaviotas (secas, invierno)
+  const nB = count('beach');
+  if (nB) {
+    if (season === 'primavera') many(Math.ceil(nB * .7), 'beach', (x, y, z) => { for (let j = 0; j < 3; j++) { const fx = x + (r() - .5) * .08, fz = z + (r() - .5) * .08; b.shape('cyl6', V(fx, y + .002, fz), V(.02, .004, .02), C('#5f9a4a')); if (r() < .7) b.shape('ico0', V(fx, y + .01, fz), V(.012, .008, .012), C('#b06ad8')); } }, .06);
+    else if (season === 'verano') many(nB * 2, 'beach', (x, y, z) => b.shape('oct1', V(x, y + .004, z), V(.045 + r() * .03, .008, .02 + r() * .015), C(r() < .5 ? '#8a6a2a' : '#a67c34'), { rot: E(0, r() * 3, 0) }), .05);
+    else if (season === 'otono') many(Math.ceil(nB * .4), 'beach', (x, y, z) => { b.shape('cyl6', V(x, y, z), V(.007, .03, .007), C('#f4ead8')); b.shape('ico0', V(x, y + .036, z), V(.005, .008, .005), C('#f2c230')); }, .04);
+    else many(Math.ceil(nB * .6), 'beach', (x, y, z) => { const a = r() * 6.28; b.shape('oct1', V(x, y + .018, z), V(.016, .014, .026), C('#f4f2ee'), { rot: E(0, a, 0) }); b.shape('box', V(x, y + .024, z), V(.05, .003, .012), C('#9aa0a6'), { rot: E(0, a + Math.PI / 2, 0) }); }, .05);
+  }
+  // desierto (29 nov): biznagas y nopales en flor (primavera), pasto verde que brota con las lluvias, velitas (otoño),
+  // escarcha o rodadoras en invierno, rodadoras en secas
+  const nD = count('desert');
+  if (nD) {
+    const rodadora = (x, y, z) => b.shape('ico1', V(x, y + .03, z), V(.035, .03, .035), C(r() < .5 ? '#b89a6a' : '#a8885a'), { rot: E(r(), r(), r()) });
+    if (season === 'primavera') many(Math.ceil(nD * .9), 'desert', (x, y, z) => { const col = ['#e8417a', '#f2c230', '#f07a3a'][Math.floor(r() * 3)]; for (let j = 0; j < 3; j++) b.shape('ico0', V(x + (r() - .5) * .05, y + .012, z + (r() - .5) * .05), V(.012, .01, .012), C(col)); }, .04);
+    else if (season === 'verano') { many(nD * 2, 'desert', (x, y, z) => tuft(b, x, y, z, '#8fae4a', .05)); many(Math.ceil(nD * .3), 'desert', (x, y, z) => charco(b, x, y, z, r), .06); }
+    else if (season === 'otono') many(Math.ceil(nD * .4), 'desert', (x, y, z) => { b.shape('cyl6', V(x, y, z), V(.007, .03, .007), C('#f4ead8')); b.shape('ico0', V(x, y + .036, z), V(.005, .008, .005), C('#f2c230')); cempasuchil(b, x + .025, y, z + .01, r); }, .05);
+    else if (season === 'invierno' && snow >= .4) many(Math.ceil(nD * .8), 'desert', (x, y, z) => montonNieve(b, x, y, z, r), .05);
+    else many(Math.ceil(nD * .5), 'desert', rodadora, .05);
+  }
   // rancho y hacienda: pacas en otoño (después de la cosecha)
   if (season === 'otono' && (tile.upgrade === 'rancho' || tile.upgrade === 'hacienda'))
     many(2, 'grass', (x, y, z) => b.shape('cyl12', V(x, y + .04, z), V(.045, .09, .045), C('#e8c860'), { rot: E(Math.PI / 2, 0, r() * 3) }), .07);

@@ -37,13 +37,10 @@ let models = null;
 // devuelve una imagen (data URL) de un modelo de estado; key = nombre del modelo, o «b:oficio» = el oficio
 // parado sobre una loseta de su terreno (como en la Colección)
 export async function miniatura(key) {
-  const k = 'islas-mini-' + key;
-  const hit = localStorage.getItem(k);
-  if (hit) return hit;
   const { renderer, scene, cam, ctx } = setup();
   if (!models) {
-    const [{ cdmxModels }, { otrosModels }] = await Promise.all([import('./cdmx.js'), import('./bld-otros.js')]);
-    models = { ...otrosModels(ctx), ...cdmxModels(ctx) };
+    const [{ cdmxModels }, { otrosModels }, { estadosModels }] = await Promise.all([import('./cdmx.js'), import('./bld-otros.js'), import('./piezas-estados.js')]);
+    models = { ...otrosModels(ctx), ...cdmxModels(ctx), ...estadosModels(ctx) };
   }
   let g;
   if (key.startsWith('b:')) {
@@ -59,7 +56,6 @@ export async function miniatura(key) {
   scene.add(g); renderer.render(scene, cam);
   const url = renderer.domElement.toDataURL('image/webp', .85);
   scene.remove(g); g.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
-  try { localStorage.setItem(k, url); } catch { /* sin espacio: se vuelve a hacer */ }
   return url;
 }
 
@@ -68,14 +64,15 @@ export async function miniatura(key) {
 import { createInk } from './ink.js';
 const CELLS = [];
 for (let q = -3; q <= 3; q++) for (const k of (q % 2 ? [-1.5, -.5, .5, 1.5] : [-1, 0, 1])) CELLS.push([q, k - q / 2]);
+// Portadas (29 nov): ya NO se guardan en el navegador (llenaban el localStorage y la partida dejaba de guardarse).
+// El juego usa los archivos ya hechos en img/portadas/<estado>.webp (tools/portadas.mjs los genera con esta misma
+// función); solo si falta el archivo se dibuja al momento.
+export const portadaUrl = k => `img/portadas/${k.toLowerCase()}.webp`;
 export async function portada(keys) {
-  const k = 'islas-portada-v11-' + keys.join(',');
-  const hit = localStorage.getItem(k);
-  if (hit) return JSON.parse(hit);
   const { renderer, scene, ctx } = setup();
   if (!models) {
-    const [{ cdmxModels }, { otrosModels }] = await Promise.all([import('./cdmx.js'), import('./bld-otros.js')]);
-    models = { ...otrosModels(ctx), ...cdmxModels(ctx) };
+    const [{ cdmxModels }, { otrosModels }, { estadosModels }] = await Promise.all([import('./cdmx.js'), import('./bld-otros.js'), import('./piezas-estados.js')]);
+    models = { ...otrosModels(ctx), ...cdmxModels(ctx), ...estadosModels(ctx) };
   }
   const W = 960, H = 568, root = new THREE.Group();
   // las del centro primero (las más vistosas quedan al frente y al centro)
@@ -99,6 +96,5 @@ export async function portada(keys) {
   scene.remove(root); root.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
   renderer.setSize(256, 256);
   const out = { url };
-  try { localStorage.setItem(k, JSON.stringify(out)); } catch { /* sin espacio */ }
   return out;
 }

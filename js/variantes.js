@@ -4,7 +4,7 @@
 // en losetas sin evolución ni oficio. El catálogo de dev/ puede forzarla con tile.variant ('none' = ninguna).
 import * as THREE from '../vendor/three.module.min.js';
 import { rng } from './engine.js';
-import { agave, cow } from './decor-mx.js';
+import { agave, cow, barrel, boat } from './decor-mx.js';
 
 const C = h => new THREE.Color(h);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -32,6 +32,22 @@ export const VARIANTES = {
   town: [
     { id: 'tendedero', name: 'Tendedero', text: 'Ropa de colores colgada entre dos postes.' },
     { id: 'jacaranda', name: 'Jacaranda', text: 'Una jacaranda morada en la calle, con sus flores en el piso.' },
+  ],
+  // 29 nov: selva, playa y desierto
+  jungle: [
+    { id: 'chultun', name: 'Chultún', center: true, text: 'La cisterna maya de piedra con su tapa, para juntar el agua de lluvia, y un cántaro.' },
+    { id: 'albarrada', name: 'Albarrada', text: 'Una barda de piedra caliza blanca, sin mezcla, que cruza la selva.' },
+    { id: 'ruina', name: 'Ruina en la selva', center: true, text: 'Un montículo de piedras labradas comido por la selva, con raíces y una estela.' },
+  ],
+  beach: [
+    { id: 'lancha', name: 'Lancha varada', text: 'Una lancha de colores en la arena con su red y los remos.' },
+    { id: 'conchas', name: 'Conchas', text: 'Conchas, caracoles y estrellas de mar en la arena.' },
+    { id: 'tronco', name: 'Tronco del mar', text: 'Un tronco que trajo el mar, blanqueado por el sol, con cocos tirados.' },
+  ],
+  desert: [
+    { id: 'biznagas', name: 'Biznagas', text: 'Biznagas redondas en flor entre las piedras.' },
+    { id: 'calavera', name: 'Calavera de vaca', text: 'La calavera de una res con sus cuernos, junto a unas piedras y una mata seca.' },
+    { id: 'rocas', name: 'Rocas en equilibrio', center: true, text: 'Rocas redondas una sobre otra, como las del desierto de Baja California.' },
   ],
 };
 // cuántas losetas salen con variante
@@ -202,6 +218,78 @@ export function drawVariant(b, id, tile, ctx) {
         avoid.push([p[0], p[1], .12]);
         break;
       }
+      break;
+    }
+    case 'chultun': {
+      const y = yAt(0, 0); avoid.push([0, 0, .16]);
+      b.shape('cyl12', V(0, y - .003, 0), V(.13, .01, .13), C('#d8ccb0'));
+      b.shape('cyl12', V(0, y, 0), V(.075, .03, .075), C('#c9bc9c'));
+      b.shape('cyl12', V(0, y + .03, 0), V(.06, .012, .06), C('#a39a8e')); // la tapa
+      b.shape('cyl6', V(.11, y, .03), V(.025, .04, .025), C('#b5603a')); b.shape('cyl6', V(.11, y + .04, .03), V(.014, .01, .014), C('#9a4f30')); // cántaro
+      break;
+    }
+    case 'albarrada': {
+      const a = r() * Math.PI, dx = Math.cos(a), dz = Math.sin(a), off = (r() - .5) * .3, ox = -dz * off, oz = dx * off;
+      for (let t = -.85; t <= .85; t += .05) {
+        const x = ox + dx * t, z = oz + dz * t;
+        if (terr(x, z) !== 'jungle' || hexDist(x, z, s) > .88 || avoid.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < pr)) continue;
+        const y = yAt(x, z), g = r() < .5 ? '#ece4d2' : '#ddd3bd';
+        b.shape('ico0', V(x, y + .016, z), V(.03, .025, .026), C(g), { rot: E(r(), r(), r()), jitter: .12, rand: r });
+        if (r() < .4) b.shape('ico0', V(x, y + .038, z), V(.02, .016, .018), C(g), { rot: E(r(), r(), r()), jitter: .12, rand: r });
+        avoid.push([x, z, .04]);
+      }
+      break;
+    }
+    case 'ruina': {
+      const y = yAt(0, 0); avoid.push([0, 0, .2]);
+      b.shape('frustum4', V(0, y, 0), V(.13, .06, .13), C('#b8ae94'), { rot: E(0, r() * 1.5, 0) });
+      b.shape('frustum4', V(0, y + .06, 0), V(.08, .04, .08), C('#a8a084'), { rot: E(0, r() * 1.5, 0) });
+      for (let i = 0; i < 6; i++) { const a = r() * 6.28, d = .1 + r() * .05; b.shape('oct1', V(Math.cos(a) * d, y + .05 + r() * .04, Math.sin(a) * d), V(.04, .03, .04), C(['#4f8a3e', '#3f7a3a'][i % 2]), { sway: .3 }); }
+      b.shape('box', V(.16, y, -.06), V(.03, .09, .015), C('#c9bc9c'), { rot: E(0, r(), .1) }); // estela
+      break;
+    }
+    case 'lancha': {
+      const p = find(.12, { max: .75 }); if (!p) break;
+      const a = r() * 6.28, y = yAt(p[0], p[1]) + .01, col = ['#e8433a', '#2f8fb5', '#f2c230', '#4caf50'][Math.floor(r() * 4)];
+      boat(b, p[0], y, p[1], a, col);
+      b.shape('box', V(p[0] + Math.cos(a) * .07, y - .008, p[1] - Math.sin(a) * .07), V(.06, .004, .05), C('#7a8a8a'), { rot: E(0, a, 0) }); // la red
+      break;
+    }
+    case 'conchas': {
+      for (let i = 0; i < 10; i++) {
+        const p = find(.02); if (!p) continue;
+        const y = yAt(p[0], p[1]), k = r();
+        if (k < .3) for (let j = 0; j < 5; j++) b.shape('box', V(p[0] + Math.cos(j * 1.256) * .01, y + .003, p[1] + Math.sin(j * 1.256) * .01), V(.006, .003, .02), C('#e8734a'), { rot: E(0, -j * 1.256, 0) }); // estrella
+        else b.shape('ico0', V(p[0], y + .005, p[1]), V(.014, .008, .011), C(['#f6c9c0', '#fff4e6', '#e9b98f', '#f2dccb'][Math.floor(r() * 4)]), { rot: E(0, r() * 3, 0) });
+      }
+      break;
+    }
+    case 'tronco': {
+      const p = find(.14, { max: .75 }); if (!p) break;
+      const y = yAt(p[0], p[1]), a = r() * 3;
+      b.shape('cyl6', V(p[0], y + .015, p[1]), V(.018, .2, .018), C('#d8cfc0'), { rot: E(Math.PI / 2, a, 0) });
+      b.shape('cyl6', V(p[0] + .03, y + .02, p[1] + .02), V(.01, .07, .01), C('#cfc6b4'), { rot: E(Math.PI / 2, a + 1, 0) });
+      for (let i = 0; i < 2; i++) b.shape('ico0', V(p[0] + (r() - .5) * .14, y + .015, p[1] + (r() - .5) * .14), V(.018, .018, .018), C('#6a8a3a'));
+      break;
+    }
+    case 'biznagas': {
+      for (let i = 0; i < 6; i++) { const p = find(.04); if (!p) continue; barrel(b, p[0], yAt(p[0], p[1]), p[1], .8 + r() * .5, r); if (r() < .5) b.shape('ico0', V(p[0] + .04, yAt(p[0], p[1]) + .012, p[1]), V(.022, .015, .02), C('#b89a7a'), { rot: E(r(), r(), r()) }); }
+      break;
+    }
+    case 'calavera': {
+      const p = find(.08); if (!p) break;
+      const [x, z] = p, y = yAt(x, z), a = r() * 6.28, c = Math.cos(a), sn = Math.sin(a);
+      b.shape('box', V(x, y + .012, z), V(.022, .02, .04), C('#f4efe2'), { rot: E(0, a, 0) });
+      for (const sd of [-1, 1]) b.shape('cone4', V(x + c * sd * .025, y + .03, z - sn * sd * .025), V(.008, .045, .008), C('#ece4d2'), { rot: E(0, a, sd * 1.1) });
+      for (let i = 0; i < 3; i++) b.shape('ico0', V(x + (r() - .5) * .14, y + .015, z + (r() - .5) * .14), V(.025, .02, .022), C('#b89a7a'), { rot: E(r(), r(), r()) });
+      b.shape('oct1', V(x - .07, y + .02, z + .05), V(.04, .03, .04), C('#b5a56a'), { sway: .3 });
+      break;
+    }
+    case 'rocas': {
+      const y = yAt(0, 0); avoid.push([0, 0, .16]);
+      let h = y;
+      for (const [w, dx] of [[.07, 0], [.055, .01], [.04, -.008]]) { b.shape('ico1', V(dx, h + w * .8, 0), V(w, w * .8, w * .9), C(r() < .5 ? '#c9a27a' : '#b8906a'), { rot: E(r(), r(), r()) }); h += w * 1.5; }
+      b.shape('ico1', V(.1, y + .03, .05), V(.045, .035, .04), C('#c9a27a'), { rot: E(r(), r(), r()) });
       break;
     }
     case 'jacaranda': {

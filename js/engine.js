@@ -1,3 +1,5 @@
+import { PIEZAS_ESTADOS, OFICIOS_GEN } from './estados-piezas.js';
+import { ESTADOS_REGLAS } from './estados-reglas.js';
 // Reglas de la isla. Única fuente: el dibujo (world.js) y la interfaz (hud.js) solo leen de aquí.
 //
 // Cada loseta es un hexágono con 6 orillas; cada orilla es un terreno. La orilla k mira al vecino DIRS[k]
@@ -7,7 +9,10 @@
 // siempre, así que siguen creciendo cuando pones losetas cerca. Las evoluciones las decide el jugador.
 // La partida es de un estado (STATE_RULES): sus edificios, sus evoluciones y sus estrellas.
 
-export const TERRAINS = ['grass', 'forest', 'field', 'water', 'town'];
+export const TERRAINS = ['grass', 'forest', 'field', 'water', 'town', 'beach', 'jungle', 'desert']; // selva (29 nov, Yucatán) y desierto (29 nov, el norte)
+// Estados con costa de verdad (lista fija: en el mapa de hexágonos Hidalgo parece tocar el mar y no tiene).
+// Solo estos traen playa en el mazo y su costa de mar (COSTAS).
+export const COSTEROS = ['BC', 'BCS', 'SON', 'SIN', 'NAY', 'JAL', 'COL', 'MICH', 'GRO', 'OAX', 'CHIS', 'TAMPS', 'VER', 'TAB', 'CAMP', 'YUC', 'QROO'];
 export const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 export const key = (q, r) => q + ',' + r;
 export const unkey = k => k.split(',').map(Number);
@@ -28,7 +33,7 @@ export const HAND_SIZE = 3;
 // las suyas en STATE_RULES.evolutions. touch puede ser un terreno o varios (debe tocar TODOS: la hacienda).
 export const EVOLUTIONS = {
   barrio: { name: 'Barrio', from: 'town', points: 12, size: [3, 4], text: 'Un pueblo de 3 o 4 losetas. Al llegar a 5 puede volverse villa.', donde: ['CDMX', 'PUE', 'OAX', 'QRO', 'GTO', 'MEX', 'TLAX', 'MOR', 'JAL', 'AGS', 'SLP', 'YUC', 'CAMP', 'CHIS'] },
-  villa: { name: 'Villa', from: 'town', points: 15, size: [5, 9], near: ['forest', 'water', 'hill'], over: ['barrio'], text: 'Un pueblo de 5 a 9 losetas, junto a bosque o agua. Al llegar a 10 losetas puede volverse ciudad.' },
+  villa: { name: 'Villa', from: 'town', points: 15, size: [5, 9], near: ['forest', 'water', 'hill', 'jungle', 'desert'], over: ['barrio'], text: 'Un pueblo de 5 a 9 losetas, junto a bosque, selva o agua. Al llegar a 10 losetas puede volverse ciudad.' },
   // over: evoluciones que esta puede reemplazar (la villa que crece se vuelve ciudad)
   city: { name: 'Ciudad', from: 'town', points: 25, size: [10, 999], grows: true, over: ['villa', 'barrio'], text: 'Un pueblo de 10 losetas o más (también una villa que creció).' },
   faldas: { name: 'Pueblo del volcán', from: 'town', points: 25, touch: 'hill', text: 'Un pueblo que toca la sierra o un volcán: las casas suben por la falda y la capilla mira a la cumbre.', donde: ['CDMX', 'MEX', 'MOR', 'PUE', 'TLAX'] },
@@ -61,6 +66,17 @@ export const EVOLUTIONS = {
   tiendita2: { name: 'Miscelánea', oficio: 'tiendita', need: 'puestosCalle', points: 20, text: 'Una tiendita con 3 calles de puestos a su lado: se vuelve miscelánea.' },
   taqueria2: { name: 'Taquería famosa', oficio: 'taqueria', need: 'pieza', points: 20, text: 'Una taquería con 3 piezas de la colección a su lado: hay fila para entrar.' },
   lago: { name: 'Lago', from: 'water', points: 10, size: [6, 999], grows: true, text: 'Agua de 6 losetas o más: canoas de pescadores, redes y tular.', donde: ['MICH', 'JAL', 'MEX', 'NAY', 'CHIS', 'COAH', 'GTO', 'HGO', 'VER', 'TAB', 'CAMP', 'SLP'] },
+  // Costa (29 nov, Veracruz): el mar es fijo (COSTAS); llegar a él abre estas. La de palapas sale sin mar.
+  puerto: { name: 'Puerto', from: 'town', points: 25, touch: 'sea', text: 'Un pueblo que toca el mar: muelle de tablas, lanchas de colores y palapas.', donde: COSTEROS },
+  tortugas: { name: 'Campamento tortuguero', from: 'beach', points: 15, touch: 'sea', text: 'Una playa que toca el mar: nidos con estaca y tortuguitas rumbo al agua.', donde: COSTEROS },
+  manglar: { name: 'Manglar', from: 'water', points: 15, touch: 'sea', text: 'Un canal que llega al mar: mangles con raíces en arco dentro del agua.', donde: COSTEROS },
+  // Selva (29 nov, Yucatán)
+  cenote: { name: 'Cenote', from: 'jungle', points: 15, touch: 'water', text: 'Una selva que toca agua: se abre un cenote redondo con lianas y agua turquesa.', donde: ['YUC', 'QROO', 'CAMP'] },
+  selvaalta: { name: 'Selva alta', from: 'jungle', points: 10, size: [6, 999], grows: true, text: 'Una selva de 6 losetas o más: la ceiba gigante, guacamayas y monos.', donde: ['CHIS', 'TAB', 'CAMP', 'QROO', 'SLP', 'OAX', 'GRO', 'NAY', 'COL', 'MOR'] },
+  // Desierto (29 nov, el norte)
+  dunas: { name: 'Dunas', from: 'desert', points: 10, size: [5, 999], grows: true, text: 'Un desierto de 5 losetas o más: la arena se levanta en dunas.', donde: ['SON', 'CHIH', 'COAH', 'BC', 'BCS', 'DGO', 'ZAC', 'SLP', 'NL', 'SIN'] },
+  canon: { name: 'Cañón', from: 'desert', points: 15, touch: 'water', text: 'Un desierto que toca agua: el río corta la roca en un cañón.', donde: ['CHIH', 'SON', 'COAH', 'DGO', 'NL', 'BC', 'BCS', 'ZAC', 'SLP', 'OAX', 'PUE', 'HGO', 'QRO', 'GTO', 'AGS', 'SIN'] },
+  palapas: { name: 'Playa de palapas', from: 'beach', points: 10, size: [5, 999], grows: true, text: 'Una playa de 5 losetas o más: palapas, hamacas y sombrillas.', donde: COSTEROS },
 };
 // lo que pide tocar una evolución (lista; vacía si no es de tocar)
 export const touchOf = E => E.touch ? [].concat(E.touch) : [];
@@ -76,7 +92,7 @@ export const evolutionsOf = state => STATE_RULES[state]?.evolutions || Object.ke
 // Encargos: algunas losetas de la mano traen uno («Pueblo 14+»). Al ponerla, el grupo de ese terreno donde
 // quedó tiene que juntar ese número de UNIONES: orillas de ese terreno que coinciden entre dos losetas del
 // grupo (si pones una loseta que se une con 2 líneas, baja 2); al lograrlo da losetas y puntos.
-export const QUEST_TERRAINS = { grass: 'Pradera', forest: 'Bosque', field: 'Campo', water: 'Canal', town: 'Pueblo' };
+export const QUEST_TERRAINS = { grass: 'Pradera', forest: 'Bosque', field: 'Campo', water: 'Canal', town: 'Pueblo', beach: 'Playa', jungle: 'Selva', desert: 'Desierto' };
 export const QUEST_EVERY = 8, QUEST_TILES = 2, QUEST_POINTS = 20, QUEST_STEP = 2;
 
 // Edificios sencillos: suman por las orillas de terreno a su alrededor (r = distancia en losetas, 1 por omisión),
@@ -91,6 +107,17 @@ export const BUILDINGS = {
   tiendita: { name: 'Tiendita', rules: [{ t: 'town', per: 4 }], text: '+4 por cada orilla de pueblo alrededor' },
   taqueria: { name: 'Taquería', rules: [{ flat: 5 }, { bld: 15 }], text: '+5, y +15 por cada pieza de la colección vecina' },
   apiario: { name: 'Apiario', rules: [{ t: 'grass', per: 3 }, { t: 'forest', per: 3 }], text: '+3 por cada orilla de pradera y de bosque alrededor' },
+  // Veracruz (29 nov): costa y trópico. El mar (sea) es el de la costa fija: cuenta si llega hasta allá.
+  beneficioCafe: { name: 'Beneficio de café', rules: [{ t: 'forest', per: 3 }, { t: 'grass', per: 2 }], text: '+3 por cada orilla de bosque y +2 por pradera alrededor' },
+  trapiche: { name: 'Trapiche', rules: [{ t: 'field', per: 3 }, { touch: 'forest', flat: 10 }], text: '+3 por cada orilla de campo alrededor, +10 si toca bosque' },
+  muelle: { name: 'Muelle de pescadores', rules: [{ t: 'sea', per: 2, r: 2 }, { t: 'beach', per: 2 }], text: '+2 por cada orilla de mar a dos losetas, +2 por playa alrededor' },
+  cocos: { name: 'Puesto de cocos', rules: [{ t: 'beach', per: 4 }], text: '+4 por cada orilla de playa alrededor' },
+  palapaRest: { name: 'Palapa restaurante', rules: [{ t: 'beach', per: 3 }, { t: 'town', per: 2 }], text: '+3 por playa y +2 por pueblo alrededor' },
+  // Yucatán (29 nov, reglas tentativas): selva
+  chozaMaya: { name: 'Casa maya', rules: [{ t: 'jungle', per: 3 }, { t: 'town', per: 3 }], text: '+3 por cada orilla de selva y de pueblo alrededor' },
+  meliponario: { name: 'Meliponario', rules: [{ t: 'jungle', per: 3 }, { t: 'grass', per: 2 }], text: '+3 por selva y +2 por pradera alrededor' },
+  torreAves: { name: 'Torre de aves', rules: [{ t: 'jungle', per: 2, r: 2 }], text: '+2 por cada orilla de selva a dos losetas' },
+  salinera: { name: 'Salinera', rules: [{ t: 'beach', per: 3 }, { t: 'sea', per: 3 }], text: '+3 por playa y +3 por mar alrededor' },
   // versiones grandes (se ganan evolucionando el oficio, no llegan a la mano): lo de antes y +8 por cada vecina transformada
   tortilleria2: { name: 'Molino de nixtamal', base: 'tortilleria', rules: [{ t: 'field', per: 3 }, { t: 'town', per: 3 }, { up: 'milpa', per: 8 }], text: '+3 por cultivo y pueblo alrededor, +8 por cada milpa vecina' },
   invernadero2: { name: 'Vivero', base: 'invernadero', rules: [{ t: 'field', per: 3 }, { touch: 'water', flat: 12 }, { up: 'hortaliza', per: 8 }], text: '+3 por cultivo alrededor, +12 si toca agua, +8 por cada hortaliza vecina' },
@@ -124,6 +151,20 @@ export const RINCONES = {
   mercadoFlores: { edges: ['grass', 'grass', 'grass', 'water', 'water', 'grass'], // como su modelo: canal en 3 y 4, tierra lo demás
     rules: [{ t: 'water', per: 3 }], text: '+3 por cada orilla de agua alrededor' },
   trajinera: { edges: A6('water'), rules: [{ t: 'water', per: 2, r: 2 }, { up: 'chinampa', per: 12 }], text: '+2 por agua a dos losetas, +12 por cada chinampa vecina' },
+  // Veracruz (29 nov, reglas tentativas)
+  vainilla: { edges: A6('forest'), rules: [{ t: 'forest', per: 2 }, { t: 'field', per: 2 }], text: '+2 por cada orilla de bosque y de campo alrededor' },
+  beneficio: { edges: A6('forest'), rules: [{ t: 'forest', per: 2 }, { up: 'huerta', per: 10 }], text: '+2 por bosque alrededor, +10 por cada huerta vecina' },
+  fandango: { edges: A6('town'), rules: [{ flat: 10 }, { t: 'town', per: 2 }], text: '+10, y +2 por cada orilla de pueblo alrededor' },
+  pesca: { edges: ['water', 'water', 'beach', 'beach', 'town', 'beach'], rules: [{ t: 'water', per: 2 }, { t: 'sea', per: 2, r: 2 }], text: '+2 por agua alrededor, +2 por mar a dos losetas' },
+  cebu: { edges: A6('grass'), rules: [{ t: 'grass', per: 2 }, { up: 'rancho', per: 10 }], text: '+2 por pradera alrededor, +10 por cada rancho vecino' },
+  naranjal: { edges: A6('field'), rules: [{ t: 'field', per: 2 }, { up: 'huerta', per: 10 }], text: '+2 por campo alrededor, +10 por cada huerta vecina' },
+  // Yucatán (29 nov, reglas tentativas)
+  henequen: { edges: A6('field'), rules: [{ t: 'field', per: 2 }, { up: 'hacienda', per: 10 }], text: '+2 por campo alrededor, +10 por cada hacienda vecina' },
+  meliponas: { edges: A6('jungle'), rules: [{ t: 'jungle', per: 2 }, { t: 'grass', per: 2 }], text: '+2 por cada orilla de selva y de pradera alrededor' },
+  hamacas: { edges: A6('town'), rules: [{ flat: 10 }, { t: 'town', per: 2 }], text: '+10, y +2 por cada orilla de pueblo alrededor' },
+  solar: { edges: A6('jungle'), rules: [{ t: 'jungle', per: 2 }, { t: 'town', per: 2 }], text: '+2 por cada orilla de selva y de pueblo alrededor' },
+  cochinita: { edges: A6('town'), rules: [{ flat: 8 }, { link: ['hamacas', 'solar'], per: 10 }], text: '+8, y +10 por cada taller de hamacas o solar maya vecino' },
+  habanero: { edges: A6('field'), rules: [{ t: 'field', per: 2 }, { up: 'milpa', per: 10 }], text: '+2 por campo alrededor, +10 por cada milpa vecina' },
 };
 // Joyas (nivel alto): emblemáticas. No llegan a la mano: aparecen escondidas alrededor de la isla, cada joya
 // abierta una sola vez por isla y en orden. La primera cuando la isla lleva JOYA_AT losetas, y cada JOYA_EVERY
@@ -154,6 +195,38 @@ export const JOYAS = {
   arenaMexico: { edges: A6('town'), rules: [{ flat: 50 }, { link: ['calle', 'vecindad'], per: 10 }], text: '+50, y +10 por cada calle o vecindad vecina' },
   morisco: { edges: A6('town'), rules: [{ flat: 40 }, { t: 'town', per: 2 }, { bld: 6 }], text: '+40, +2 por pueblo y +6 por pieza de la colección vecina' },
   munecas: { edges: W6, rules: [{ t: 'water', per: 4 }, { up: 'chinampa', per: 10 }], text: '+4 por agua alrededor y +10 por chinampa vecina' },
+  // Veracruz (29 nov, reglas tentativas)
+  tajin: { edges: A6('forest'), rules: [{ flat: 50 }, { t: 'forest', per: 2 }], text: '+50, y +2 por cada orilla de bosque alrededor' },
+  voladores: { edges: A6('town'), rules: [{ flat: 40 }, { link: ['fandango', 'vainilla'], per: 15 }], text: '+40, y +15 por cada fandango o vainilla vecina' },
+  orizaba: { edges: A6('forest'), rules: [{ flat: 50 }, { t: 'forest', per: 3, r: 2 }], text: '+50, y +3 por cada orilla de bosque a dos losetas' },
+  ulua: { edges: W6, rules: [{ flat: 40 }, { t: 'sea', per: 3, r: 2 }], text: '+40, y +3 por cada orilla de mar a dos losetas' },
+  malecon: { edges: A6('town'), rules: [{ flat: 40 }, { t: 'beach', per: 3 }], text: '+40, y +3 por cada orilla de playa alrededor' },
+  xalapa: { edges: A6('town'), rules: [{ flat: 50 }, { bld: 12 }], text: '+50, y +12 por cada pieza de la colección vecina' },
+  cempoala: { edges: A6('grass'), rules: [{ flat: 40 }, { t: 'grass', per: 3 }], text: '+40, y +3 por cada orilla de pradera alrededor' },
+  texolo: { edges: A6('forest'), rules: [{ flat: 40 }, { t: 'water', per: 3 }, { t: 'forest', per: 2 }], text: '+40, +3 por agua y +2 por bosque alrededor' },
+  tlacotalpan: { edges: A6('town'), rules: [{ flat: 40 }, { t: 'water', per: 3 }], text: '+40, y +3 por cada orilla de agua alrededor' },
+  eyipantla: { edges: A6('forest'), rules: [{ flat: 40 }, { t: 'water', per: 3, r: 2 }], text: '+40, y +3 por cada orilla de agua a dos losetas' },
+  catemaco: { edges: W6, rules: [{ t: 'water', per: 4 }, { t: 'forest', per: 2 }], text: '+4 por agua y +2 por bosque alrededor' },
+  coatepec: { edges: A6('town'), rules: [{ flat: 40 }, { link: ['beneficio'], per: 15 }, { t: 'forest', per: 2 }], text: '+40, +15 por beneficio de café vecino y +2 por bosque' },
+  cofre: { edges: A6('forest'), rules: [{ flat: 40 }, { t: 'forest', per: 3 }], text: '+40, y +3 por cada orilla de bosque alrededor' },
+  teleferico: { edges: A6('town'), rules: [{ flat: 50 }, { t: 'town', per: 2 }], text: '+50, y +2 por cada orilla de pueblo alrededor' },
+  danzon: { edges: A6('town'), rules: [{ flat: 40 }, { link: ['fandango'], per: 15 }, { t: 'town', per: 2 }], text: '+40, +15 por fandango vecino y +2 por pueblo' },
+  // Yucatán (29 nov, reglas tentativas)
+  chichen: { edges: A6('jungle'), rules: [{ flat: 50 }, { t: 'jungle', per: 2 }], text: '+50, y +2 por cada orilla de selva alrededor' },
+  ikkil: { edges: A6('jungle'), rules: [{ flat: 40 }, { t: 'water', per: 3 }, { t: 'jungle', per: 2 }], text: '+40, +3 por agua y +2 por selva alrededor' },
+  uxmal: { edges: A6('jungle'), rules: [{ flat: 50 }, { t: 'grass', per: 2 }], text: '+50, y +2 por cada orilla de pradera alrededor' },
+  izamal: { edges: A6('town'), rules: [{ flat: 40 }, { t: 'town', per: 3 }], text: '+40, y +3 por cada orilla de pueblo alrededor' },
+  montejo: { edges: A6('town'), rules: [{ flat: 40 }, { t: 'town', per: 2 }, { bld: 6 }], text: '+40, +2 por pueblo y +6 por pieza de la colección vecina' },
+  merida: { edges: A6('town'), rules: [{ flat: 50 }, { bld: 12 }], text: '+50, y +12 por cada pieza de la colección vecina' },
+  celestun: { edges: W6, rules: [{ flat: 40 }, { t: 'water', per: 3 }], text: '+40, y +3 por cada orilla de agua alrededor' },
+  coloradas: { edges: A6('beach'), rules: [{ flat: 40 }, { t: 'sea', per: 3, r: 2 }], text: '+40, y +3 por cada orilla de mar a dos losetas' },
+  muelleProgreso: { edges: A6('town'), rules: [{ flat: 40 }, { t: 'beach', per: 3 }], text: '+40, y +3 por cada orilla de playa alrededor' },
+  valladolid: { edges: A6('town'), rules: [{ flat: 40 }, { link: ['hamacas', 'cochinita'], per: 15 }], text: '+40, y +15 por cada taller de hamacas o cochinita vecina' },
+  ekbalam: { edges: A6('jungle'), rules: [{ flat: 40 }, { t: 'jungle', per: 3, r: 2 }], text: '+40, y +3 por cada orilla de selva a dos losetas' },
+  caracol: { edges: A6('jungle'), rules: [{ flat: 50 }, { t: 'grass', per: 2 }], text: '+50, y +2 por cada orilla de pradera alrededor' },
+  dzibilchaltun: { edges: A6('jungle'), rules: [{ flat: 40 }, { t: 'water', per: 3 }], text: '+40, y +3 por cada orilla de agua alrededor' },
+  loltun: { edges: A6('jungle'), rules: [{ flat: 40 }, { t: 'jungle', per: 3 }], text: '+40, y +3 por cada orilla de selva alrededor' },
+  cuzama: { edges: A6('field'), rules: [{ flat: 40 }, { link: ['henequen'], per: 15 }, { t: 'field', per: 2 }], text: '+40, +15 por henequenal vecino y +2 por campo' },
 };
 // rincones y joyas: piezas que son la loseta
 export const PIECES = { ...RINCONES, ...JOYAS };
@@ -165,7 +238,8 @@ export const PIECES = { ...RINCONES, ...JOYAS };
 export const FLOWER = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 export const TRI = [[0, 0], [1, 0], [0, 1]];
 for (const id of Object.keys(JOYAS)) JOYAS[id].cells = FLOWER; // todas las joyas de CDMX: 7
-for (const id of ['calle', 'vecindad', 'avenida', 'glorieta', 'tianguis', 'pulqueria', 'jardin', 'metro', 'mercadoFlores', 'trajinera', 'kiosko']) RINCONES[id].cells = TRI; // rincones de CDMX: 3 (el kiosko también, 28 nov)
+for (const id of ['calle', 'vecindad', 'avenida', 'glorieta', 'tianguis', 'pulqueria', 'jardin', 'metro', 'mercadoFlores', 'trajinera', 'kiosko',
+  'vainilla', 'beneficio', 'fandango', 'pesca', 'cebu', 'naranjal', 'henequen', 'meliponas', 'hamacas', 'solar', 'cochinita', 'habanero']) RINCONES[id].cells = TRI; // y los de Veracruz (29 nov) // rincones de CDMX: 3 (el kiosko también, 28 nov)
 const NONE6 = A6('x'); // orillas de una pieza grande por dentro: ningún terreno
 // tramos de cada pieza grande: el terreno de su lado k (en su marco, sin girar). Sin entrada: sus edges; las joyas
 // de pueblo, pueblo con dos tramos de pradera (jardines) para que no sea todo igual.
@@ -184,6 +258,38 @@ const SIDES = {
   munecas: ['water', 'water', 'water', 'forest', 'forest', 'forest'],
   templo: ['town', 'town', 'water', 'town', 'town', 'water'],
   jardin: ['grass', 'town', 'grass', 'grass', 'town', 'grass'],
+  // Veracruz
+  vainilla: ['forest', 'forest', 'field', 'forest', 'forest', 'field'],
+  beneficio: ['forest', 'forest', 'grass', 'forest', 'forest', 'grass'],
+  cebu: ['grass', 'grass', 'grass', 'field', 'grass', 'grass'],
+  naranjal: ['field', 'field', 'grass', 'field', 'field', 'forest'],
+  tajin: ['forest', 'forest', 'grass', 'forest', 'forest', 'grass'],
+  orizaba: ['forest', 'forest', 'grass', 'forest', 'forest', 'grass'],
+  ulua: ['water', 'water', 'beach', 'water', 'water', 'beach'],
+  malecon: ['town', 'town', 'town', 'beach', 'beach', 'beach'],
+  xalapa: ['grass', 'grass', 'town', 'grass', 'grass', 'town'],
+  cempoala: ['grass', 'forest', 'grass', 'grass', 'forest', 'grass'],
+  texolo: ['forest', 'forest', 'water', 'forest', 'forest', 'water'],
+  tlacotalpan: ['water', 'water', 'town', 'town', 'town', 'town'],
+  eyipantla: ['forest', 'water', 'forest', 'forest', 'water', 'forest'],
+  catemaco: ['water', 'water', 'water', 'forest', 'forest', 'forest'],
+  coatepec: ['town', 'town', 'forest', 'forest', 'forest', 'town'],
+  cofre: ['forest', 'forest', 'forest', 'grass', 'forest', 'forest'],
+  // Yucatán
+  henequen: ['field', 'field', 'grass', 'field', 'field', 'grass'],
+  meliponas: ['jungle', 'jungle', 'grass', 'jungle', 'jungle', 'grass'],
+  solar: ['jungle', 'jungle', 'jungle', 'town', 'town', 'town'],
+  habanero: ['field', 'field', 'jungle', 'field', 'field', 'town'],
+  chichen: ['jungle', 'jungle', 'grass', 'jungle', 'jungle', 'grass'],
+  ikkil: ['jungle', 'jungle', 'water', 'jungle', 'jungle', 'jungle'],
+  uxmal: ['jungle', 'grass', 'jungle', 'jungle', 'grass', 'jungle'],
+  celestun: ['water', 'water', 'water', 'beach', 'beach', 'water'],
+  coloradas: ['beach', 'beach', 'water', 'beach', 'beach', 'beach'],
+  muelleProgreso: ['town', 'town', 'town', 'beach', 'beach', 'beach'],
+  ekbalam: ['jungle', 'jungle', 'jungle', 'grass', 'jungle', 'jungle'],
+  caracol: ['jungle', 'grass', 'jungle', 'grass', 'jungle', 'grass'],
+  dzibilchaltun: ['jungle', 'jungle', 'water', 'jungle', 'jungle', 'grass'],
+  cuzama: ['field', 'field', 'jungle', 'field', 'field', 'jungle'],
 };
 export const pieceSides = id => SIDES[id] || (JOYAS[id] && PIECES[id].edges.every(e => e === 'town') ? TP : PIECES[id]?.edges || A6('x'));
 // para los modelos grandes: nb(q, r, e) → el terreno del tramo que mira a esa vecina (e = orilla de la vecina hacia la pieza)
@@ -201,6 +307,9 @@ export const pieceCells = (id, q, r, rot = 0) => (PIECES[id]?.cells || [[0, 0]])
 // JOYA_MAX: joyas por isla (27 nov: salían ~10 en islas largas); JOYA_GAP: losetas libres mínimas entre dos joyas
 // JOYA_DIST: la primera, a 7 del cuerpo de la isla; cada una +1 (28 nov; 6 se sentía cerca). JOYA_MIN: ninguna loseta más cerca que eso.
 export const JOYA_TILES = 5, JOYA_AT = 8, JOYA_EVERY = 16, JOYA_DIST = 7, JOYA_MIN = 3, JOYA_NEAR = 2, SHOW_NEAR = 5, JOYA_MAX = 4, JOYA_GAP = 4;
+// 29 nov (intermedio, pedido del usuario: costaba encontrarlas): las casillas de una joya escondida se ven desde
+// JOYA_SHOW; parajes, sierras y costa siguen a SHOW_NEAR
+export const JOYA_SHOW = 7;
 // hacia dónde sale cada joya (grados, 0 = atrás de la isla): enfrente de la anterior, luego a los lados…
 const JOYA_SIDES = [0, 180, 90, 270, 45, 225, 135, 315];
 export const hexDist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
@@ -246,6 +355,14 @@ export const RETOS = {
     { id: 'nieblas', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz un bosque de niebla' : `Haz ${n} bosques de niebla`, have: g => upCount(g, 'niebla'), when: has('niebla') },
     { id: 'monarca', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz un santuario de la monarca' : `Haz ${n} santuarios de la monarca`, have: g => upGroups(g, 'monarca'), when: has('monarca') },
     { id: 'lago', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz un lago' : `Haz ${n} lagos`, have: g => upGroups(g, 'lago'), when: has('lago') },
+    { id: 'puertos', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz un puerto' : `Haz ${n} puertos`, have: g => upCount(g, 'puerto'), when: has('puerto') },
+    { id: 'tortugas', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz un campamento tortuguero' : `Haz ${n} campamentos tortugueros`, have: g => upCount(g, 'tortugas'), when: has('tortugas') },
+    { id: 'manglares', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz un manglar' : `Haz ${n} manglares`, have: g => upCount(g, 'manglar'), when: has('manglar') },
+    { id: 'palapas', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz una playa de palapas' : `Haz ${n} playas de palapas`, have: g => upGroups(g, 'palapas'), when: has('palapas') },
+    { id: 'selvaAlta', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz una selva alta' : `Haz ${n} selvas altas`, have: g => upGroups(g, 'selvaalta'), when: has('selvaalta') },
+    { id: 'dunas', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Haz unas dunas' : `Haz ${n} dunas`, have: g => upGroups(g, 'dunas'), when: has('dunas') },
+    { id: 'canones', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz un cañón' : `Haz ${n} cañones`, have: g => upCount(g, 'canon'), when: has('canon') },
+    { id: 'cenotes', kind: 'count', need: [1, 2], step: 1, text: n => n === 1 ? 'Haz un cenote' : `Haz ${n} cenotes`, have: g => upCount(g, 'cenote'), when: has('cenote') },
     { id: 'oficioSube', kind: 'count', need: [1, 1], step: 1, text: n => n === 1 ? 'Sube un oficio a su versión grande' : `Sube ${n} oficios a su versión grande`, have: g => [...g.tiles.values()].filter(t => BUILDINGS[t.building]?.base).length, when: o => o.evos.some(k => EVOLUTIONS[k]?.oficio) },
     { id: 'porOficio', kind: 'count', need: [2, 3], step: 2, text: n => `Transforma ${n} losetas con oficios`, have: g => [...g.tiles.values()].filter(t => EVOLUTIONS[t.upgrade]?.by && !EVOLUTIONS[t.upgrade]?.touch).length, when: o => o.evos.some(k => EVOLUTIONS[k]?.by && !EVOLUTIONS[k]?.touch) },
     { id: 'evoluciones', kind: 'count', need: [5, 6], step: 4, text: n => `Evoluciona ${n} losetas`, have: g => g.evolved },
@@ -255,17 +372,23 @@ export const RETOS = {
     { id: 'mezclas', kind: 'count', need: [3, 4], step: 2, text: n => `Haz ${n} mezclas (milpa, hortaliza o chinampa)`, have: g => upCount(g, 'milpa') + upCount(g, 'hortaliza') + upCount(g, 'chinampa'), when: has('milpa') },
   ],
   grupo: [
-    { id: 'bosque', kind: 'abs', need: [7, 9], step: 3, text: n => `Un bosque de ${n} losetas`, have: g => biggest(g, 'forest') },
+    { id: 'bosque', kind: 'abs', need: [7, 9], step: 3, text: n => `Un bosque de ${n} losetas`, have: g => biggest(g, 'forest'), when: o => o.t?.forest },
     { id: 'pradera', kind: 'abs', need: [7, 9], step: 3, text: n => `Una pradera de ${n} losetas`, have: g => biggest(g, 'grass') },
     { id: 'canal', kind: 'abs', need: [6, 7], step: 2, text: n => `Un canal de ${n} losetas`, have: g => biggest(g, 'water') },
     { id: 'campo', kind: 'abs', need: [6, 8], step: 3, text: n => `Un campo de ${n} losetas`, have: g => biggest(g, 'field') },
     { id: 'pueblo', kind: 'abs', need: [7, 9], step: 2, text: n => `Un pueblo de ${n} losetas`, have: g => biggest(g, 'town') },
-    { id: 'bosques', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} bosques de 4 losetas o más`, have: g => nGroups(g, 'forest', 4) },
+    { id: 'playa', kind: 'abs', need: [5, 7], step: 2, text: n => `Una playa de ${n} losetas`, have: g => biggest(g, 'beach'), when: o => o.beach },
+    { id: 'playas', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} playas de 3 losetas o más`, have: g => nGroups(g, 'beach', 3), when: o => o.beach },
+    { id: 'bosques', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} bosques de 4 losetas o más`, have: g => nGroups(g, 'forest', 4), when: o => o.t?.forest },
     { id: 'praderas', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} praderas de 4 losetas o más`, have: g => nGroups(g, 'grass', 4) },
     { id: 'campos', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} campos de 3 losetas o más`, have: g => nGroups(g, 'field', 3) },
     { id: 'canales', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} canales de 3 losetas o más`, have: g => nGroups(g, 'water', 3) },
     { id: 'pueblos', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} pueblos de 4 losetas o más`, have: g => nGroups(g, 'town', 4) },
-    { id: 'bosqueCanal', kind: 'abs', need: [5, 5], step: 2, text: n => `Un bosque y un canal de ${n} losetas cada uno`, have: g => Math.min(biggest(g, 'forest'), biggest(g, 'water')) },
+    { id: 'bosqueCanal', kind: 'abs', need: [5, 5], step: 2, text: n => `Un bosque y un canal de ${n} losetas cada uno`, have: g => Math.min(biggest(g, 'forest'), biggest(g, 'water')), when: o => o.t?.forest },
+    { id: 'selva', kind: 'abs', need: [7, 9], step: 3, text: n => `Una selva de ${n} losetas`, have: g => biggest(g, 'jungle'), when: o => o.t?.jungle },
+    { id: 'desierto', kind: 'abs', need: [7, 9], step: 3, text: n => `Un desierto de ${n} losetas`, have: g => biggest(g, 'desert'), when: o => o.t?.desert },
+    { id: 'desiertos', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} desiertos de 4 losetas o más`, have: g => nGroups(g, 'desert', 4), when: o => o.t?.desert },
+    { id: 'selvas', kind: 'abs', need: [2, 2], step: 1, text: n => `${n} selvas de 4 losetas o más`, have: g => nGroups(g, 'jungle', 4), when: o => o.t?.jungle },
     { id: 'campoPueblo', kind: 'abs', need: [5, 5], step: 2, text: n => `Un campo y un pueblo de ${n} losetas cada uno`, have: g => Math.min(biggest(g, 'field'), biggest(g, 'town')) },
   ],
   juego: [
@@ -300,6 +423,29 @@ export const STATE_RULES = {
     deck: { base: { grass: 21, forest: 22, field: 20, water: 14, town: 23 }, runs: { grass: 20, forest: 20, field: 19, water: 20, town: 21 } },
     // estaciones: las 4 (sur tropical: secas en vez de invierno); snow = cuánta escarcha o nieve en invierno
     estaciones: { orden: ['primavera', 'verano', 'otono', 'invierno'], snow: .25 },
+  },
+  // Veracruz (29 nov): primer estado de mar, abierto para probar; reglas y estrellas por calibrar (las de CDMX).
+  // Playa en el mazo; el mar es la costa fija (COSTAS) que hay que alcanzar.
+  VER: {
+    buildings: ['tortilleria', 'apiario', 'tiendita', 'taqueria', 'beneficioCafe', 'trapiche', 'muelle', 'cocos', 'palapaRest'],
+    evolutions: ['villa', 'city', 'milpa', 'huerta', 'rancho', 'niebla', 'lago', 'puerto', 'tortugas', 'manglar', 'palapas',
+      'cempasuchil', 'puestosCalle', 'tortilleria2', 'apiario2', 'tiendita2', 'taqueria2'],
+    stars: [1000, 1900, 3200],
+    parajes: ['tortuguero', 'naranjal', 'niebla', 'manglar'],
+    deck: { base: { grass: 20, forest: 21, field: 18, water: 13, town: 17, beach: 14 }, runs: { grass: 19, forest: 19, field: 17, water: 18, town: 17, beach: 17 } },
+    estaciones: { orden: ['primavera', 'verano', 'otono', 'secas'], snow: 0 },
+  },
+  // Yucatán (29 nov): segundo estado de mar y primero con SELVA (sin bosque); plano: sin forma de cerro.
+  // Reglas y estrellas por calibrar (las de CDMX).
+  YUC: {
+    buildings: ['tortilleria', 'tiendita', 'taqueria', 'chozaMaya', 'meliponario', 'torreAves', 'muelle', 'salinera', 'palapaRest'],
+    evolutions: ['barrio', 'villa', 'city', 'milpa', 'hacienda', 'rancho', 'cenote', 'puerto', 'tortugas', 'manglar', 'palapas',
+      'puestosCalle', 'tortilleria2', 'tiendita2', 'taqueria2'],
+    stars: [1000, 1900, 3200],
+    formas: ['llano', 'lago', 'rio'],
+    parajes: ['cenote', 'hacienda', 'tortuguero', 'manglar'],
+    deck: { base: { grass: 18, jungle: 24, field: 18, water: 9, town: 18, beach: 13 }, runs: { grass: 18, jungle: 21, field: 17, water: 15, town: 17, beach: 15 } },
+    estaciones: { orden: ['primavera', 'verano', 'otono', 'secas'], snow: 0 },
   },
 };
 // ---------- Estaciones (28 nov) ----------
@@ -476,7 +622,51 @@ export const SIERRAS = {
     { name: 'Sierra de las Cruces', a: [184, 196], d: 38, rows: 1 },
     { name: 'Sierra de Guadalupe', a: [-93, -87], d: 36, rows: 1 },
   ],
+  // Veracruz: el mar al oriente (90°); el Pico de Orizaba y el Cofre de Perote al poniente, Los Tuxtlas al sureste
+  VER: [
+    { name: 'Pico de Orizaba', a: [262, 278], d: 38, rows: 2, peaks: [{ a: 270, d: 39, look: 'nevado', alt: 2.3, crater: true, smoke: false }] },
+    { name: 'Cofre de Perote', a: [284, 294], d: 37, rows: 1, peaks: [{ a: 289, d: 37, alt: 1.6, crater: false }] },
+    { name: 'Los Tuxtlas', a: [128, 140], d: 36, rows: 1, peaks: [{ a: 134, d: 36, look: 'volcan', alt: 1.4, smoke: false }] },
+  ],
+  // Yucatán es plano: solo la sierrita del Puuc, bajita, enfrente y lejos
+  YUC: [
+    { name: 'Sierrita del Puuc', a: [165, 200], d: 37, rows: 1 },
+  ],
 };
+// ---------- costa ----------
+// 29 nov (Veracruz): el mar es una costa FIJA a un lado de la isla (a = ángulo como en las sierras, d = losetas
+// del centro a la orilla del agua, rows = qué tan honda, wide = cuántas losetas a cada lado). Es alcanzable: no
+// se ve hasta que la isla queda a SHOW_NEAR o menos, y entonces se descubre casilla por casilla ya como mar (no
+// es sorpresa: es el mar). No da ni quita coincidencias ni sirve de apoyo; tocarlo abre las evoluciones de costa
+// (puerto, tortugas, manglar) y cuenta para los oficios que suman mar.
+export const COSTAS = {
+  VER: { name: 'Golfo de México', a: 90, d: 8, rows: 6, wide: 24 }, // al oriente (0 = norte = atrás, 90 = oriente)
+  YUC: { name: 'Golfo de México', a: 0, d: 9, rows: 6, wide: 24 },
+};
+const SQ3c = Math.sqrt(3);
+// profundidad (en losetas) de una celda hacia el mar y su distancia de lado; la orilla del agua ondula un poco
+function coastFrame(C) {
+  const a = C.a * Math.PI / 180, ux = Math.sin(a), uz = -Math.cos(a);
+  return (q, r) => { const x = 1.5 * q, z = SQ3c * (r + q / 2); return { depth: (x * ux + z * uz) / SQ3c, side: (-x * uz + z * ux) / SQ3c }; };
+}
+const shoreAt = (C, seed, side) => C.d + Math.sin(side * .45 + seed % 13) * .9 + Math.sin(side * .17 + seed % 7) * 1.1;
+export function coastTiles(state, seed) {
+  const C = COSTAS[state]; if (!C || !COSTEROS.includes(state)) return [];
+  const fr = coastFrame(C), out = [], R = Math.ceil(C.d + C.rows + C.wide + 2);
+  for (let q = -R; q <= R; q++) for (let r = -R; r <= R; r++) {
+    const { depth, side } = fr(q, r);
+    if (Math.abs(side) > C.wide) continue;
+    const s0 = shoreAt(C, seed, side);
+    if (depth >= s0 && depth < s0 + C.rows) out.push({ q, r, fixed: true, sierra: C.name, coast: true, hidden: true, edges: fill('sea') });
+  }
+  return out;
+}
+// ¿la celda está en el mar o del otro lado? (ahí no se esconden joyas ni parajes)
+export function pastCoast(state, seed) {
+  const C = COSTAS[state]; if (!C || !COSTEROS.includes(state)) return () => false;
+  const fr = coastFrame(C);
+  return (q, r) => { const { depth, side } = fr(q, r); return Math.abs(side) <= C.wide + 1 && depth >= shoreAt(C, seed, side) - 1; };
+}
 // ---------- parajes ----------
 // 28 nov (idea del usuario: «a lo lejos se ve un pueblo minero: ¡conéctalo!»): islitas de 3 a 5 losetas ya armadas,
 // con su evolución hecha, que aparecen lejos de la isla como las joyas (PARAJE_AT y cada PARAJE_EVERY losetas, hasta
@@ -490,6 +680,17 @@ export const PARAJES = {
   chinampas: { name: 'Chinampas', text: 'Un canal entre dos campos sembrados.', tiles: [[0, 0, 'water', { upgrade: 'chinampa' }], [1, 0, 'field'], [0, 1, 'field'], [-1, 1, 'water']] },
   hacienda: { name: 'Hacienda', text: 'El casco entre el campo y el pueblo.', tiles: [[0, 0, 'grass', { upgrade: 'hacienda' }], [1, 0, 'field'], [0, 1, 'town'], [1, -1, 'field'], [-1, 1, 'grass']] },
   barrio: { name: 'Barrio', text: 'Un barrio con su capilla.', tiles: [[0, 0, 'town', { upgrade: 'barrio' }], [1, 0, 'town', { upgrade: 'barrio', center: false }], [0, 1, 'town', { upgrade: 'barrio', center: false }], [1, -1, 'grass']] },
+  // Veracruz
+  tortuguero: { name: 'Campamento tortuguero', text: 'Una playa con nidos de tortuga.', tiles: [[0, 0, 'beach', { upgrade: 'tortugas' }], [1, 0, 'beach', { upgrade: 'tortugas', center: false }], [0, 1, 'grass'], [1, -1, 'beach']] },
+  naranjal: { name: 'Huerta de naranjos', text: 'Huertas entre el monte.', tiles: [[0, 0, 'field', { upgrade: 'huerta' }], [1, 0, 'forest'], [0, 1, 'field', { upgrade: 'huerta' }], [-1, 1, 'forest']] },
+  niebla: { name: 'Bosque de niebla', text: 'Un cerro con su bosque entre nubes.', tiles: [[0, 0, 'hill', { alt: 1.2 }], [1, 0, 'forest', { upgrade: 'niebla' }], [0, 1, 'forest', { upgrade: 'niebla' }], [1, -1, 'grass']] },
+  minero: { name: 'Pueblo minero', text: 'Unas casas que suben por el cerro hasta la mina.', tiles: [[0, 0, 'hill', { alt: 1.3 }], [1, 0, 'town', { upgrade: 'minero' }], [0, 1, 'town', { upgrade: 'minero' }], [1, -1, 'grass']] },
+  monarca: { name: 'Santuario de la monarca', text: 'Un bosque lleno de mariposas.', tiles: [[0, 0, 'forest', { upgrade: 'monarca' }], [1, 0, 'forest', { upgrade: 'monarca', center: false }], [0, 1, 'forest', { upgrade: 'monarca', center: false }], [1, -1, 'grass']] },
+  selvaalta: { name: 'Selva alta', text: 'La ceiba gigante entre la selva.', tiles: [[0, 0, 'jungle', { upgrade: 'selvaalta' }], [1, 0, 'jungle', { upgrade: 'selvaalta', center: false }], [0, 1, 'jungle', { upgrade: 'selvaalta', center: false }], [-1, 1, 'water']] },
+  dunas: { name: 'Dunas', text: 'Arena en dunas en medio del desierto.', tiles: [[0, 0, 'desert', { upgrade: 'dunas' }], [1, 0, 'desert', { upgrade: 'dunas', center: false }], [0, 1, 'desert', { upgrade: 'dunas', center: false }], [1, -1, 'grass']] },
+  canon: { name: 'Cañón', text: 'El río que corta el desierto.', tiles: [[0, 0, ['water', 'desert', 'desert', 'water', 'desert', 'desert'], { upgrade: 'canon' }], [1, 0, 'water'], [-1, 0, 'water'], [0, 1, 'desert']] },
+  cenote: { name: 'Cenote', text: 'Un cenote en medio de la selva.', tiles: [[0, 0, 'jungle', { upgrade: 'cenote' }], [1, 0, 'water'], [0, 1, 'jungle'], [1, -1, 'jungle']] },
+  manglar: { name: 'Manglar', text: 'Canales con mangles entre la playa.', tiles: [[0, 0, 'water', { upgrade: 'manglar' }], [1, 0, 'water', { upgrade: 'manglar' }], [0, 1, 'beach'], [-1, 1, 'grass']] },
 };
 export const parajesOf = state => STATE_RULES[state]?.parajes || [];
 
@@ -545,7 +746,11 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   const R = STATE_RULES[state] || STATE_RULES.CDMX;
   const forma = FORMAS[opts.forma] ? opts.forma : formaFor(seed, state), F = FORMAS[forma];
   const add = (w, more) => { const o = { ...w }; for (const k in more || {}) o[k] = (o[k] || 0) + more[k]; return o; };
-  const mix = { base: add(R.deck?.base || DECK_BASE, F.more), runs: add(R.deck?.runs || DECK_RUNS, F.more) };
+  // el bosque de las formas (orillas del lago y del río) es selva en los estados sin bosque
+  const WOOD = (R.deck?.base && !R.deck.base.forest && R.deck.base.jungle) ? 'jungle' : null;
+  const woodOf = e => WOOD && e === 'forest' ? WOOD : e;
+  const more = WOOD && F.more ? Object.fromEntries(Object.entries(F.more).map(([k, v]) => [woodOf(k), v])) : F.more;
+  const mix = { base: add(R.deck?.base || DECK_BASE, more), runs: add(R.deck?.runs || DECK_RUNS, more) };
   let nextId = 1;
   const g = {
     seed,
@@ -580,7 +785,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   // Tutorial: opts.script = losetas preparadas ({ edges, quest }) que salen primero, en orden; después, el mazo normal
   const script = opts.script || [];
   // los retos de esta isla: una tanda de RETOS_N; al cumplirla, otra más difícil (con su propia semilla: no mueven el mazo)
-  const retoCtx = () => ({ joyas: joyaPool.length > 0, rincones: rinconPool.length > 0, evos: R.evolutions });
+  const retoCtx = () => ({ joyas: joyaPool.length > 0, rincones: rinconPool.length > 0, evos: R.evolutions, beach: (mix.base.beach || 0) > 0, t: mix.base });
   function newTanda() {
     const t = g.tanda, rr = rng(seed * 31 + 7 + t * 101), prev = new Set(g.retos.map(r => r.id)), ctx = retoCtx(), out = [];
     for (const [cat, n] of TANDA) {
@@ -601,10 +806,18 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   // las losetas de la forma (con su propio azar: no mueven el mazo)
   {
     const rf = rng(seed * 17 + 5);
-    for (const t of F.tiles(rf)) g.tiles.set(key(t.q, t.r), { ...t, id: nextId++, seed: 1 + Math.floor(rf() * 1e6), building: null });
+    for (const t of F.tiles(rf)) g.tiles.set(key(t.q, t.r), { ...t, edges: t.edges.map(woodOf), id: nextId++, seed: 1 + Math.floor(rf() * 1e6), building: null });
     // las sierras del estado (el tutorial no las trae)
     if (opts.sierras !== false) for (const t of sierraTiles(state, rng(seed * 23 + 9))) if (!g.tiles.has(key(t.q, t.r))) g.tiles.set(key(t.q, t.r), { ...t, id: nextId++, seed: 1 + Math.floor(rf() * 1e6), building: null });
+    // la costa de mar (estados costeros), también fuera del tutorial
+    if (opts.sierras !== false) addCoast();
   }
+  // la costa: sus casillas de mar, escondidas (con su propio azar; las que ya tengan algo se respetan)
+  function addCoast() {
+    const rc = rng(seed * 29 + 3);
+    for (const t of coastTiles(state, seed)) if (!g.tiles.has(key(t.q, t.r))) g.tiles.set(key(t.q, t.r), { ...t, id: nextId++, seed: 1 + Math.floor(rc() * 1e6), building: null });
+  }
+  const isPastCoast = pastCoast(state, seed);
 
   function draw() {
     if (g.deck <= 0) return null;
@@ -620,7 +833,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
       const terr = Object.keys(QUEST_TERRAINS).sort((a, b) => t.edges.filter(e => e === b).length - t.edges.filter(e => e === a).length)[0];
       if (t.edges.filter(e => e === terr).length >= 3) {
         g.sinceQuest = 0;
-        const base = { grass: 14, forest: 12, field: 10, water: 8, town: 10 }[terr];
+        const base = { grass: 14, forest: 12, field: 10, water: 8, town: 10, beach: 9, jungle: 12, desert: 10 }[terr];
         // meta en UNIONES del grupo: orillas de ese terreno que coinciden entre dos losetas (cada línea unida
         // resta una; un grupo junta ~1.5 uniones por loseta)
         // y cada encargo pide al menos QUEST_STEP uniones más que el anterior (así los rincones no salen a cada rato)
@@ -669,7 +882,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   // ---------- guardar y seguir: la partida entera en datos simples (para localStorage) ----------
   function save() {
-    return { v: 1, qv: 4, seed, state, forma, tiles: [...g.tiles.values()], hand: g.hand, buildingHand: g.buildingHand, nextId, rand: rand.state(), history: history.slice(-15), ...Object.fromEntries(SCALARS.map(k => [k, g[k]])) };
+    return { v: 1, qv: 4, seed, state, forma, tiles: [...g.tiles.values()], hand: g.hand, buildingHand: g.buildingHand, nextId, rand: rand.state(), history: history.slice(-5), /* 29 nov: cada foto copia toda la isla (y las sierras): con 15 el guardado llenaba el localStorage y dejaba de guardar */ ...Object.fromEntries(SCALARS.map(k => [k, g[k]])) };
   }
   function load(d) {
     if (!d || d.v !== 1 || d.seed !== seed || d.state !== state) return false;
@@ -679,9 +892,10 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     for (const t of d.tiles) if (t.multi && t.cells && t.edges.every(e => e === 'x')) { const pe = pieceEdges(t.rincon, t.q, t.r, t.rot || 0); for (const [k, e] of pe) { const c = g.tiles.get(k); if (c) c.edges = e; } }
     g.hand = d.hand; g.buildingHand = d.buildingHand; nextId = d.nextId; rand.state(d.rand);
     // sierras guardadas antes de que se escondieran: escondidas, salvo las que la isla ya toca
-    if ([...g.tiles.values()].some(t => t.sierra && t.hidden === undefined)) { for (const t of g.tiles.values()) if (t.sierra) t.hidden = true; revealSierras(); }
+    if ([...g.tiles.values()].some(t => t.sierra && !t.coast && t.hidden === undefined)) { for (const t of g.tiles.values()) if (t.sierra && !t.coast) t.hidden = true; revealSierras(); }
     // guardadas antes de las sierras: se les ponen (donde no haya nada)
-    if (opts.sierras !== false && ![...g.tiles.values()].some(t => t.sierra)) { const rs = rng(seed * 23 + 9); for (const t of sierraTiles(state, rs)) if (!g.tiles.has(key(t.q, t.r))) g.tiles.set(key(t.q, t.r), { ...t, id: nextId++, seed: 1 + Math.floor(rs() * 1e6), building: null }); }
+    if (opts.sierras !== false && ![...g.tiles.values()].some(t => t.coast)) addCoast();
+    if (opts.sierras !== false && ![...g.tiles.values()].some(t => t.sierra && !t.coast)) { const rs = rng(seed * 23 + 9); for (const t of sierraTiles(state, rs)) if (!g.tiles.has(key(t.q, t.r))) g.tiles.set(key(t.q, t.r), { ...t, id: nextId++, seed: 1 + Math.floor(rs() * 1e6), building: null }); }
     // partidas guardadas con una versión anterior: lo que no traen toma su valor de inicio
     for (const k of SCALARS) if (d[k] !== undefined) g[k] = d[k];
     // guardados con una sola joya escondida
@@ -1071,7 +1285,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
       const opt = [];
       for (let dq = -R0; dq <= R0; dq++) for (let dr = -R0; dr <= R0; dr++) {
         const c = { q: q0 + dq, r: r0 + dr }, fp = pieceCells(id, c.q, c.r);
-        if (fp.some(p => g.tiles.has(key(p.q, p.r)) || busy.has(key(p.q, p.r))) || nearJoya(fp)) continue;
+        if (fp.some(p => g.tiles.has(key(p.q, p.r)) || busy.has(key(p.q, p.r)) || isPastCoast(p.q, p.r)) || nearJoya(fp)) continue;
         const near = Math.min(...fp.map(nearest));
         if (tuto) { if (near === D) opt.push({ c, fit: 0 }); continue; }
         if (near < JOYA_MIN) continue;
@@ -1126,7 +1340,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
       const busy = spotCells(), R0 = Math.ceil(want + 3), q0 = Math.round(cq), r0 = Math.round(cr), opt = [];
       for (let dq = -R0; dq <= R0; dq++) for (let dr = -R0; dr <= R0; dr++) {
         const fp = cells.map(([a, b]) => ({ q: q0 + dq + a, r: r0 + dr + b }));
-        if (fp.some(p => g.tiles.has(key(p.q, p.r)) || busy.has(key(p.q, p.r)) || DIRS.some(([x, y]) => { const t = g.tiles.get(key(p.q + x, p.r + y)); return (t && (t.sierra || t.wild)) || busy.has(key(p.q + x, p.r + y)); }))) continue;
+        if (fp.some(p => g.tiles.has(key(p.q, p.r)) || busy.has(key(p.q, p.r)) || isPastCoast(p.q, p.r) || DIRS.some(([x, y]) => { const t = g.tiles.get(key(p.q + x, p.r + y)); return (t && (t.sierra || t.wild)) || busy.has(key(p.q + x, p.r + y)); }))) continue;
         const near = Math.min(...fp.map(p => Math.min(...all.map(t => hexDist(t, p)))));
         if (near < PARAJE_MIN) continue;
         opt.push({ fp, fit: Math.abs(Math.min(...fp.map(fromC)) - want) });
@@ -1149,13 +1363,24 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   function revealSierras() {
     const got = [];
     for (const t of [...g.tiles.values()]) {
-      if (!t.hidden || got.some(x => x.name === t.sierra)) continue;
+      if (!t.hidden || t.coast || got.some(x => x.name === t.sierra)) continue;
       if (!neighbors(t.q, t.r).some(n => n && !n.ghost && !n.wild && !n.sierra)) continue;
       const mine = [...g.tiles.values()].filter(x => x.hidden && x.sierra === t.sierra);
       mine.forEach(x => { delete x.hidden; });
       got.push({ name: t.sierra, q: t.q, r: t.r, tiles: mine });
     }
     return got;
+  }
+  // La costa se descubre casilla por casilla: las de mar a SHOW_NEAR o menos de la isla ya se ven (como mar).
+  // Devuelve { name, first, tiles } (first = es la primera vez que se ve el mar en esta isla) o null.
+  function revealCoast() {
+    const hid = [...g.tiles.values()].filter(t => t.coast && t.hidden);
+    if (!hid.length) return null;
+    const land = [...g.tiles.values()].filter(t => !t.ghost && !t.sierra && !t.wild && !t.hidden);
+    const first = ![...g.tiles.values()].some(t => t.coast && !t.hidden);
+    const tiles = hid.filter(c => land.some(t => hexDist(t, c) <= SHOW_NEAR));
+    tiles.forEach(t => { t.hidden = false; });
+    return tiles.length ? { name: tiles[0].sierra, first, tiles } : null;
   }
   // ¿la jugada tocó un paraje suelto? se conecta entero
   function connectParaje() {
@@ -1242,7 +1467,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     // edificios que subieron
     const bumps = [];
     for (const [k, v] of before) { const t = g.tiles.get(k), now = buildingScore(t); if (now !== v) bumps.push({ q: t.q, r: t.r, delta: now - v }); }
-    const joyas = connectJoya(), parajes = connectParaje(), sierras = revealSierras();
+    const joyas = connectJoya(), parajes = connectParaje(), sierras = revealSierras(), coast = revealCoast();
     const { done: questsDone, failed: questsFailed } = payQuests();
     g.hand[handIndex] = draw();
     refill();
@@ -1254,7 +1479,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     spawnJoya();
     const parajesNew = spawnParaje();
     checkOver();
-    return { tile: placed, ...p, bumps, bonusTiles, earned: [...grown.flatMap(x => x.earned), ...earned], grown, fresh, questsDone, questsFailed, joyas, parajes, parajesNew, sierras, score: score() };
+    return { tile: placed, ...p, bumps, bonusTiles, earned: [...grown.flatMap(x => x.earned), ...earned], grown, fresh, questsDone, questsFailed, joyas, parajes, parajesNew, sierras, coast, score: score() };
   }
 
   // Poner un rincón en un hueco (como loseta, con giro).
@@ -1275,14 +1500,14 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     g.rinconHand = g.rinconHand.filter((_, i) => i !== index);
     const own = buildingScore(placed), bumps = [];
     for (const [k, v] of before) { const t = g.tiles.get(k), now = buildingScore(t); if (now !== v) bumps.push({ q: t.q, r: t.r, delta: now - v }); }
-    const joyas = connectJoya(), parajes = connectParaje(), sierras = revealSierras();
+    const joyas = connectJoya(), parajes = connectParaje(), sierras = revealSierras(), coast = revealCoast();
     const { done: questsDone, failed: questsFailed } = payQuests();
     refill();
     const earned = earnBuildings();
     spawnJoya();
     const parajesNew = spawnParaje();
     checkOver();
-    return { tile: placed, ...p, own, bumps, earned, questsDone, questsFailed, joyas, parajes, parajesNew, sierras, grown: [], fresh: [], bonusTiles: p.perfect ? PERFECT_TILES : 0, score: score() };
+    return { tile: placed, ...p, own, bumps, earned, questsDone, questsFailed, joyas, parajes, parajesNew, sierras, coast, grown: [], fresh: [], bonusTiles: p.perfect ? PERFECT_TILES : 0, score: score() };
   }
 
   function previewBuilding(type, q, r) {
@@ -1326,4 +1551,81 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   // de dónde salieron los puntos (final de isla): losetas (orillas, perfectas, joyas), evoluciones, oficios y rincones, encargos y retos
   const breakdown = () => { const evo = g.evoPts || 0, enc = g.questCount * QUEST_POINTS, ret = g.retosHechos * RETO_POINTS, par = g.parajePts || 0, bld = buildingPoints(); return { losetas: g.tilePoints - evo - enc - ret - par, evoluciones: evo, oficios: bld, encargos: enc, retos: ret, parajes: par }; };
   return Object.assign(g, { seasonAt, setSeasonMode, seasonOn: !!EST, seasonSnow: EST?.snow ?? .25, tileAt, neighbors, candidates, preview, placeTile, previewBuilding, previewBuildingEvos, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, canPlacePiece, previewPiece, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, breakdown, ignore, placeRincon, stars, goals: R.stars, rules: R });
+}
+
+// ---------- estados armados (29 nov) ----------
+// Los 29 estados que no van a mano (CDMX, Veracruz y Yucatán sí) se arman con su tabla (estados-reglas.js) y sus
+// piezas del catálogo (estados-piezas.js, generado): mazo, oficios, evoluciones, rincones de 3 y joyas de 7 con sus
+// tramos y reglas tentativas, costa, sierras, parajes y estaciones. Todo por calibrar, como Veracruz.
+{
+  const LET = { g: 'grass', f: 'forest', c: 'field', w: 'water', t: 'town', b: 'beach', j: 'jungle', d: 'desert' };
+  const TN = { grass: 'pradera', forest: 'bosque', field: 'campo', water: 'agua', town: 'pueblo', beach: 'playa', jungle: 'selva', desert: 'desierto', sea: 'mar' };
+  // si el estado no tiene ese terreno, su tramo toma el más parecido que sí tenga
+  const ALT = { desert: ['field', 'grass'], jungle: ['forest', 'grass'], forest: ['jungle', 'grass'], beach: ['grass'], field: ['grass'], grass: ['field'] };
+  const textOf = rules => {
+    const fl = rules.find(r => r.flat), per = rules.filter(r => r.t), bl = rules.find(r => r.bld), up = rules.find(r => r.up);
+    // los de igual valor y alcance van juntos: «+3 por cada orilla de pradera y de desierto alrededor»
+    const grp = []; for (const r of per) { const g0 = grp.find(g => g.per === r.per && (g.r || 1) === (r.r || 1)); if (g0) g0.ts.push(r.t); else grp.push({ per: r.per, r: r.r, ts: [r.t] }); }
+    const parts = grp.map(g => `+${g.per} por cada orilla de ${g.ts.map(t => TN[t]).join(' y de ')}${g.r === 2 ? ' a dos losetas' : ' alrededor'}`);
+    if (bl) parts.push(`+${bl.bld} por cada pieza de la colección vecina`);
+    if (up) parts.push(`+${up.per} por cada ${EVOLUTIONS[up.up].name.toLowerCase()} vecina`);
+    return (fl ? `+${fl.flat}` + (parts.length ? ', y ' : '') : '') + parts.join(', ');
+  };
+  for (const [K, C] of Object.entries(ESTADOS_REGLAS)) {
+    const P = PIEZAS_ESTADOS[K]; if (!P || STATE_RULES[K]) continue;
+    const base = Object.fromEntries(Object.entries(C.deck).map(([k, v]) => [LET[k], v]));
+    const has = new Set(Object.keys(base)), coastal = !!C.mar && COSTEROS.includes(K);
+    const avail = new Set([...has, ...(coastal ? ['sea'] : []), ...(C.sierras.length || C.parajes.some(p => PARAJES[p]?.tiles.some(t => t[2] === 'hill')) ? ['hill'] : [])]);
+    const fit = t => has.has(t) ? t : (ALT[t] || []).find(a => has.has(a)) || 'grass';
+    // oficios: los tres de siempre y hasta 6 del estado (de sus terrenos, uno por terreno antes de repetir)
+    const cands = Object.entries(OFICIOS_GEN).filter(([id, o]) => o.where.includes(K) && !EVOLUTIONS[id] && !['tortilleria', 'tiendita', 'taqueria'].includes(id)
+      && (BUILDINGS[id] ? BUILDINGS[id].rules : o.rules).every(r => !r.t || avail.has(r.t)));
+    const pickB = [], seenT = new Set();
+    for (const pass of [0, 1]) for (const [id, o] of cands) {
+      if (pickB.length >= 6 || pickB.includes(id)) continue;
+      const main = (BUILDINGS[id]?.rules || o.rules).find(r => r.t)?.t;
+      if (pass === 0 && seenT.has(main)) continue;
+      seenT.add(main); pickB.push(id);
+    }
+    for (const id of pickB) if (!BUILDINGS[id]) { const o = OFICIOS_GEN[id]; BUILDINGS[id] = { name: o.name, rules: o.rules, text: textOf(o.rules) }; }
+    const buildings = ['tortilleria', 'tiendita', 'taqueria', ...pickB];
+    // evoluciones: las del banco que caben en sus terrenos y sus oficios
+    const evolutions = Object.keys(EVOLUTIONS).filter(k => {
+      const E = EVOLUTIONS[k];
+      if (E.donde && !E.donde.includes(K)) return false;
+      if (E.from && !has.has(E.from)) return false;
+      if (E.oficio) return buildings.includes(E.oficio);
+      if (E.by && !E.touch && !buildings.includes(E.by)) return false;
+      if (touchOf(E).some(t => !avail.has(t))) return false;
+      if (E.around && !has.has(E.around[0])) return false;
+      return true;
+    });
+    // rincones de 3 y joyas de 7: tramos del catálogo (con los terrenos del estado) y reglas por lo que tocan
+    const sidesOf = s => s.map(fit);
+    const mk = (sides, i, joya) => {
+      const cnt = {}; sides.forEach(t => cnt[t] = (cnt[t] || 0) + 1);
+      const [d, s2] = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+      const rules = joya
+        ? [{ flat: i % 2 ? 50 : 40 }, { t: d, per: 3, ...(i % 3 === 2 ? { r: 2 } : {}) }, ...(i % 4 === 3 ? [{ bld: 10 }] : s2 ? [{ t: s2, per: 2 }] : [])]
+        : s2 ? [{ t: d, per: 2 }, { t: s2, per: 2 }] : [{ flat: 8 }, { t: d, per: 2 }];
+      return { edges: A6(d), rules, text: textOf(rules), cells: joya ? FLOWER : TRI };
+    };
+    P.rincones.forEach(([id, , , , sd], i) => { const s = sidesOf(sd); RINCONES[id] = mk(s, i, false); SIDES[id] = s; });
+    P.joyas.forEach(([id, , , , sd], i) => { const s = sidesOf(sd); JOYAS[id] = mk(s, i, true); SIDES[id] = s; });
+    Object.assign(PIECES, Object.fromEntries([...P.rincones, ...P.joyas].map(([id]) => [id, RINCONES[id] || JOYAS[id]])));
+    const tropical = C.est === 'tropical';
+    STATE_RULES[K] = {
+      buildings, evolutions, stars: [1000, 1900, 3200],
+      ...(C.llano ? { formas: ['llano', 'lago', 'rio'] } : {}),
+      parajes: C.parajes.filter(p => PARAJES[p]),
+      deck: { base, runs: Object.fromEntries(Object.entries(base).map(([k, v]) => [k, Math.round(v * .9 + 2)])) },
+      estaciones: { orden: ['primavera', 'verano', 'otono', tropical ? 'secas' : 'invierno'], snow: tropical ? 0 : C.est },
+    };
+    const MA = C.marA ?? 0;
+    if (coastal) COSTAS[K] = { name: C.mar, a: MA, d: 9, rows: 6, wide: 24 };
+    // una sierra del lado del mar se pasa al lado contrario (el mar la taparía)
+    const away = ([name, a0, a1, top]) => { const m = (a0 + a1) / 2, dd = Math.abs((((m - MA) % 360) + 540) % 360 - 180); return coastal && dd < 75 ? [name, a0 + 180, a1 + 180, top] : [name, a0, a1, top]; };
+    SIERRAS[K] = C.sierras.map(away).map(([name, a0, a1, top]) => ({ name, a: [a0, a1], d: 37, rows: top ? 2 : 1,
+      ...(top ? { peaks: [{ a: (a0 + a1) / 2, d: 38, look: top === 'volcan' ? 'volcan' : 'nevado', alt: top === 'volcan' ? 1.4 : 1.9, smoke: top === 'humo', crater: top !== 'volcan' }] } : {}) }));
+  }
 }

@@ -6,13 +6,19 @@ const INK = 'stroke="#4a3a2a" stroke-width="1.6" stroke-linejoin="round" stroke-
 // Terreno: una losetita del color del terreno con su dibujo en blanco (se lee igual de chico que de grande).
 const HEX = (fill, glyph) => W(`<polygon points="6.5,2.5 17.5,2.5 23,12 17.5,21.5 6.5,21.5 1,12" fill="${fill}" stroke="#4a3a2a" stroke-width="1.5" stroke-linejoin="round"/>${glyph}`);
 const G = 'fill="none" stroke="#fffaf0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
-export const TERRAIN_COLOR = { grass: '#8cbf5a', forest: '#3f7a4e', field: '#d9a93a', water: '#4b9cc4', town: '#c8553d' };
+export const TERRAIN_COLOR = { grass: '#8cbf5a', forest: '#3f7a4e', field: '#d9a93a', water: '#4b9cc4', town: '#c8553d', beach: '#e0b864', jungle: '#2f8a52', desert: '#c98a4a' };
 export const TERRAIN_ICON = {
   grass: HEX(TERRAIN_COLOR.grass, `<path d="M8 16c0-3 1-5 3-6M12 16c0-3.5.3-6 1-8M16 16c0-2.5-.8-4.5-2.4-5.8" ${G}/>`),
   forest: HEX(TERRAIN_COLOR.forest, `<path d="M12 6l4 5.5h-2l3 4.5H7l3-4.5H8z" fill="#fffaf0"/><path d="M12 16v2.5" ${G}/>`),
   field: HEX(TERRAIN_COLOR.field, `<path d="M12 18.5V8M12 9.5l-2.6-2M12 9.5l2.6-2M12 12.5l-2.6-2M12 12.5l2.6-2M12 15.5l-2.6-2M12 15.5l2.6-2" ${G}/>`),
   water: HEX(TERRAIN_COLOR.water, `<path d="M6.5 10.5c1.8-1.6 3.7-1.6 5.5 0s3.7 1.6 5.5 0M6.5 14.5c1.8-1.6 3.7-1.6 5.5 0s3.7 1.6 5.5 0" ${G}/>`),
   town: HEX(TERRAIN_COLOR.town, `<path d="M7.5 12.3L12 8l4.5 4.3M8.8 11.3v5.7h6.4v-5.7" ${G}/>`),
+  sea: HEX('#2f74b0', `<path d="M6.5 9.5c1.8-1.6 3.7-1.6 5.5 0s3.7 1.6 5.5 0M6.5 13c1.8-1.6 3.7-1.6 5.5 0s3.7 1.6 5.5 0M6.5 16.5c1.8-1.6 3.7-1.6 5.5 0s3.7 1.6 5.5 0" ${G}/>`),
+  // selva: una hoja grande con su nervio
+  jungle: HEX(TERRAIN_COLOR.jungle, `<path d="M7.5 16.5C7.5 10.5 11 7 17 6.8c.2 6-3.3 9.7-9.5 9.7z" fill="#fffaf0"/><path d="M7.5 16.5l6.5-6.5" fill="none" stroke="${TERRAIN_COLOR.jungle}" stroke-width="1.4" stroke-linecap="round"/>`),
+  // desierto: un sahuaro
+  desert: HEX(TERRAIN_COLOR.desert, `<path d="M12 18.5V6.5M12 13H9.2V9.8M12 11h2.8V8.2" ${G}/>`),
+  beach: HEX(TERRAIN_COLOR.beach, `<circle cx="14.5" cy="9.5" r="2.2" fill="#fffaf0"/><path d="M6.5 15.5c1.8-1.6 3.7-1.6 5.5 0s3.7 1.6 5.5 0" ${G}/>`),
 };
 export const CHECK = W('<path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>');
 export const LOCK = W('<rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="#4a3a2a"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="#4a3a2a" stroke-width="2.4"/><circle cx="12" cy="15.5" r="1.6" fill="#fffaf0"/>');

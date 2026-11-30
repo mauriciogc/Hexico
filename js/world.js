@@ -366,7 +366,7 @@ export function createWorld(container, style) {
   const litGeo = new THREE.RingGeometry(style.gap * .854, style.gap * .9, 6, 1).rotateX(-Math.PI / 2);
   const litMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .62, depthWrite: false, toneMapped: false });
   // marcos del color del terreno por el que se unen (Vista → «Marcos de unión por color»): tonos oscuros
-  const LIT_COLOR = { water: '#2c6c94', forest: '#15443a', grass: '#6e8c1c', field: '#9a6a16', town: '#9a4a2a' };
+  const LIT_COLOR = { water: '#2c6c94', forest: '#15443a', grass: '#6e8c1c', field: '#9a6a16', town: '#9a4a2a', beach: '#a88436', jungle: '#1f5a34', desert: '#9a5a26' };
   const litCol = Object.fromEntries(Object.entries(LIT_COLOR).map(([k, c]) => [k, new THREE.Color(c)])), litWhite = new THREE.Color('#ffffff');
   let litByTerrain = localStorage.getItem('islas-marcos-color') === '1';
   let litOn = localStorage.getItem('islas-marcos') !== '0'; // Vista → «Marcos de unión» (encendidos de inicio)

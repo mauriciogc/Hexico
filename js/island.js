@@ -1,7 +1,8 @@
 // Une reglas (engine), mundo 3D (world) e interfaz (hud) en una isla jugable dentro de un contenedor.
-import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, QUEST_TERRAINS, SHOW_NEAR, isMulti, DIRS, pieceSides, sidesNb } from './engine.js';
+import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, QUEST_TERRAINS, SHOW_NEAR, JOYA_SHOW, isMulti, DIRS, pieceSides, sidesNb, COSTAS, COSTEROS } from './engine.js';
 import { grandesModels, GRANDE_OF } from './cdmx-grandes.js';
 import { cdmxModels } from './cdmx.js';
+import { estadosModels } from './piezas-estados.js';
 import { otrosModels } from './bld-otros.js';
 import { ESPECIALES } from './especiales.js';
 import { STYLES } from './styles.js';
@@ -13,6 +14,7 @@ import * as box from './store.js';
 import { checkUnlocks, unlocked, markOficio } from './especiales.js';
 import { createTutorial, TUTORIAL } from './tutorial.js';
 import { checkSellos, selloImagen, selloHTML } from './sellos.js';
+import { ESTADOS } from './estados.js';
 
 let activeIsland = null;
 addEventListener('keydown', e => activeIsland?.key(e));
@@ -41,7 +43,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   const state = opts.state || 'CDMX';
   const markO = (st, id) => TUTO ? false : markOficio(st, id);
   // sellos del estado recién completados (todos los oficios, rincones o joyas): se presentan una vez, en la cola
-  const showSello = async (P, x) => P.showReveal(container.querySelector('.hud'), { tag: '¡Sello nuevo!', tier: x.id, name: x.name, img: await selloImagen(state, x.id), text: x.text(x.total), how: `Queda en la Colección de ${state}.` });
+  const showSello = async (P, x) => P.showReveal(container.querySelector('.hud'), { tag: '¡Sello nuevo!', tier: x.id, name: x.name, img: await selloImagen(state, x.id), text: x.text(x.total), how: `Queda en la Colección de ${state === 'CDMX' ? state : ESTADOS.find(x => x[0] === state)?.[1] || state}.` });
   function sellosNuevos(delay) {
     if (TUTO) return;
     const fresh = checkSellos(state);
@@ -71,7 +73,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   });
   let shownEvo = false;
   // postal: cómo quedó la isla (la usa la tarjeta del estado en el mapa)
-  const savePostal = () => { if (game?.placed && !TUTO && !VIEW) box.set('postal-' + state, world.postal()); };
+  // (29 nov: la postal de cada estado ya no se guarda: no se usaba y ocupaba espacio del guardado)
+  const savePostal = () => {};
   // Isla favorita: una por estado. Se guarda tal cual (para verla después) con su foto y sus puntos.
   const FAV = 'isla-guardada-' + state;
   function saveFavorite() {
@@ -83,7 +86,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   const readSave = () => box.getJSON(SAVE);
   function store() {
     if (TUTO || VIEW) return;
-    if (game.over) box.del(SAVE); else box.setJSON(SAVE, game.save());
+    if (game.over) box.del(SAVE);
+    else if (!box.setJSON(SAVE, game.save()) && !store.warned) { store.warned = true; hud.flash('No se pudo guardar la partida: el navegador se quedó sin espacio'); }
   }
 
   // Formas de isla en «bolsa»: se revuelven todas y salen una por una; al vaciarse se revuelve otra vez
@@ -112,6 +116,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       return { goals: game.goals, sello: ESPECIALES[state] ? selloHTML(state, 'j', true) : null, oficio: b && world.viewBuilding(b, Array(6).fill(BUILDINGS[b].rules.find(u => u.t)?.t || 'grass'), 240), rincon: pic(r), joya: pic(j) };
     });
     hud.setForma(FORMAS[game.forma]);
+    { const C = COSTEROS.includes(state) && COSTAS[state]; hud.setSea(C ? C.a : null, C && C.name); }
     world.clear();
     // estaciones: cada loseta se dibuja con la estación de su lugar (la misma cuenta que da los puntos)
     world.setSeason(game.seasonOn ? game.seasonAt : null, { snow: game.seasonSnow });
@@ -172,7 +177,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   // piezas grandes: su modelo a la medida (cdmx-grandes.js). nb lee de la isla qué terreno tiene de frente cada
   // orilla de afuera (la pieza lo toma); sig() es la firma de eso, para redibujarla cuando cambie.
   let grandes = null;
-  const TERRS = new Set(['grass', 'forest', 'field', 'water', 'town']);
+  const TERRS = new Set(['grass', 'forest', 'field', 'water', 'town', 'beach', 'jungle', 'desert']);
   const STREET_IDS = new Set(['calle', 'avenida', 'tianguis', 'vecindad', 'pulqueria', 'jardin', 'metro', 'glorieta']);
   // celda (q, r) del modelo girada n sextos (igual que el motor)
   const rotC = (a, b, n) => { for (let i = 0; i < ((n % 6) + 6) % 6; i++) [a, b] = [-b, a + b]; return [a, b]; };
@@ -206,7 +211,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   const makeRincon = (id, seed, q, r, rot = 0) => {
     if (q !== undefined && isMulti(id) && GRANDE_OF[id]) return makeGrande(id, q, r, rot);
     const model = rinconModel(id);
-    const make = nb => { models ||= { ...otrosModels(world.modelCtx), ...cdmxModels(world.modelCtx) }; const fn = models[model]; return fn ? fn(seed, connFor(model, nb)) : world.modelCtx.tile(PIECES[id].edges, seed); };
+    const make = nb => { models ||= { ...otrosModels(world.modelCtx), ...cdmxModels(world.modelCtx), ...estadosModels(world.modelCtx) }; const fn = models[model]; return fn ? fn(seed, connFor(model, nb)) : world.modelCtx.tile(PIECES[id].edges, seed); };
     make.model = model;
     return make;
   };
@@ -222,10 +227,10 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   const distTo = (land, c) => { let m = Infinity; for (const t of land) { const d = hexD(t, c); if (d < m) m = d; } return m; };
   function hiddenCells() {
     const land = islandTiles();
-    return [...game.tiles.values()].filter(t => (t.hidden || t.wild) && distTo(land, t) <= SHOW_NEAR).map(t => ({ q: t.q, r: t.r, far: !!t.sierra, sierra: t.sierra || null, paraje: t.wild ? t.paraje : null }));
+    return [...game.tiles.values()].filter(t => (t.hidden || t.wild) && !t.coast && distTo(land, t) <= SHOW_NEAR).map(t => ({ q: t.q, r: t.r, far: !!t.sierra, sierra: t.sierra || null, paraje: t.wild ? t.paraje : null }));
   }
   // joyas escondidas: solo sus casillas ya cerca, siempre como relleno (nunca la pieza antes de conectarla)
-  const joyasVisibles = () => { const land = islandTiles(); return game.joyaInfo().map(j => ({ ...j, near: false, cells: j.cells.filter(c => distTo(land, c) <= SHOW_NEAR) })).filter(j => j.cells.length); };
+  const joyasVisibles = () => { const land = islandTiles(); return game.joyaInfo().map(j => ({ ...j, near: false, cells: j.cells.filter(c => distTo(land, c) <= JOYA_SHOW) })).filter(j => j.cells.length); };
   const showJoyas = () => world.setJoyaSpots(joyasVisibles(), (id, s) => makeRincon(id, 7, s.q, s.r));
   function drawTile(t, animate = false) {
     if (t.hidden || t.wild) return null;
@@ -542,6 +547,11 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       hud.popup(P.q, P.r, '+' + P.points, 'bld big', 500, 1);
       setTimeout(() => hud.flyToDeck(P.q, P.r, '+' + P.tiles + ' losetas'), 900);
       hud.banner(`¡${P.name} conectado!`); hud.log(`Conectaste un paraje: ${P.name}`);
+    }
+    // la costa: lo que ya se ve del mar (casilla por casilla); la primera vez, con letrero
+    if (res.coast) {
+      res.coast.tiles.forEach((t, i) => setTimeout(() => drawTile(t, true), 150 + Math.min(i, 30) * 40));
+      if (res.coast.first) { hud.banner(`¡Se ve el mar! ${res.coast.name}`); hud.log(`Se ve el mar: ${res.coast.name}. Llega a él con un pueblo, una playa o un canal`); }
     }
     // sierras: al llegar a una, se descubre entera
     for (const S of res.sierras || []) {

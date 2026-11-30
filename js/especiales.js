@@ -5,6 +5,8 @@
 //   · pro: emblemáticos; se desbloquean con estrellas ganadas en el estado (y después se arman con su forma).
 // Este archivo no dibuja nada (lo lee también el mapa): solo nombres, condiciones y progreso guardado.
 import { BUILDINGS, STATE_RULES } from './engine.js';
+import { PIEZAS_ESTADOS } from './estados-piezas.js';
+import { ESTADOS } from './estados.js';
 
 // condición: { text, test(game) } — test mira la isla tal como va
 const nUp = (g, kind) => [...g.tiles.values()].filter(t => t.upgrade === kind).length;
@@ -60,7 +62,86 @@ export const ESPECIALES = {
       ['munecas', 'Isla de las Muñecas', 45],
     ].map(([id, name, stars]) => ({ id, name, stars, model: PRO_MODEL[id], desc: PRO_DESC[id] || '', text: `Junta ${stars} estrellas en CDMX.` })),
   },
+  // Veracruz (29 nov, abierto para probar el mar; condiciones y estrellas tentativas). Modelos en js/ver.js.
+  VER: {
+    medianos: [
+      { id: 'fandango', model: 'ver.fandango', name: 'Fandango jarocho', desc: 'La tarima con los zapateadores, el arpa y las jaranas, y la gente alrededor.', text: 'Haz una villa.', test: g => nUp(g, 'villa') > 0 },
+      { id: 'pesca', model: 'ver.pescaAlvarado', name: 'Pesca en Alvarado', desc: 'Lanchas en la orilla, redes tendidas y el puesto de mariscos.', text: 'Haz un puerto.', test: g => nUp(g, 'puerto') > 0 },
+      { id: 'cebu', model: 'ver.cebu', name: 'Ganado cebú', desc: 'El potrero tropical con vacas blancas de joroba, garzas y palmas.', text: 'Haz un rancho.', test: g => nUp(g, 'rancho') > 0 },
+      { id: 'naranjal', model: 'ver.naranjal', name: 'Naranjal', desc: 'Árboles cargados de naranjas, las cajas y la camioneta (Álamo).', text: 'Haz 2 huertas en una isla.', test: g => nUp(g, 'huerta') >= 2 },
+      { id: 'beneficio', model: 'ver.beneficio', name: 'Beneficio de café', desc: 'Los patios de secado con el grano rojo y café, los rastrillos y la bodega (Coatepec).', text: 'Haz 2 campamentos tortugueros en una isla.', test: g => nUp(g, 'tortugas') >= 2 },
+      { id: 'vainilla', model: 'ver.vainilla', name: 'Vainilla de Papantla', desc: 'Las enredaderas de vainilla en sus tutores y las vainas secándose en petates.', text: 'Cumple 3 encargos en una isla.', test: g => g.questCount >= 3 },
+    ],
+    pro: [
+      ['tajin', 'El Tajín', 'ver.tajin', 'La Pirámide de los Nichos con sus cuerpos llenos de ventanitas, entre la selva.', 3],
+      ['malecon', 'Malecón y faro de Veracruz', 'ver.malecon', 'El paseo junto al mar, el faro Carranza y los barcos del puerto.', 5],
+      ['ulua', 'San Juan de Ulúa', 'ver.ulua', 'La fortaleza de piedra sobre el mar con baluartes, garitas y el muelle.', 7],
+      ['voladores', 'Voladores de Papantla', 'ver.voladores', 'El palo altísimo, el caporal arriba y los cuatro voladores girando de cabeza.', 9],
+      ['orizaba', 'Pico de Orizaba', 'ver.picoOrizaba', 'El volcán más alto del país, nevado, con su bosque y los pueblos al pie.', 11],
+      ['tlacotalpan', 'Tlacotalpan', 'ver.tlacotalpan', 'Las casas de portales de colores a la orilla del Papaloapan.', 13],
+      ['xalapa', 'Museo de Antropología de Xalapa', 'ver.museoXalapa', 'El museo escalonado entre jardines con las cabezas olmecas.', 15],
+      ['catemaco', 'Laguna de Catemaco', 'ver.catemaco', 'La isla de los changos, las lanchas y la selva de Los Tuxtlas.', 17],
+      ['cempoala', 'Cempoala', 'ver.cempoala', 'Los templos totonacas blancos de escalinatas y el templo redondo.', 19],
+      ['texolo', 'Cascada de Texolo', 'ver.texolo', 'La caída alta entre la selva húmeda, con el puente y la poza (Xico).', 21],
+      ['coatepec', 'Coatepec', 'ver.coatepec', 'El pueblo cafetalero con su parroquia, los portales y el cafetal.', 23],
+      ['eyipantla', 'Salto de Eyipantla', 'ver.eyipantla', 'La cascada ancha en herradura con el arcoíris y la escalinata.', 25],
+      ['danzon', 'Danzón en el zócalo', 'ver.danzon', 'Los portales, las palmas y las parejas bailando danzón frente a la catedral.', 27],
+      ['cofre', 'Cofre de Perote', 'ver.cofrePerote', 'La montaña con la peña en forma de cofre en la cima y el bosque de pinos.', 29],
+      ['teleferico', 'Teleférico de Orizaba', 'ver.telefericoOrizaba', 'La cabina que sube al cerro del Borrego y el palacio de hierro junto al río.', 31],
+    ].map(([id, name, model, desc, stars]) => ({ id, name, stars, model, desc, text: `Junta ${stars} estrellas en Veracruz.` })),
+  },
+  // Yucatán (29 nov, abierto para probar la selva; condiciones y estrellas tentativas). Modelos en js/yuc.js.
+  YUC: {
+    medianos: [
+      { id: 'hamacas', model: 'yuc.hamacas', name: 'Taller de hamacas', desc: 'Hamacas de colores colgadas entre horcones y el telar vertical.', text: 'Haz una villa.', test: g => nUp(g, 'villa') > 0 },
+      { id: 'henequen', model: 'yuc.henequen', name: 'Hacienda henequenera', desc: 'Los planteles de henequén, la casa de máquinas con chimenea y el truck en sus vías.', text: 'Haz una hacienda.', test: g => nUp(g, 'hacienda') > 0 },
+      { id: 'meliponas', model: 'yuc.meliponas', name: 'Meliponario', desc: 'Troncos huecos con abejas meliponas colgados bajo su techo de palma.', text: 'Haz 2 cenotes en una isla.', test: g => nUp(g, 'cenote') >= 2 },
+      { id: 'solar', model: 'yuc.solarMaya', name: 'Solar maya', desc: 'La casa de paja, la albarrada, el pozo, las gallinas y las mujeres con huipil.', text: 'Haz un barrio.', test: g => nUp(g, 'barrio') > 0 },
+      { id: 'cochinita', model: 'yuc.cochinita', name: 'Cochinita pibil', desc: 'El pib humeando bajo las hojas de plátano, la cocina de paja y las mesas.', text: 'Cumple 3 encargos en una isla.', test: g => g.questCount >= 3 },
+      { id: 'habanero', model: 'yuc.habanero', name: 'Chile habanero', desc: 'Matas con chiles naranjas y rojos, cajas y la casita.', text: 'Haz 3 milpas en una isla.', test: g => nUp(g, 'milpa') >= 3 },
+    ],
+    pro: [
+      ['chichen', 'Chichén Itzá', 'yuc.chichen', 'El Castillo con sus cuatro escalinatas y las cabezas de serpiente, en la gran explanada.', 3],
+      ['ikkil', 'Cenote Ik Kil', 'yuc.ikKil', 'El cenote redondo y profundo con lianas colgando, el agua azul y los nadadores.', 5],
+      ['izamal', 'Izamal', 'yuc.izamal', 'El convento amarillo con su atrio de arcos y el pueblo pintado de amarillo.', 7],
+      ['uxmal', 'Uxmal', 'yuc.uxmal', 'La Pirámide del Adivino de esquinas redondeadas y el Cuadrángulo de las Monjas.', 9],
+      ['merida', 'Catedral de Mérida', 'yuc.catedralMerida', 'La fachada de piedra lisa con dos torres frente a la Plaza Grande.', 11],
+      ['celestun', 'Celestún', 'yuc.celestun', 'La ría con cientos de flamencos rosas y las lanchas de paseo.', 13],
+      ['valladolid', 'Valladolid', 'yuc.valladolid', 'El convento de San Bernardino con su espadaña y las casas de colores.', 15],
+      ['coloradas', 'Las Coloradas', 'yuc.coloradas', 'Los estanques rosas de sal junto al mar y los cerros de sal blanca.', 17],
+      ['montejo', 'Paseo de Montejo', 'yuc.montejo', 'La avenida con camellón, las casonas afrancesadas y el Monumento a la Patria.', 19],
+      ['ekbalam', 'Ek Balam', 'yuc.ekBalam', 'La Acrópolis con la gran boca del monstruo de la tierra en estuco blanco.', 21],
+      ['muelleProgreso', 'Muelle de Progreso', 'yuc.progreso', 'El muelle larguísimo entrando al mar, el faro y las palapas.', 23],
+      ['caracol', 'El Caracol', 'yuc.caracol', 'El observatorio redondo de Chichén Itzá sobre su doble plataforma.', 25],
+      ['dzibilchaltun', 'Dzibilchaltún', 'yuc.dzibilchaltun', 'El Templo de las Siete Muñecas al final del sacbé y el cenote con nenúfares.', 27],
+      ['loltun', 'Grutas de Loltún', 'yuc.loltun', 'La entrada gigante de la cueva con raíces colgando y estalactitas.', 29],
+      ['cuzama', 'Cenotes de Cuzamá', 'yuc.cuzama', 'Los trucks jalados por caballos sobre las vías entre el henequén, hasta los cenotes.', 31],
+    ].map(([id, name, model, desc, stars]) => ({ id, name, stars, model, desc, text: `Junta ${stars} estrellas en Yucatán.` })),
+  },
 };
+
+// Los demás estados (29 nov): sus piezas del catálogo (estados-piezas.js). Cada rincón se abre con algo que se puede
+// hacer en ese estado (sus evoluciones; si faltan, encargos y perfectas); las joyas, con estrellas como en Veracruz.
+{
+  const ONE = { villa: 'una villa', city: 'una ciudad', barrio: 'un barrio', rancho: 'un rancho', hacienda: 'una hacienda', puerto: 'un puerto', lago: 'un lago', dunas: 'unas dunas', selvaalta: 'una selva alta', monarca: 'un santuario de la monarca', nopal: 'una nopalera', palapas: 'una playa de palapas' };
+  const TWO = { milpa: 'milpas', huerta: 'huertas', cenote: 'cenotes', canon: 'cañones', tortugas: 'campamentos tortugueros', manglar: 'manglares', minero: 'pueblos mineros', niebla: 'bosques de niebla', faldas: 'pueblos del volcán', hortaliza: 'hortalizas', chinampa: 'chinampas' };
+  for (const [K, P] of Object.entries(PIEZAS_ESTADOS)) {
+    if (ESPECIALES[K] || !STATE_RULES[K]) continue;
+    const ev = STATE_RULES[K].evolutions, nombre = ESTADOS.find(e => e[0] === K)?.[1] || K;
+    const conds = [
+      ...ev.filter(k => ONE[k]).map(k => ({ text: `Haz ${ONE[k]}.`, test: g => nUp(g, k) > 0 })),
+      ...ev.filter(k => TWO[k]).map(k => ({ text: `Haz 2 ${TWO[k]} en una isla.`, test: g => nUp(g, k) >= 2 })),
+    ];
+    // revueltas por estado (para que no todos empiecen igual) y con encargos y perfectas de respaldo
+    const sh = conds.map((c, i) => [Math.sin(i * 12.9898 + K.charCodeAt(0) * 78.233 + K.length) * 43758.5453 % 1, c]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    sh.splice(2, 0, { text: 'Cumple 3 encargos en una isla.', test: g => g.questCount >= 3 });
+    sh.push({ text: 'Haz 3 losetas perfectas en una isla.', test: g => g.perfects >= 3 });
+    ESPECIALES[K] = {
+      medianos: P.rincones.map(([id, name, model, desc], i) => ({ id, model, name, desc, ...sh[i % sh.length] })),
+      pro: P.joyas.map(([id, name, model, desc], i) => { const stars = 3 + i * 2; return { id, name, stars, model, desc, text: `Junta ${stars} estrellas en ${nombre}.` }; }),
+    };
+  }
+}
 
 // básicos del estado (los que salen al juntar puntos en la partida)
 export const basicos = state => (STATE_RULES[state]?.buildings || []).map(id => ({ id, name: BUILDINGS[id].name, text: BUILDINGS[id].text }));

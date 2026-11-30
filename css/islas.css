@@ -378,7 +378,7 @@
 .isla.paper::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;background-image:radial-gradient(#c9b38f55 1px,transparent 1.2px);background-size:7px 7px}
 
 /* colores de terreno (rombos de encargos) */
-.t-grass{--c:#8cbf5a}.t-forest{--c:#3f7a4e}.t-field{--c:#d9b24a}.t-water{--c:#5aa7c8}.t-town{--c:#c8553d}
+.t-grass{--c:#8cbf5a}.t-forest{--c:#3f7a4e}.t-field{--c:#d9b24a}.t-water{--c:#5aa7c8}.t-town{--c:#c8553d}.t-beach{--c:#e0b864}.t-jungle{--c:#2f8a52}.t-desert{--c:#c98a4a}
 
 /* ---------- base de capas y etiquetas (posición: la pone hud.js con transform) ---------- */
 .hud-quests,.hud-evos{position:absolute;inset:0;pointer-events:none}
@@ -626,6 +626,13 @@
 .cat-it.lock{color:var(--ink-3)}
 .cat-it.lock i{background:none;border:1.5px solid var(--ink-3)}
 .cat-it:hover{background:var(--paper-2)}
+/* evoluciones con oficio: «Con oficios», el oficio como encabezado y sus evoluciones colgadas con una rayita */
+.cat-sub{margin:14px 10px 2px;font:400 12px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.cat-grp{margin:8px 10px 0;font:700 14px Baloo,sans-serif;color:var(--ink-2)}
+.cat-it.lvl{position:relative;height:32px;padding-left:30px;font-size:14px;color:var(--ink-2)}
+.cat-it.lvl::before{content:'';position:absolute;left:14px;top:-6px;width:9px;height:20px;border:solid var(--line);border-width:0 0 1.5px 1.5px;border-bottom-left-radius:6px}
+.cat-it.lvl i{width:7px;height:7px;background:var(--gold)}
+.cat-it.lvl small{margin-left:auto;font:600 12px Baloo,sans-serif;color:var(--ink-3)}
 .cat-it.sel{background:var(--ink);color:var(--paper)}
 .cat-it.sel i{background:var(--paper)}
 .cat-it.sel.lock i{border-color:var(--paper)}
@@ -1176,7 +1183,8 @@
 .cat2.dash .cat-dash{display:block}
 .cd{max-width:980px;padding:26px 40px 40px}
 .cd h4{margin:34px 0 12px;font-family:var(--display);font-weight:400;font-size:21px;color:var(--ink)}
-.cd-stars{display:grid;grid-template-columns:auto 1fr minmax(260px,340px);align-items:center;column-gap:22px;padding-bottom:22px;border-bottom:1.5px solid var(--line)}
+/* más fuerte que «.sheet header» (que lo volvía fila con space-between y alejaba la estrella del número) */
+.sheet .cd header.cd-stars,.cd-stars{display:grid;grid-template-columns:auto 1fr minmax(260px,340px);justify-content:normal;align-items:center;column-gap:22px;padding:0 0 22px;border-bottom:1.5px solid var(--line)}
 .cd-stars .st svg{width:78px;height:78px;fill:var(--gold);stroke:var(--gold-ink);stroke-width:.8;stroke-linejoin:round;filter:drop-shadow(0 3px 0 rgb(168 107 18 / .25))}
 .cd-stars>div>b{display:block;font-family:var(--display);font-weight:400;font-size:64px;line-height:.95;color:var(--gold-ink);font-variant-numeric:tabular-nums}
 .cd-stars>div>span{display:block;margin-top:2px;font-family:var(--display);font-size:18px;color:var(--ink)}
@@ -1240,13 +1248,23 @@
 .go-pts{display:flex;flex-direction:column;align-items:center;gap:6px}
 .go-pts .go-score{text-align:center}
 .go-pts .go-score b{font-size:var(--fs,72px);font-variant-numeric:tabular-nums;white-space:nowrap}
-.go-pts .brace{width:min(240px,80%);height:14px;color:var(--ink-3);flex:none}
-.go-parts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto auto;column-gap:8px;row-gap:2px;align-items:baseline;text-align:left;font-size:14px;font-weight:500;color:var(--ink-2);white-space:nowrap}
-.go-parts li{display:contents}
-.go-parts b{font-family:var(--display);font-weight:400;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
-.go-recl{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--ink-3)}
+/* desglose: de dónde salieron los puntos. Una barra con un tramo por fuente (su ancho = su parte del total) y
+   abajo la lista con el mismo color; cada tramo crece de izquierda a derecha al abrir */
+.go2 .p-losetas{--pc:#8cbf5a}.go2 .p-evoluciones{--pc:var(--gold)}.go2 .p-oficios{--pc:#c8553d}.go2 .p-encargos{--pc:#5aa7c8}.go2 .p-parajes{--pc:#a08c6a}.go2 .p-retos{--pc:var(--ok)}
+.go-mix{display:flex;gap:3px;width:min(300px,100%);height:12px;margin-top:10px;clip-path:inset(0 100% 0 0 round 6px);animation:goMix .9s var(--out) .5s forwards}
+.go-mix i{min-width:6px;background:var(--pc);border-radius:3px}
+.go-mix i:first-child{border-radius:6px 3px 3px 6px}.go-mix i:last-child{border-radius:3px 6px 6px 3px}
+@keyframes goMix{to{clip-path:inset(0 0 0 0 round 6px)}}
+@media (prefers-reduced-motion:reduce){.go-mix{animation:none;clip-path:none}}
+.go-parts{list-style:none;margin:8px 0 0;padding:0;width:min(300px,100%);text-align:left;font-size:14.5px;font-weight:600;color:var(--ink-2)}
+.go-parts li{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px solid var(--paper-3)}
+.go-parts li:last-child{border-bottom:none}
+.go-parts li::before{content:'';flex:none;width:10px;height:10px;border-radius:3px;background:var(--pc);transform:translateY(1px)}
+.go-parts span{flex:1;white-space:nowrap}
+.go-parts b{font-family:var(--display);font-weight:400;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.go-recl{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--paper-3);font-size:14px;font-weight:600;color:var(--ink-3);white-space:nowrap}
 .go-recl b{font-family:var(--display);font-weight:400;color:var(--ink-2)}
-.go-recl b.nw{color:var(--ok);font-size:16px}
+.go-recl b.nw,.go2 .go-recl b.nw{color:var(--ok);font-size:16px}
 .go-sec{margin-top:4px}
 .go-sec h4{margin:0;padding-bottom:8px;border-bottom:1.5px solid var(--line);font-family:var(--display);font-weight:400;font-size:19px;color:var(--ink)}
 .go-nums{display:grid;grid-template-columns:repeat(2,1fr);column-gap:20px}
@@ -1379,8 +1397,10 @@
 .hud-hand .uno .mas.solo{display:grid;place-items:center;height:24px;padding:0 8px;font-size:13px;cursor:default;background:var(--ink);color:var(--paper);box-shadow:0 0 0 2px var(--paper),0 3px 8px rgb(122 101 69/.25)}
 /* bandeja: papel, línea, sombra con caída; nace del «+N» y su piquito lo apunta */
 .hud-hand .bandeja{position:absolute;bottom:calc(100% + 16px);left:0;width:max-content;max-width:min(560px,92vw);z-index:60;pointer-events:none;opacity:0;transform:translateY(10px) scale(.94);transform-origin:var(--ax,50%) 100%;
-  background:var(--paper);border-radius:22px;box-shadow:0 0 0 1.5px var(--line),0 22px 56px rgb(122 101 69/.32);padding:16px 16px 14px;transition:opacity .16s,transform .18s cubic-bezier(.4,0,.2,1)}
-.hud-hand .bandeja.on{opacity:1;pointer-events:auto;transform:none;transition:opacity .22s,transform .34s cubic-bezier(.2,1.1,.35,1)}
+  background:var(--paper);border-radius:22px;box-shadow:0 0 0 1.5px var(--line),0 22px 56px rgb(122 101 69/.32);padding:16px 16px 14px;visibility:hidden;transition:opacity .16s,transform .18s cubic-bezier(.4,0,.2,1),visibility 0s .18s}
+.hud-hand .bandeja.on{opacity:1;pointer-events:auto;visibility:visible;transform:none;transition:opacity .22s,transform .34s cubic-bezier(.2,1.1,.35,1),visibility 0s}
+/* cerrada no recibe clics (.hud button los prendía) */
+.hud-hand .bandeja:not(.on) *{pointer-events:none}
 .hud-hand .bandeja::after{content:"";position:absolute;left:var(--ax,50%);top:100%;width:16px;height:16px;background:var(--paper);box-shadow:1.5px 1.5px 0 0 var(--line);transform:translate(-50%,-8px) rotate(45deg)}
 .hud-hand .bandeja header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin:0 4px 12px}
 .hud-hand .bandeja h4{margin:0;font-family:var(--display);font-weight:400;font-size:18px;line-height:1.1;color:var(--ink)}
@@ -1441,3 +1461,132 @@
 .ui-pastel .hud.noche .hud-btn.hx:hover{filter:brightness(1) saturate(1) drop-shadow(0 7px 12px rgb(5 8 20 / .55))}
 .ui-pastel .hud.tarde .hud-btn.hx:hover{filter:brightness(1.02) drop-shadow(0 7px 10px rgb(60 30 30 / .35))}
 .ui-pastel .hud.noche .hud-btn:not(.hx):hover,.ui-pastel .hud.tarde .hud-btn:not(.hx):hover{filter:none}
+
+/* Brújula (29 nov): discreta, junto a los botones de arriba; la rosa gira con la cámara; arco azul = el mar */
+.hud-compass{all:unset;cursor:pointer;width:40px;height:40px;margin-right:4px;opacity:.72;transition:opacity .2s var(--t,ease)}
+.hud-compass:hover,.hud-compass:focus-visible{opacity:1}
+.hud-compass svg{width:100%;height:100%;display:block;overflow:visible}
+.hud-compass .cp-bg{fill:var(--paper,#fffaf0);fill-opacity:.85;stroke:var(--line,#cbb691);stroke-width:1.5}
+.hud-compass .cp-sea{fill:none;stroke:#6aa6c8;stroke-width:3.2;stroke-linecap:round}
+.hud-compass .cp-n{fill:#c4553a}
+.hud-compass .cp-s{fill:var(--ink-3,#a08c6a)}
+.hud-compass .cp-c{fill:var(--paper,#fffaf0);stroke:var(--ink,#4a3a2a);stroke-width:.8}
+
+/* Globo del tutorial con el estilo de la introducción (29 nov): papel cálido, paso en dorado, título grande */
+.ui-pastel .tut{width:340px;padding:18px 20px 18px;border-radius:6px;background:linear-gradient(170deg,#fffaf0 0%,#f7efdd 100%);box-shadow:0 0 0 1.5px var(--line),0 24px 54px rgb(122 101 69 / .32)}
+.ui-pastel .tut::after{background:#f9f2e3;box-shadow:1.5px 1.5px 0 0 var(--line)}
+.ui-pastel .tut-k{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-ink)}
+.ui-pastel .tut h4{margin:0 0 6px;font-size:25px;line-height:1.08;text-wrap:balance}
+.ui-pastel .tut p:not(.tut-k){font-size:15.5px;line-height:1.55}
+.ui-pastel .tut-row{margin-top:16px;gap:16px}
+.ui-pastel .tut-go{height:40px;padding:0 20px;border:0;border-radius:var(--r-btn,12px);background:var(--ink);color:var(--paper);font-family:var(--display);font-size:16px;cursor:pointer;box-shadow:0 6px 14px rgb(74 58 42 / .22);transition:transform .2s var(--t)}
+.ui-pastel .tut-go:hover{transform:translateY(-1px)}
+.ui-pastel .tut-go:focus-visible,.ui-pastel .tut-skip:focus-visible{outline:2.5px solid var(--gold);outline-offset:2px}
+.ui-pastel .tut-skip{font-size:14px;color:var(--ink-2);text-decoration-color:var(--line);text-underline-offset:4px}
+.ui-pastel .tut-skip:hover{color:var(--ink);text-decoration-color:currentColor}
+.ui-pastel .tut-n{left:0;right:0;bottom:0;height:3px;border-radius:0}
+.ui-pastel .tut-n::after{background:var(--gold);border-radius:0}
+
+/* Presentaciones (oficio, rincón, joya, evolución, sello) con el estilo de la introducción y el tutorial (29 nov):
+   papel cálido, el tipo como renglón chico en mayúsculas (color de su tipo), título grande y botón oscuro */
+.reveal .rv-card,.earn2 .earn-card{width:min(400px,calc(100% - 32px));padding:0 30px 26px;border-radius:6px;background:linear-gradient(170deg,#fffaf0 0%,#f6eedd 100%);box-shadow:0 0 0 1.5px var(--line),0 30px 70px rgb(74 58 42 / .35)}
+.reveal .rv-card.wide{width:min(580px,calc(100% - 32px))}
+.reveal .rv-card .tier,.earn2 .earn-card .tier{display:block;height:auto;margin:2px 0 8px;padding:0;background:none;box-shadow:none;border-radius:0;font-family:var(--body);font-weight:700;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-ink)}
+.reveal .rv-card .tier.t-o,.earn2 .earn-card .tier.t-o{color:#5a7a46}
+.reveal .rv-card .tier.t-e{color:#3f7a49}
+.reveal .rv-card .tier.t-j,.earn2 .earn-card .tier.t-j{color:#93336f}
+.reveal .rv-card h3,.earn2 .earn-card h3{margin:0 0 8px;font-size:34px;line-height:1.05;text-wrap:balance}
+.reveal .rv-card>p,.earn2 .earn-card p{font-size:16px;line-height:1.55;text-wrap:pretty}
+.reveal .rv-card p.how{margin:14px 0 0;padding:12px 0 0;border-radius:0;background:none;border-top:1.5px solid var(--line);font-size:14px;line-height:1.5;color:var(--ink-3)}
+.reveal .rv-card .hud-btn.wide,.earn2 .earn-card .hud-btn.wide{display:flex;align-items:center;justify-content:center;width:100%;height:48px;margin-top:20px;border:0;border-radius:var(--r-btn,12px);background:var(--ink);color:var(--paper);font-family:var(--display);font-size:19px;box-shadow:0 6px 14px rgb(74 58 42 / .22)}
+.reveal .rv-card .hud-btn.wide:hover,.earn2 .earn-card .hud-btn.wide:hover{transform:translateY(-1px)}
+.reveal .rv-card .hud-btn.wide:focus-visible,.earn2 .earn-card .hud-btn.wide:focus-visible{outline:2.5px solid var(--gold);outline-offset:3px}
+.earn2:not(.first) .earn-card{width:320px;padding-bottom:20px}
+.earn2:not(.first) .earn-card h3{font-size:28px}
+
+/* Marcador (círculos de arriba) y bitácora con el estilo de la introducción (29 nov) */
+.sc-pop,.msg-pop{border-radius:6px;background:linear-gradient(170deg,#fffaf0 0%,#f6eedd 100%);box-shadow:0 0 0 1.5px var(--line),0 22px 50px rgb(122 101 69 / .3)}
+.sc-pop{width:300px;padding:16px 18px 16px;gap:7px}
+.sc-pop::before{background:#fffaf0;border-radius:0;box-shadow:-1.5px -1.5px 0 0 var(--line)}
+.sc-pop .pk{margin:0 0 -3px;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-ink)}
+.sc-pop>b{font-size:22px;line-height:1.1}
+.sc-pop>span{font-size:14.5px;line-height:1.45}
+.sc-pop small{font-size:13px;line-height:1.45}
+.sc-pop .rt-forma{padding-bottom:10px;margin-bottom:4px;border-bottom:1.5px solid var(--line)}
+.sc-pop .rt-forma b{font-family:var(--body);font-weight:700;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-ink)}
+.sc-pop .rts div{font-size:14.5px}
+.sc-pop .hud-btn.wide{height:42px;margin-top:10px;border-radius:var(--r-btn,12px);background:var(--ink);color:var(--paper);font-size:17px;box-shadow:0 6px 14px rgb(74 58 42 / .22)}
+.msg-pop{width:350px;padding:14px 16px 10px}
+.msg-pop header{top:-14px;margin:-14px -16px 4px;padding:16px 18px 10px;background:#fffaf0;border-bottom:1.5px solid var(--line)}
+.msg-pop header b{font-size:22px}
+.msg-pop li{font-size:14.5px;line-height:1.4}
+
+/* ===== Homologación general (29 nov): todo con el lenguaje de la introducción =====
+   papel cálido en degradado, esquinas casi rectas (6px) o rectas en hojas, borde fino de línea, renglones chicos
+   en mayúsculas doradas (tipo «kicker»), títulos en Lilita y botones oscuros en Lilita. */
+:root{--warm:linear-gradient(170deg,#fffaf0 0%,#f6eedd 100%);--warm-shadow:0 0 0 1.5px #cbb691,0 24px 56px rgb(122 101 69 / .28)}
+/* hojas: Colección, Ajustes, Ayuda, Vista */
+.sheet{background:var(--warm);border-radius:0}
+.sheet header{border-bottom:1.5px solid var(--line,#cbb691)}
+.sheet header h2{font-size:28px}
+.sheet header p{color:var(--ink-3)}
+/* renglones chicos */
+.cat-kind,.ci-story h5,.go-sec h4,.go-peek .vb-info small,.sheet .cfg-h{font-family:var(--body,Baloo,sans-serif);font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-ink,#a86b12)}
+.go-sec h4{padding-bottom:10px}
+.sheet .cfg-h{margin:20px 0 8px}
+/* tipo de pieza en la ficha de la Colección: renglón de color, sin pastilla */
+.cat2 .ci-head .tier{height:auto;padding:0;background:none;border-radius:0;font-family:var(--body,Baloo,sans-serif);font-weight:700;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-ink)}
+.cat2 .ci-head .tier.t-o{color:#5a7a46}.cat2 .ci-head .tier.t-e{color:#3f7a49}.cat2 .ci-head .tier.t-j{color:#93336f}
+/* final de isla y su barrita; isla guardada; modo foto */
+.go-bg .modal{border-radius:6px;background:var(--warm);box-shadow:var(--warm-shadow)}
+.go-peek,.photo-bar{border-radius:6px;background:var(--warm);box-shadow:var(--warm-shadow)}
+.go-b{font-family:var(--display,Lilita,sans-serif);font-weight:400}
+/* globitos y listas chicas sobre la isla */
+.isla-tip{border-radius:4px;background:#fffaf0;box-shadow:0 0 0 1.5px var(--line),0 8px 18px rgb(122 101 69 / .22)}
+.ui-pastel .evo .evo-list{border-radius:6px;background:var(--warm)}
+.cat2 .ci-box{border-radius:6px;background:#fffaf0;box-shadow:inset 0 0 0 1.5px var(--line)}
+.cat2 .ci-box.how{background:#fbf1d8}
+.cat2 .ci-box h5{font-family:var(--body,Baloo,sans-serif);font-weight:700;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-ink)}
+
+/* ===== Homologación de lo que sale en vivo sobre la isla (29 nov): chips de vista previa y de evolución,
+   etiquetas de evolución y de encargos, aviso de arriba y letreros grandes. Esquina casi recta (6px), papel cálido,
+   borde fino; el dorado se queda como borde solo en lo que puede evolucionar (su significado en el juego). ===== */
+.ui-pastel .hud-chip,.ui-pastel .hud-hint,.ui-pastel .quest,.ui-pastel .qtag{border-radius:6px;background:var(--warm);box-shadow:0 0 0 1.5px var(--line),0 8px 20px rgb(122 101 69 / .2)}
+.ui-pastel .hud-chip{min-height:40px;padding:4px 16px}
+.ui-pastel .hud-chip .qx{border-radius:4px}
+.ui-pastel .evo button,.hud-pre .evo.pre .it{border-radius:6px;background:var(--warm);box-shadow:0 0 0 1.5px var(--gold),0 8px 20px rgb(122 101 69 / .2)}
+.ui-pastel .evo button.x{border-radius:6px;box-shadow:0 0 0 1.5px var(--line),0 8px 20px rgb(122 101 69 / .2)}
+.ui-pastel .evo button svg,.hud-pre .evo.pre .it svg{border-radius:4px}
+.ui-pastel .evo .evo-list{box-shadow:0 0 0 1.5px var(--gold),0 18px 40px rgb(122 101 69 / .28)}
+.ui-pastel .evo .evo-list button{border-radius:4px}
+.ui-pastel .quest.warn{box-shadow:0 0 0 2px var(--warn),0 8px 20px rgb(122 101 69 / .2)}
+.ui-pastel .quest.hot{box-shadow:0 0 0 2.5px var(--c),0 8px 20px rgb(122 101 69 / .2)}
+.ui-pastel .hud-toast{border-radius:8px;padding:6px 16px}
+/* letreros grandes: una tarjeta de papel con el título en Lilita, en vez de letras sueltas con sombra */
+.ui-pastel .banner{padding:12px 30px 14px;border-radius:6px;background:var(--warm);box-shadow:0 0 0 1.5px var(--line),0 24px 56px rgb(122 101 69 / .3);font-size:34px;line-height:1.1;text-shadow:none;letter-spacing:0}
+/* Ayuda (chips de las recetas) y bandeja de la mano, homologados (29 nov) */
+.rows.combos .tc{border-radius:6px;background:#fffaf0;box-shadow:inset 0 0 0 1px var(--line)}
+.rows.combos .tc.k.ok{background:#e4eed8}
+.hud-hand .bandeja{border-radius:6px;background:var(--warm)}
+.hud-hand .bandeja::after{background:#f6eedd}
+.hud-hand .bandeja .it{border-radius:6px;background:#fffaf0;box-shadow:inset 0 0 0 1px var(--line)}
+.hud-hand .bandeja .cerrar{border-radius:6px}
+/* etiqueta «↑ N» de evoluciones (píldora) y su lista; encargos sobre la isla (29 nov, más específico para ganar) */
+.ui-pastel .hud-evos .evo .pill{border-radius:6px;background:var(--warm);box-shadow:0 0 0 1.5px var(--gold),0 8px 20px rgb(122 101 69 / .2)}
+.ui-pastel .hud-evos .evo .pill button{border-radius:4px}
+.ui-pastel .hud-evos .evo .pill>svg,.ui-pastel .hud-evos .evo .pill .more svg{border-radius:4px}
+.ui-pastel .hud-evos .evo .evo-list{padding:4px;border-radius:6px;background:var(--warm);box-shadow:0 0 0 1.5px var(--gold),0 18px 40px rgb(122 101 69 / .28)}
+.ui-pastel .hud-evos .evo .evo-list button{border-radius:4px}
+.ui-pastel .hud-evos .evo .evo-list button.x{border-radius:0 0 4px 4px}
+.ui-pastel .hud-evos .evo>button.x,.ui-pastel .hud-evos .evo button.x{border-radius:6px;background:var(--warm);box-shadow:0 0 0 1.5px var(--line),0 8px 20px rgb(122 101 69 / .2)}
+.ui-pastel .hud-quests .quest{border-radius:6px;background:var(--warm);box-shadow:0 0 0 1.5px var(--line),0 8px 20px rgb(122 101 69 / .2)}
+.ui-pastel .hud-quests .quest.warn{box-shadow:0 0 0 2px var(--warn),0 8px 20px rgb(122 101 69 / .2)}
+.ui-pastel .hud-quests .quest.hot{box-shadow:0 0 0 2px var(--c),0 8px 20px rgb(122 101 69 / .2)}
+.ui-pastel .hud-quests .quest.fail{box-shadow:0 0 0 2px var(--bad),0 8px 20px rgb(122 101 69 / .2)}
+.ui-pastel .hud-quests .quest.done{box-shadow:0 0 0 2px var(--ok),0 8px 20px rgb(122 101 69 / .2)}
+.ui-pastel .hud-quests .quest.ghost{background:rgb(255 250 240 / .94);box-shadow:0 0 0 2px var(--c),0 8px 20px rgb(122 101 69 / .2)}
+/* botón «+N» que abre la bandeja: recuadro como lo demás (29 nov) */
+.hud-hand .uno .mas{border-radius:6px}
+/* letreros grandes («¡Encargo cumplido!», estrellas, retos, «¡Llegaste a…!»): limpios, sin fondo ni borde (29 nov,
+   pedido del usuario); solo un halo suave de papel para que se lean sobre la isla */
+.ui-pastel .banner{padding:0;background:none;box-shadow:none;border-radius:0;font-size:40px;text-shadow:0 0 14px var(--paper),0 0 28px var(--paper)}

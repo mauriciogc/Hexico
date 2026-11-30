@@ -12,7 +12,9 @@ import { ESPECIALES, resumen } from './especiales.js';
 import { sellosDe, selloHTML, fillSellos } from './sellos.js';
 import { STAR } from './hud.js';
 
-const OPEN = Object.keys(STATE_RULES);
+import { abiertos } from './abiertos.js';
+// orden de «Por estado» en Tu partida (se recuerda en esta compu)
+const ORDENES = [['abierto', 'Como se abrieron'], ['nombre', 'Nombre'], ['estrellas', 'Estrellas'], ['sellos', 'Sellos']];
 const sumText = id => { const m = store.slotSummary(id); return m.played ? `${m.stars} ${m.stars === 1 ? 'estrella juntada' : 'estrellas juntadas'} · ${m.played} ${m.played === 1 ? 'isla jugada' : 'islas jugadas'}` : 'Sin jugar todavía'; };
 
 export function openAjustes(host, C = {}) {
@@ -21,8 +23,8 @@ export function openAjustes(host, C = {}) {
   // Ayuda: subventana con pestañas (lo esencial primero, sin muro de texto)
   // Combinaciones: cada evolución del estado como fórmula de losetas (terreno + terreno → resultado), separadas
   // en mezclas (terrenos distintos juntos: no marcan raya, pero evolucionan) y grupos de iguales.
-  const TCOL = { grass: '#cfe29f', forest: '#7fae6a', field: '#f2d27a', water: '#9fd3e6', town: '#e9dcc4', hill: '#c9b38f' };
-  const TNAME = { grass: 'pradera', forest: 'bosque', field: 'campo', water: 'canal', town: 'pueblo', hill: 'cerro' };
+  const TCOL = { grass: '#cfe29f', forest: '#7fae6a', field: '#f2d27a', water: '#9fd3e6', town: '#e9dcc4', hill: '#c9b38f', beach: '#f3e2b0', sea: '#7fb6dc', jungle: '#7fbf8a', desert: '#ecc890' };
+  const TNAME = { grass: 'pradera', forest: 'bosque', field: 'campo', water: 'canal', town: 'pueblo', hill: 'cerro', beach: 'playa', sea: 'mar', jungle: 'selva', desert: 'desierto' };
   const tchip = (t, n = '') => `<span class="tc">${HEXI(TCOL[t] || '#ddd')}<span>${n ? `<b>${n}</b> ` : ''}${TNAME[t] || t}</span></span>`;
   function comboHelp() {
     const helpEvos = C.evos;
@@ -104,17 +106,21 @@ export function openAjustes(host, C = {}) {
     const fmt = n => (n || 0).toLocaleString('es-MX');
     const pages = {
       partida: ['Tu partida', () => {
-        const st = OPEN.filter(k => ESPECIALES[k]).map(k => ({ k, name: ESTADOS.find(x => x[0] === k)?.[1] || k, R: resumen(k), SL: sellosDe(k) }));
+        const ord = localStorage.getItem('islas-orden-estados') || 'abierto';
+        const st = abiertos().filter(k => ESPECIALES[k]).map((k, i) => ({ k, i, name: ESTADOS.find(x => x[0] === k)?.[1] || k, R: resumen(k), SL: sellosDe(k) }));
+        const nS = x => x.SL.filter(y => y.done).length;
+        const by = { abierto: (a, b) => a.i - b.i, nombre: (a, b) => a.name.localeCompare(b.name, 'es'), estrellas: (a, b) => b.R.stars - a.R.stars || a.i - b.i, sellos: (a, b) => nS(b) - nS(a) || b.R.have - a.R.have || a.i - b.i };
+        st.sort(by[ord] || by.abierto);
         const tot = st.reduce((a, x) => ({ stars: a.stars + x.R.stars, have: a.have + x.R.have, total: a.total + x.R.total, played: a.played + x.R.played, tiles: a.tiles + x.R.tiles, sellos: a.sellos + x.SL.filter(y => y.done).length, retos: a.retos + x.R.retos }), { stars: 0, have: 0, total: 0, played: 0, tiles: 0, sellos: 0, retos: 0 });
         const n = (v, l) => `<div><b>${fmt(v)}</b><span>${l}</span></div>`;
-        return `<p class="set-lead">Estás jugando <b>${cur().name}</b>.</p>
+        return `<p class="set-lead">${store.devOn() ? `Modo dev: juegas sobre una copia de <b>${store.realSlotName()}</b>; al apagarlo vuelve tal como estaba.` : `Estás jugando <b>${cur().name}</b>.`}</p>
           <div class="cd-nums set-nums">${n(tot.stars, 'estrellas juntadas')}${n(tot.have, `piezas abiertas de ${fmt(tot.total)}`)}${n(tot.sellos, 'sellos')}${n(tot.played, 'islas jugadas')}${n(tot.tiles, 'losetas puestas')}${n(tot.retos, 'retos cumplidos')}</div>
-          <h4>Por estado</h4>
+          <div class="set-sort"><h4>Por estado</h4><div class="set-seg sm" role="group" aria-label="Ordenar">${ORDENES.map(([v, t]) => `<button class="${ord === v ? 'on' : ''}" data-ord="${v}">${t}</button>`).join('')}</div></div>
           <ul class="set-states">${st.map(x => `<li><div class="nm"><b>${x.name}</b><span>${x.R.best ? `Mejor isla: ${fmt(x.R.best)} puntos` : 'Sin jugar todavía'}</span></div>
             <span class="sls">${x.SL.map(y => `<i title="${y.name}">${selloHTML(x.k, y.id, y.done, y.have / Math.max(1, y.total), true)}</i>`).join('')}</span>
             <span class="st">${STAR}<b>${x.R.stars}</b></span><button class="go-link" data-col="${x.k}">Colección</button></li>`).join('')}</ul>`;
       }],
-      partidas: ['Partidas', () => `<p class="set-lead">Cada partida es un avance completo: sus estrellas, su colección y sus islas. Sirve, por ejemplo, para que cada quien juegue la suya.</p>
+      partidas: ['Partidas', () => store.devOn() ? `<p class="set-lead">En modo dev no se cambian partidas. Apágalo (botón de arriba) para volver a la tuya.</p>` : `<p class="set-lead">Cada partida es un avance completo: sus estrellas, su colección y sus islas. Sirve, por ejemplo, para que cada quien juegue la suya.</p>
         <ul class="set-slots">${store.slots().map(sl => { const on = sl.id === store.slot(); return `<li class="${on ? 'cur' : ''}">
           <div class="nm"><b>${sl.name}</b><span>${sumText(sl.id)}</span></div>
           ${on ? '<em>Jugando ahora</em>' : `<button class="go-link" data-use="${sl.id}">Jugar esta</button>`}
@@ -136,7 +142,8 @@ export function openAjustes(host, C = {}) {
           <p class="set-note">Esto vale para todas tus islas.</p>`;
       }],
       tutorial: ['Tutorial', () => `<p class="set-lead">Una isla de práctica con la guía paso a paso: poner, girar, mezclar, evolucionar, encargos, rincones y joyas. No toca tus islas ni tu colección.</p>
-        ${C.onTutorial ? '<div class="set-act"><button class="mp-btn" data-intro>Jugar el tutorial</button><p>Lo puedes saltar cuando quieras.</p></div>' : ''}`],
+        ${C.onTutorial ? '<div class="set-act"><button class="mp-btn" data-intro>Jugar el tutorial</button><p>Lo puedes saltar cuando quieras.</p></div>' : ''}
+        ${C.onIntro ? '<p class="set-note"><button class="go-link" data-intro2>Ver otra vez la introducción</button></p>' : ''}`],
       combos: ['Combinaciones', () => comboHelp()],
       gana: ['Premios', () => premioHelp()],
       teclas: ['Controles', () => keysHelp()],
@@ -149,6 +156,17 @@ export function openAjustes(host, C = {}) {
       <nav class="cat-nav">${GROUPS.map(([g, ks]) => `<h6 class="cat-kind">${g}</h6><ul>${ks.map(k => `<li><button class="cat-it" data-p="${k}"><span>${pages[k][0]}</span></button></li>`).join('')}</ul>`).join('')}</nav>
       <section class="help-page tab-body"></section></div>` });
     const page = sh.body.querySelector('.help-page');
+    // 8 clics seguidos al título «Ajustes» prenden el modo dev (copia de la partida, todo abierto; ver store.js)
+    if (C.where !== 'isla') {
+      const ttl = sh.el.querySelector('header h2');
+      let n = 0, tm = 0;
+      ttl?.addEventListener('click', () => {
+        clearTimeout(tm); tm = setTimeout(() => n = 0, 1500);
+        if (++n < 8) return;
+        n = 0;
+        store.setDev(!store.devOn()); location.reload();
+      });
+    }
     let now = allowed.includes(startOn) ? startOn : allowed[0];
     const show = (k = now) => {
       now = k; page.innerHTML = `<h3>${pages[k][0]}</h3>${pages[k][1]()}`; page.classList.toggle('wide', k === 'teclas');
@@ -173,9 +191,11 @@ export function openAjustes(host, C = {}) {
       }
       const ho = t.closest('[data-hora]');
       if (ho) { localStorage.setItem('islas-hora', ho.dataset.hora); dispatchEvent(new CustomEvent('islas-hora', { detail: ho.dataset.hora })); show(); }
+      const o = t.closest('[data-ord]'); if (o) { localStorage.setItem('islas-orden-estados', o.dataset.ord); show(); }
       const es = t.closest('[data-est]');
       if (es) { localStorage.setItem('islas-estacion', es.dataset.est); dispatchEvent(new CustomEvent('islas-estacion', { detail: es.dataset.est })); show(); }
       if (t.closest('[data-intro]')) { sh.close(); C.onTutorial?.(); }
+      if (t.closest('[data-intro2]')) { sh.close(); C.onIntro?.(); }
       if (t.closest('[data-center]')) { sh.close(); C.world?.recenter(); }
       const c = t.closest('[data-col]'); if (c) import('./especiales-panel.js').then(m => m.openEspeciales(host, c.dataset.col));
       const u = t.closest('[data-use]'); if (u) { store.useSlot(+u.dataset.use); location.reload(); }

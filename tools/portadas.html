@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Portadas</title><body>
+<script type="module">
+// La usa tools/portadas.mjs: dibuja la portada de un estado (sus primeras joyas) con la misma función del juego.
+import { ESPECIALES } from '../js/especiales.js';
+import { portada } from '../js/miniaturas.js';
+window.estados = Object.keys(ESPECIALES);
+window.hacer = async k => (await portada(ESPECIALES[k].pro.map(j => j.model))).url;
+window.listo = true;
+</script>

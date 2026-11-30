@@ -34,3 +34,7 @@ export const ESTADOS = [
   ['QROO', 'Quintana Roo', 8.5, 5, 'caribe', 'Caribe, arrecife y laguna de siete colores'],
   ['CHIS', 'Chiapas', 6, 6, 'selva', 'Cañón, selva lacandona y ciudades mayas'],
 ];
+
+// color de cada bioma (el mapa de dev/index.html): el mapa del juego pinta así los estados abiertos
+export const BIOMA = { desierto: '#ecd29a', sierra: '#9cc283', costa: '#f4dfa6', agave: '#9fc3c9', valle: '#bcd98a', ciudad: '#dcd2c0', selva: '#6fb886', caribe: '#8fd3e0' };
+export const BIOMA_NOMBRE = { desierto: 'Desierto', sierra: 'Sierra y bosque', costa: 'Costa y playa', agave: 'Agave y barranca', valle: 'Valle y lagos', ciudad: 'Ciudad colonial', selva: 'Selva', caribe: 'Caribe' };

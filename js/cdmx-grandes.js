@@ -8,9 +8,12 @@ import * as THREE from '../vendor/three.module.min.js';
 import { Builder, hexToWorld } from './models.js';
 import { rng as rnd } from './engine.js';
 import { parkTrees } from './bld-otros.js';
-import { house, WALLS, papelPicado } from './decor-mx.js';
+import { house, WALLS, papelPicado, bigLeaf, saguaro } from './decor-mx.js';
+import { PIEZAS_ESTADOS } from './estados-piezas.js';
 import { bar } from './bld-kit.js';
 import { cdmxModels } from './cdmx.js';
+import { estadosModels } from './piezas-estados.js';
+import { palm } from './decor-mx.js';
 
 const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 const FLOWER7 = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]]; // la orilla i de una loseta mira a DIRS[i]
@@ -28,7 +31,19 @@ export const GRANDE_OF = {
   morisco: 'morisco7', munecas: 'munecas7',
   tianguis: 'tianguis3', calle: 'calle3', vecindad: 'vecindad3', avenida: 'avenida3', glorieta: 'glorieta3', pulqueria: 'pulqueria3', jardin: 'jardin3',
   metro: 'metro3', mercadoFlores: 'flores3', trajinera: 'trajinera3', kiosko: 'kiosko3',
+  // Veracruz (29 nov): por receta (fromSingle), con su monumento de una loseta de js/ver.js
+  tajin: 'tajin7', voladores: 'voladores7', orizaba: 'orizaba7', ulua: 'ulua7', malecon: 'malecon7', xalapa: 'xalapa7', cempoala: 'cempoala7',
+  texolo: 'texolo7', tlacotalpan: 'tlacotalpan7', eyipantla: 'eyipantla7', catemaco: 'catemaco7', coatepec: 'coatepec7', cofre: 'cofre7',
+  teleferico: 'teleferico7', danzon: 'danzon7',
+  vainilla: 'vainilla3', beneficio: 'beneficio3', fandango: 'fandango3', pesca: 'pesca3', cebu: 'cebu3', naranjal: 'naranjal3',
+  // Yucatán (29 nov): por receta, con su monumento de una loseta de js/yuc.js
+  chichen: 'chichen7', ikkil: 'ikkil7', uxmal: 'uxmal7', izamal: 'izamal7', montejo: 'montejo7', merida: 'merida7', celestun: 'celestun7',
+  coloradas: 'coloradas7', muelleProgreso: 'progreso7', valladolid: 'valladolid7', ekbalam: 'ekbalam7', caracol: 'caracol7',
+  dzibilchaltun: 'dzibilchaltun7', loltun: 'loltun7', cuzama: 'cuzama7',
+  henequen: 'henequen3', meliponas: 'meliponas3', hamacas: 'hamacas3', solar: 'solar3', cochinita: 'cochinita3', habanero: 'habanero3',
 };
+// los demás estados (29 nov): por receta automática (AUTO, abajo), con el monumento de una loseta de su archivo
+for (const P of Object.values(PIEZAS_ESTADOS)) for (const [id] of [...P.rincones, ...P.joyas]) GRANDE_OF[id] = id + (P.joyas.some(j => j[0] === id) ? '7' : '3');
 
 export function grandesModels(ctx) {
   const { tile, mesh, T } = ctx;
@@ -65,6 +80,8 @@ export function grandesModels(ctx) {
         // cada orilla se viste como su terreno: jardín, bosque, campo; el agua ya la pinta el piso
         if (terr === 'water') continue;
         if (terr === 'grass') { jacaranda(b, x, z, .9 + r() * .3, r); busy.push({ x, z, r: .12 }); continue; }
+        if (terr === 'desert') { if (r() < .6) saguaro(b, x, T, z, .8 + r() * .3, r); busy.push({ x, z, r: .1 }); continue; }
+        if (terr === 'jungle') { if (r() < .5) palm(b, x, T, z, .85 + r() * .3, r); else bigLeaf(b, x, T, z, 1 + r() * .3, r); busy.push({ x, z, r: .12 }); continue; }
         if (terr === 'forest') { for (let j = 0; j < 2; j++) parkTree(b, x + (r() - .5) * .14, z + (r() - .5) * .14, 1.1 + r() * .4, r); busy.push({ x, z, r: .14 }); continue; }
         if (terr === 'field') { for (let j = -1; j <= 1; j++) b.shape('box', V(x + tx * j * .07, T, z + tz * j * .07), V(.035, .02, .2), C(['#c9a24a', '#8fb35a'][(i + j + 2) % 2]), { rot: E(0, Math.atan2(tx, tz), 0) }); busy.push({ x, z, r: .12 }); continue; }
         if (terr !== 'town') continue;
@@ -462,7 +479,7 @@ export function grandesModels(ctx) {
   // en medio de la huella; el piso es del terreno de adentro (inner), las orillas de afuera traen el suyo (own) y
   // se toman el de la vecina; lo que queda se llena con lo de cada terreno (casitas, árboles, surcos).
   let single = null;
-  const singles = () => single ||= cdmxModels({ ...ctx, tile: () => new THREE.Group() });
+  const singles = () => single ||= (c => ({ ...cdmxModels(c), ...estadosModels(c) }))({ ...ctx, tile: () => new THREE.Group() });
   // ¿(x, z) cae dentro de la huella (con un margen)? y qué tan cerca está de su orilla de afuera
   const insideFoot = (cells, x, z, m = 0) => cells.some(([q, rr]) => { const c = hexToWorld(q, rr), dx = Math.abs(x - c.x), dz = Math.abs(z - c.z), S = Math.sqrt(3) / 2 - m; return dz <= S && Math.sqrt(3) * dx + dz <= Math.sqrt(3) * (1 - m); });
   const COLONIAL = ['#e8c9a0', '#d98f6f', '#f2dfb8', '#c9a7e0', '#a6c9d8', '#e8a0a0', '#f4e3c4', '#b9d4a6'];
@@ -490,6 +507,22 @@ export function grandesModels(ctx) {
         if (r() < .25) continue;
         (r() < .5 ? jacaranda : parkTree)(b, x, z, .9 + r() * .4, r);
         if (r() < .2) b.shape('box', V(x + .07, T, z), V(.07, .02, .02), C('#7a5a3a'));
+        busy.push({ x, z, r: .1 });
+      } else if (theme === 'beach') {
+        if (r() < .3) continue;
+        if (r() < .55) palm(b, x, T * .62, z, .9 + r() * .3, r);
+        else { const col = ['#e8433a', '#f2c230', '#2f8fb5', '#e84a8a'][Math.floor(r() * 4)]; b.shape('cyl6', V(x, T * .62, z), V(.004, .09, .004), C('#efe6d6')); b.shape('cone8', V(x, T * .62 + .075, z), V(.06, .03, .06), C(col)); }
+        busy.push({ x, z, r: .1 });
+      } else if (theme === 'desert') { // desierto: sahuaros y matas secas
+        if (r() < .35) continue;
+        if (r() < .55) saguaro(b, x, T, z, .8 + r() * .35, r);
+        else b.shape('oct1', V(x, T + .02, z), V(.05, .035, .05), C(r() < .5 ? '#9a9a5a' : '#b5a56a'), { sway: .3 });
+        busy.push({ x, z, r: .1 });
+      } else if (theme === 'jungle') { // selva: palmas, hojas grandes y copas redondas apretadas
+        const t = r();
+        if (t < .3) palm(b, x, T, z, .85 + r() * .3, r);
+        else if (t < .6) bigLeaf(b, x, T, z, .9 + r() * .4, r);
+        else for (let k = 0; k < 2; k++) b.shape('oct1', V(x + (r() - .5) * .12, T + .1 + r() * .05, z + (r() - .5) * .12), V(.09, .07, .09), C(['#3f8a3e', '#5a9a48', '#4a7f3a'][Math.floor(r() * 3)]), { sway: .3 });
         busy.push({ x, z, r: .1 });
       } else if (theme === 'forest') {
         for (let k = 0; k < 2; k++) parkTree(b, x + (r() - .5) * .12, z + (r() - .5) * .12, 1 + r() * .5, r);
@@ -533,7 +566,7 @@ export function grandesModels(ctx) {
     const outer = (q, rr, k) => { const v = raw(q, rr, k); return v === 'street' ? 'town' : v || own(q, rr, k); };
     const inner = C0.inner || 'town';
     floorBlend(g, cells, outer, C0.seed * 10, inner);
-    const k = C0.k, theme = C0.fill || { town: 'city', grass: 'park', forest: 'forest', water: 'water' }[typeof inner === 'string' ? inner : 'town'];
+    const k = C0.k, theme = C0.fill || { town: 'city', grass: 'park', forest: 'forest', water: 'water', beach: 'beach', jungle: 'jungle', desert: 'desert' }[typeof inner === 'string' ? inner : 'town'];
     const R0 = (C0.core ?? .78) * k; // lo que ocupa el monumento
     // la plaza del monumento y, en ciudad, la calle que le da la vuelta (con coches)
     if (C0.plaza !== false) { if (C0.square) b.shape('box', V(cx, T - .002, cz), V(R0 * 1.7, .012, R0 * 1.7), C(C0.plaza || '#d6cdb9')); else b.shape('cyl12', V(cx, T - .002, cz), V(R0, .012, R0), C(C0.plaza || '#d6cdb9')); }
@@ -581,6 +614,38 @@ export function grandesModels(ctx) {
     arena7: { model: 'arenaMexico', seed: 93, k: 1.75, square: true, core: .72, extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz + 1.2, .5, 24, busy) },
     morisco7: { model: 'kioskoMorisco', seed: 103, k: 1.75, inner: 'grass', own: (q, rr) => rr < 0 ? 'town' : 'grass', plaza: '#e6dcc6' },
     munecas7: { model: 'islaMunecas', seed: 97, k: 1.95, inner: 'water', plaza: false, own: (q, rr) => q < 0 ? 'forest' : 'water' },
+    // Veracruz (29 nov): sus orillas las pone el motor (SIDES); own es solo para cuando no hay tramo
+    tajin7: { model: 'ver.tajin', seed: 1211, k: 1.9, inner: 'forest', fill: 'forest', plaza: '#d8cba8' },
+    voladores7: { model: 'ver.voladores', seed: 1212, k: 1.8, core: .7, extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz, 1.4, 22, busy) },
+    orizaba7: { model: 'ver.picoOrizaba', seed: 1213, k: 2.1, inner: 'forest', plaza: false, core: .85 },
+    ulua7: { model: 'ver.ulua', seed: 1214, k: 1.9, inner: 'water', fill: 'lake', plaza: false },
+    malecon7: { model: 'ver.malecon', seed: 1215, k: 1.8, inner: (q, rr) => rr > 0 ? 'beach' : 'town', square: true, core: .7 },
+    xalapa7: { model: 'ver.museoXalapa', seed: 1216, k: 1.8, inner: 'grass', fill: 'park', plaza: '#e6dcc6' },
+    cempoala7: { model: 'ver.cempoala', seed: 1217, k: 1.85, inner: 'grass', fill: 'park', plaza: '#e6dcc6' },
+    texolo7: { model: 'ver.texolo', seed: 1218, k: 1.9, inner: 'forest', plaza: false },
+    tlacotalpan7: { model: 'ver.tlacotalpan', seed: 1219, k: 1.8, square: true, core: .7 },
+    eyipantla7: { model: 'ver.eyipantla', seed: 1220, k: 1.9, inner: 'forest', plaza: false },
+    catemaco7: { model: 'ver.catemaco', seed: 1221, k: 1.9, inner: 'water', fill: 'lake', plaza: false },
+    coatepec7: { model: 'ver.coatepec', seed: 1222, k: 1.8, square: true, core: .7 },
+    cofre7: { model: 'ver.cofrePerote', seed: 1223, k: 2.0, inner: 'forest', plaza: false, core: .85 },
+    teleferico7: { model: 'ver.telefericoOrizaba', seed: 1224, k: 1.75, core: .8 },
+    danzon7: { model: 'ver.danzon', seed: 1225, k: 1.8, square: true, core: .7, extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz, 1.4, 20, busy) },
+    // Yucatán (29 nov)
+    chichen7: { model: 'yuc.chichen', seed: 1311, k: 1.9, inner: 'jungle', fill: 'jungle', plaza: '#e6dcc6', core: .8, extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz, 1.5, 18, busy) },
+    ikkil7: { model: 'yuc.ikKil', seed: 1312, k: 1.9, inner: 'jungle', fill: 'jungle', plaza: false },
+    uxmal7: { model: 'yuc.uxmal', seed: 1313, k: 1.9, inner: 'jungle', fill: 'jungle', plaza: '#e6dcc6' },
+    izamal7: { model: 'yuc.izamal', seed: 1314, k: 1.8, square: true, core: .72 },
+    montejo7: { model: 'yuc.montejo', seed: 1315, k: 1.8, square: true, core: .72 },
+    merida7: { model: 'yuc.catedralMerida', seed: 1316, k: 1.8, square: true, core: .7, extra: (b, r, busy, o) => crowd(b, r, o.cx, o.cz + 1.2, .5, 22, busy) },
+    celestun7: { model: 'yuc.celestun', seed: 1317, k: 1.9, inner: 'water', fill: 'lake', plaza: false },
+    coloradas7: { model: 'yuc.coloradas', seed: 1318, k: 1.9, inner: 'beach', fill: 'beach', plaza: false },
+    progreso7: { model: 'yuc.progreso', seed: 1319, k: 1.8, inner: (q, rr) => rr > 0 ? 'beach' : 'town', square: true, core: .7 },
+    valladolid7: { model: 'yuc.valladolid', seed: 1320, k: 1.8, square: true, core: .7 },
+    ekbalam7: { model: 'yuc.ekBalam', seed: 1321, k: 1.9, inner: 'jungle', fill: 'jungle', plaza: '#e6dcc6' },
+    caracol7: { model: 'yuc.caracol', seed: 1322, k: 1.85, inner: 'grass', fill: 'jungle', plaza: '#e6dcc6' },
+    dzibilchaltun7: { model: 'yuc.dzibilchaltun', seed: 1323, k: 1.85, inner: 'jungle', fill: 'jungle', plaza: '#e6dcc6' },
+    loltun7: { model: 'yuc.loltun', seed: 1324, k: 1.9, inner: 'jungle', fill: 'jungle', plaza: false },
+    cuzama7: { model: 'yuc.cuzama', seed: 1325, k: 1.85, inner: 'field', fill: 'park', plaza: false },
   };
   // rincones de 3: el monumento en medio del triángulo (donde se juntan las tres)
   const R3 = {
@@ -593,8 +658,35 @@ export function grandesModels(ctx) {
     metro3: { model: 'metroTile', seed: 307, k: 1.35, core: .62, square: true },
     flores3: { model: 'mercadoFloresTile', seed: 308, k: 1.4, inner: (q, rr, k) => k < 3 ? 'water' : 'town', own: (q, rr, k) => k >= 2 && k <= 4 ? 'water' : 'grass', plaza: false },
     trajinera3: { model: 'trajineraTile', seed: 309, k: 1.1, inner: 'water', own: 'water', plaza: false },
+    // Veracruz
+    vainilla3: { model: 'ver.vainilla', seed: 311, k: 1.35, inner: 'forest', plaza: false, core: .66 },
+    beneficio3: { model: 'ver.beneficio', seed: 312, k: 1.35, inner: 'grass', fill: 'forest', plaza: false, core: .66 },
+    fandango3: { model: 'ver.fandango', seed: 313, k: 1.35, core: .62, square: true },
+    pesca3: { model: 'ver.pescaAlvarado', seed: 314, k: 1.3, inner: (q, rr, k) => k < 3 ? 'water' : 'beach', plaza: false, core: .62 },
+    cebu3: { model: 'ver.cebu', seed: 315, k: 1.4, inner: 'grass', fill: 'park', plaza: false, core: .66 },
+    naranjal3: { model: 'ver.naranjal', seed: 316, k: 1.35, inner: 'field', fill: 'park', plaza: false, core: .66 },
+    // Yucatán
+    henequen3: { model: 'yuc.henequen', seed: 321, k: 1.35, inner: 'field', fill: 'park', plaza: false, core: .66 },
+    meliponas3: { model: 'yuc.meliponas', seed: 322, k: 1.35, inner: 'jungle', fill: 'jungle', plaza: false, core: .66 },
+    hamacas3: { model: 'yuc.hamacas', seed: 323, k: 1.35, core: .62, square: true },
+    solar3: { model: 'yuc.solarMaya', seed: 324, k: 1.35, inner: 'jungle', fill: 'jungle', plaza: false, core: .66 },
+    cochinita3: { model: 'yuc.cochinita', seed: 325, k: 1.35, core: .62, square: true },
+    habanero3: { model: 'yuc.habanero', seed: 326, k: 1.35, inner: 'field', fill: 'park', plaza: false, core: .66 },
   };
 
+  // recetas automáticas de los demás estados: piso del terreno que más tiene la pieza y relleno según ese terreno
+  {
+    const THEME = { town: 'city', grass: 'park', forest: 'forest', water: 'lake', beach: 'beach', jungle: 'jungle', field: 'park', desert: 'desert' };
+    let n = 0;
+    for (const P of Object.values(PIEZAS_ESTADOS)) for (const [id, , model, , sides] of [...P.rincones, ...P.joyas]) {
+      const joya = P.joyas.some(j => j[0] === id), cnt = {};
+      sides.forEach(t => cnt[t] = (cnt[t] || 0) + 1);
+      const d = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], city = d === 'town', seed = 2000 + n++;
+      (joya ? J7 : R3)[id + (joya ? '7' : '3')] = city
+        ? { model, seed, k: joya ? 1.8 : 1.3, square: true, core: joya ? .7 : .62 }
+        : { model, seed, k: joya ? 1.85 : 1.35, inner: d === 'desert' ? 'desert' : d, fill: THEME[d], plaza: false, core: joya ? .78 : .66 };
+    }
+  }
   // las tres huellas: triángulo de 3, rombo de 4 y flor de 7
   const Z3 = { cells: [[0, 0], [1, 0], [0, 1]], cx: .5, cz: .866, P: .52, k: 1, templo: [1.55, .3], trees: [[-.55, .25], [1.95, .95], [.95, 1.75], [-.5, 1.75], [1.55, 1.45]] };
   const Z4 = { cells: [[0, 0], [1, 0], [0, 1], [1, 1]], cx: .75, cz: 1.299, P: .6, k: 1.15, templo: [1.92, .4], trees: [[-.5, -.15], [-.55, 2.0], [2.05, 2.55], [1.5, 3.05], [-.15, 2.5], [2.25, 1.25]] };

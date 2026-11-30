@@ -1,4 +1,5 @@
 // Interfaz encima del 3D. Dos pieles con el mismo HTML: .ui-toy y .ui-pastel (css/islas.css).
+import { ESTADOS } from './estados.js';
 import { BUILDINGS, EVOLUTIONS, QUEST_TERRAINS, QUEST_TILES, QUEST_POINTS, RETO_POINTS, RETOS_N, retoText, retoHave, oficioAt, MAX_OFICIOS, MAX_RINCONES, JOYA_TILES } from './engine.js';
 import { ESPECIALES } from './especiales.js';
 import { fillSellos } from './sellos.js';
@@ -36,12 +37,12 @@ export function createHud(root, style, world, cb) {
     if (!popKind) return;
     let html = '';
     if (popKind === 'of') {
-      html = ofiNow ? `<b>Siguiente oficio</b>${bar((scoreNow - ofiNow.from) / (ofiNow.to - ofiNow.from))}<span>Llevas <em>${scoreNow}</em> de <em>${ofiNow.to}</em> · faltan <em>${Math.max(0, ofiNow.to - scoreNow)}</em> puntos</span><small>Los oficios se ganan con puntos y suman por lo que tienen alrededor.</small>`
-        : `<b>Oficios</b><span>Ya tienes todos los oficios de esta isla.</span>`;
+      html = ofiNow ? `<p class="pk">Oficios</p><b>Siguiente oficio</b>${bar((scoreNow - ofiNow.from) / (ofiNow.to - ofiNow.from))}<span>Llevas <em>${scoreNow}</em> de <em>${ofiNow.to}</em> · faltan <em>${Math.max(0, ofiNow.to - scoreNow)}</em> puntos</span><small>Los oficios se ganan con puntos y suman por lo que tienen alrededor.</small>`
+        : `<p class="pk">Oficios</p><b>Ya los tienes todos</b><span>Ganaste todos los oficios de esta isla.</span>`;
     } else if (popKind === 'st') {
       const g = goalsNow || [], got = g.filter(x => scoreNow >= x).length, to = g[got], from = g[got - 1] || 0;
-      html = to ? `<b>${['Primera', 'Segunda', 'Tercera'][got]} estrella</b>${bar((scoreNow - from) / (to - from))}<span>Llevas <em>${scoreNow}</em> de <em>${to}</em> · faltan <em>${to - scoreNow}</em> puntos</span><small>Metas: ${g.join(' · ')}</small>`
-        : `<b>¡Tres estrellas!</b><span>Ya tienes todas las de esta isla.</span>`;
+      html = to ? `<p class="pk">Estrellas</p><b>${['Primera', 'Segunda', 'Tercera'][got]} estrella</b>${bar((scoreNow - from) / (to - from))}<span>Llevas <em>${scoreNow}</em> de <em>${to}</em> · faltan <em>${to - scoreNow}</em> puntos</span><small>Metas: ${g.join(' · ')}</small>`
+        : `<p class="pk">Estrellas</p><b>¡Tres estrellas!</b><span>Ya tienes todas las de esta isla.</span>`;
     } else {
       // la forma de la isla (lago, río, cerro…) va arriba: se lee al empezar, cuando la tarjeta se abre sola
       html = `${formaNow ? `<div class="rt-forma"><b>${formaNow.name}</b><small>${formaNow.text}</small></div>` : ''}<b>Retos de la isla${tandaNow ? ` <span class="tanda">tanda ${tandaNow + 1}</span>` : ''}</b>${popFirst ? `<small>Cada reto da <em>+${RETO_POINTS}</em>. Cumple los ${RETOS_N} y ganas una <em>estrella de reto</em> para tu colección (abre joyas); luego sale otra tanda, más difícil.</small>` : ''}
@@ -119,15 +120,40 @@ export function createHud(root, style, world, cb) {
   if (cb.exit) top.append(exitB);
   if (cb.especiales) { top.append(espB); espB.onclick = () => { espB.classList.remove('news'); cb.especiales(); }; }
   top.append(helpB, viewB);
+  // Brújula (29 nov): discreta, a la izquierda de los botones de arriba; gira con la cámara (el norte = atrás de la
+  // vista inicial, como sierras y costa en engine.js) y marca con un arco azul de qué lado queda el mar del estado.
+  // Clic: la vista regresa al norte.
+  const compass = h('button', 'hud-compass', `<svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="17" class="cp-bg"/><path class="cp-sea" d=""/><g class="cp-rose"><path class="cp-n" d="M0-13 3.4 0H-3.4z"/><path class="cp-s" d="M0 13 3.4 0H-3.4z"/><circle r="1.6" class="cp-c"/></g></svg>`);
+  compass.title = 'Brújula: clic para ver hacia el norte'; compass.setAttribute('aria-label', 'Brújula: ver hacia el norte');
+  const rose = compass.querySelector('svg');
+  top.prepend(compass);
+  let toNorth = false;
+  compass.onclick = () => { toNorth = true; };
+  world.onFrame.push(dt => {
+    if (toNorth) {
+      const off = Math.atan2(Math.sin(world.theta), Math.cos(world.theta));
+      if (Math.abs(off) < .003) { world.orbit(-off); toNorth = false; } else world.orbit(-off * Math.min(1, dt * 7));
+    }
+    rose.style.transform = `rotate(${world.theta}rad)`;
+  });
   // Configuración: hoja de lado sin velo (la isla se sigue viendo y cambia al momento): estaciones, hora, vista y
   // sonido. Vale para todas las islas.
   const lsOn = (k, def) => (localStorage.getItem(k) ?? def) === '1';
   const seg = (attr, cur, opts, cls = '') => `<div class="cfg-grid ${cls}">${opts.map(([v, t]) => `<button class="${cur === v ? 'on' : ''}" ${attr}="${v}">${t}</button>`).join('')}</div>`;
   const tog = (k, t, d, v) => `<button class="opt big" data-tog="${k}"><div><b>${t}</b><span>${d}</span></div><i class="sw ${v ? 'on' : ''}"></i></button>`;
-  const cfgHTML = () => `<h4 class="cfg-h">Estaciones</h4>${seg('data-est', localStorage.getItem('islas-estacion') || 'combinado', [['combinado', 'Combinado']], 'one')}${seg('data-est', localStorage.getItem('islas-estacion') || 'combinado', ESTACION_MODOS.slice(1).map(m => [m, ESTACION[m].name]))}
+  // estaciones y hora: los mismos botones en Configuración y en el menú «Vista» al ver una isla
+  const climaHTML = (ciclo = true) => `<h4 class="cfg-h">Estaciones</h4>${seg('data-est', localStorage.getItem('islas-estacion') || 'combinado', [['combinado', 'Combinado']], 'one')}${seg('data-est', localStorage.getItem('islas-estacion') || 'combinado', ESTACION_MODOS.slice(1).map(m => [m, ESTACION[m].name]))}
       <p class="cfg-note">Combinado: la isla pasa por zonas grandes de cada estación. Solo cambia cómo se ve.</p>
-      <h4 class="cfg-h">Hora</h4>${seg('data-hora', localStorage.getItem('islas-hora') || 'dia', [['dia', 'Día'], ['atardecer', 'Atardecer'], ['noche', 'Noche'], ['ciclo', 'Ciclo']])}
-      <p class="cfg-note">Ciclo: el día avanza mientras pones losetas. De noche se prenden ventanas y faroles.</p>
+      <h4 class="cfg-h">Hora</h4>${seg('data-hora', localStorage.getItem('islas-hora') || 'dia', [['dia', 'Día'], ['atardecer', 'Atardecer'], ['noche', 'Noche'], ...(ciclo ? [['ciclo', 'Ciclo']] : [])])}
+      ${ciclo ? '<p class="cfg-note">Ciclo: el día avanza mientras pones losetas. De noche se prenden ventanas y faroles.</p>' : '<p class="cfg-note">De noche se prenden ventanas y faroles. Vale para todas tus islas.</p>'}`;
+  // clic en un botón de estación u hora: se guarda y la isla cambia al momento (devuelve si era uno de ellos)
+  const climaClick = e => {
+    const es = e.target.closest('[data-est]'), ho = e.target.closest('[data-hora]');
+    if (es) { localStorage.setItem('islas-estacion', es.dataset.est); dispatchEvent(new CustomEvent('islas-estacion', { detail: es.dataset.est })); }
+    if (ho) { localStorage.setItem('islas-hora', ho.dataset.hora); dispatchEvent(new CustomEvent('islas-hora', { detail: ho.dataset.hora })); }
+    return !!(es || ho);
+  };
+  const cfgHTML = () => `${climaHTML()}
       <h4 class="cfg-h">Vista</h4><div class="set-opts">${tog('islas-tinta', 'Línea de contorno', 'La tinta alrededor de todo, estilo ilustración.', lsOn('islas-tinta', '1'))}
       ${tog('islas-marcos', 'Marcos de unión', 'Al colocar, se marcan las losetas que quedarían unidas.', lsOn('islas-marcos', '1'))}
       ${tog('islas-marcos-color', 'Marcos por color', 'Cada marco con un tono oscuro de su terreno.', lsOn('islas-marcos-color', '0'))}</div>
@@ -140,9 +166,7 @@ export function createHud(root, style, world, cb) {
     sh.el.classList.add('cfg');
     addEventListener('pointerdown', outside, true); // clic afuera la cierra
     sh.body.addEventListener('click', e => {
-      const es = e.target.closest('[data-est]'), ho = e.target.closest('[data-hora]'), tg = e.target.closest('[data-tog]');
-      if (es) { localStorage.setItem('islas-estacion', es.dataset.est); dispatchEvent(new CustomEvent('islas-estacion', { detail: es.dataset.est })); }
-      if (ho) { localStorage.setItem('islas-hora', ho.dataset.hora); dispatchEvent(new CustomEvent('islas-hora', { detail: ho.dataset.hora })); }
+      const clima = climaClick(e), tg = e.target.closest('[data-tog]');
       if (tg) {
         const k = tg.dataset.tog;
         if (k === 'sonido') sfx.setMuted(!sfx.muted);
@@ -152,7 +176,7 @@ export function createHud(root, style, world, cb) {
           if (k === 'islas-tinta') world.setInk(val); if (k === 'islas-marcos') world.setLitOn(val); if (k === 'islas-marcos-color') world.setLitByTerrain(val);
         }
       }
-      if (es || ho || tg) { sfx.select(); sh.body.innerHTML = cfgHTML(); }
+      if (clima || tg) { sfx.select(); sh.body.innerHTML = cfgHTML(); }
     });
   }
   // bandeja de mensajes: los avisos duran poco en pantalla; aquí se quedan (el más nuevo arriba)
@@ -169,7 +193,7 @@ export function createHud(root, style, world, cb) {
       : `<p class="empty">${MSG_ICON.info}<span>Aquí se va guardando lo que pasa en tu isla: encargos, premios, evoluciones y avisos.</span></p>`}`;
   }
   // la losetita de cada mensaje: encargo con su terreno; premios, avisos, evoluciones… con su color
-  const TERR_BY_NAME = { pradera: 'grass', bosque: 'forest', campo: 'field', canal: 'water', pueblo: 'town' };
+  const TERR_BY_NAME = { pradera: 'grass', bosque: 'forest', campo: 'field', canal: 'water', pueblo: 'town', playa: 'beach', selva: 'jungle', desierto: 'desert' };
   function msgIcon(t) {
     const enc = t.match(/^Nuevo encargo: (\w+)/);
     if (enc && TERR_BY_NAME[enc[1]]) return TERRAIN_ICON[TERR_BY_NAME[enc[1]]];
@@ -397,6 +421,14 @@ export function createHud(root, style, world, cb) {
     deck.classList.toggle('low', deckN <= 3);
     deck.classList.toggle('none', deckN === 0);
   }
+  // el mar del estado en la brújula: a = grados desde el norte hacia el oriente (COSTAS en engine.js); null = sin mar
+  function setSea(a, name) {
+    const p = compass.querySelector('.cp-sea');
+    if (a == null) { p.setAttribute('d', ''); compass.title = 'Brújula: clic para ver hacia el norte'; return; }
+    const R = 17, f = d => { const t = (a + d) * Math.PI / 180; return `${(Math.sin(t) * R).toFixed(2)} ${(-Math.cos(t) * R).toFixed(2)}`; };
+    p.setAttribute('d', `M${f(-45)}A${R} ${R} 0 0 1 ${f(45)}`);
+    compass.title = `Brújula: el mar (${name}) queda del lado azul. Clic para ver hacia el norte`;
+  }
   world.onFrame.push(dt => {
     if (shown !== target) {
       shown += (target - shown) * Math.min(1, dt * 6);
@@ -622,7 +654,7 @@ export function createHud(root, style, world, cb) {
       const e = h('div', 'earn2' + (first ? ' first' : ''), `<div class="rv-hexes"><i></i><i></i><i></i></div>
         <div class="earn-card"><img src="${img}" alt=""><span class="tier t-${tier}">${tag}</span>
           <h3>${name}</h3><p>${text}</p>
-          ${first ? '<button class="hud-btn wide">¡Qué bien!</button>' : ''}</div>`);
+          ${first ? '<button class="hud-btn wide">De acuerdo</button>' : ''}</div>`);
       ui.appendChild(e);
       requestAnimationFrame(() => e.classList.add('on'));
       let closed = false;
@@ -718,8 +750,14 @@ export function createHud(root, style, world, cb) {
     const items = [];
     if (world.hasInk) items.push({ t: 'Línea de contorno', d: 'La tinta alrededor de todo, estilo ilustración.', get: () => world.ink, set: v => world.setInk(v) });
     if (names && !ui.classList.contains('photo')) items.push({ t: 'Nombres', d: 'El nombre de cada joya y rincón encima de su pieza.', get: names.get, set: names.set });
-    const sh = openSheet(ui, { title: 'Vista', size: 'narrow', modeless: true, body: `<div class="set-opts">${items.map((x, i) => `<button class="opt big" data-i="${i}"><div><b>${x.t}</b><span>${x.d}</span></div><i class="sw ${x.get() ? 'on' : ''}"></i></button>`).join('')}</div>` });
-    sh.body.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const x = items[b.dataset.i]; x.set(!x.get()); b.querySelector('.sw').classList.toggle('on', !!x.get()); sfx.select(); };
+    // la isla ya no crece: la hora es fija (sin «Ciclo»); estaciones y hora valen para todas las islas, como en Configuración
+    const body = () => `<div class="clima">${climaHTML(false)}</div><h4 class="cfg-h">Vista</h4><div class="set-opts">${items.map((x, i) => `<button class="opt big" data-i="${i}"><div><b>${x.t}</b><span>${x.d}</span></div><i class="sw ${x.get() ? 'on' : ''}"></i></button>`).join('')}</div>`;
+    const sh = openSheet(ui, { title: 'Vista', size: 'narrow', modeless: true, body: body() });
+    sh.el.classList.add('cfg');
+    sh.body.onclick = e => {
+      if (climaClick(e)) { sfx.select(); sh.body.innerHTML = body(); return; }
+      const b = e.target.closest('[data-i]'); if (!b) return; const x = items[b.dataset.i]; x.set(!x.get()); b.querySelector('.sw').classList.toggle('on', !!x.get()); sfx.select();
+    };
   }
   function photoMode(state = '') {
     if (ui.classList.contains('photo')) return;
@@ -766,18 +804,18 @@ export function createHud(root, style, world, cb) {
       <div class="go-stars">${stats.goals.map((g, i) => `<span class="${i < stats.stars ? 'on' : ''}" style="--d:${.9 + i * .35}s">${STAR}<b>${fmt(g)}</b></span>`).join('')}</div>
       <h2 class="go-title">${titles[stats.stars] || titles[0]}</h2>
       <div class="go-pts${parts.length ? '' : ' solo'}"><div class="go-score" style="--fs:${[72, 72, 72, 72, 72, 72, 64, 56][Math.min(7, fmt(stats.score).length)] || 52}px"><b>0</b><span>puntos</span></div>
-        ${parts.length ? `<svg class="brace" viewBox="0 0 100 14" preserveAspectRatio="none"><path d="M2 12C2 6 8 7 20 7h18c8 0 12-2 12-5 0 3 4 5 12 5h18c12 0 18-1 18 5" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
-        <ul class="go-parts">${parts.map(([k, t]) => `<li><b>${fmt(B[k])}</b><span>${t}</span></li>`).join('')}</ul>` : ''}</div>
-      <p class="go-recl">${recLine}</p></div>
+        ${parts.length ? `<div class="go-mix" aria-hidden="true">${parts.map(([k]) => `<i class="p-${k}" style="flex:${B[k]}"></i>`).join('')}</div>
+        <ul class="go-parts">${parts.map(([k, t]) => `<li class="p-${k}"><span>${t}</span><b>${fmt(B[k])}</b></li>`).join('')}</ul>` : ''}</div></div>
       <section class="go-sec"><h4>Tu isla</h4><div class="go-nums">${cells.map(([n, t]) => `<div><b>${fmt(n)}</b><span>${t}</span></div>`).join('')}</div></section>
       <section class="go-sec go-col"><h4>Para tu colección</h4>
-        ${stats.gained ? `<div class="go-gain"><span class="st">${STAR}</span><div><b>+${stats.gained} ${stats.gained === 1 ? 'estrella' : 'estrellas'}</b><small>${stats.stars} de puntos${stats.tanda ? ` · ${stats.tanda} de reto` : ''}${stats.total ? ` · llevas ${stats.total} en ${stats.state}` : ''}</small></div></div>`
+        ${stats.gained ? `<div class="go-gain"><span class="st">${STAR}</span><div><b>+${stats.gained} ${stats.gained === 1 ? 'estrella' : 'estrellas'}</b><small>${stats.stars} de puntos${stats.tanda ? ` · ${stats.tanda} de reto` : ''}${stats.total ? ` · llevas ${stats.total} en ${stats.state === 'CDMX' ? 'CDMX' : ESTADOS.find(x => x[0] === stats.state)?.[1] || stats.state}` : ''}</small></div></div>`
           : `<div class="go-gain none"><span class="st">${STAR}</span><div><b>Sin estrellas esta vez</b><small>La primera sale a los ${fmt(stats.goals[0])} puntos.</small></div></div>`}
         ${(stats.retos || []).length ? `<div class="go-tanda"><span>Retos · tanda ${(stats.tanda || 0) + 1}</span><span class="tbar">${stats.retos.map(r => `<i class="${r.done ? 'on' : ''}"></i>`).join('')}</span><em>${tdone} de ${stats.retos.length}</em></div>` : ''}
         ${joyas.length ? `<div class="go-new">Nueva joya: <b>${joyas.join(', ')}</b></div>` : ''}
         ${stats.nextJoya ? `<div class="go-next"><span class="ph"><img src="${stats.nextJoya.img}" alt="">${LOCK}</span><div><span>Siguiente joya</span><b>${stats.nextJoya.name}</b>
           <div class="bar"><i style="--k:${Math.round(100 * (stats.nextJoya.have - stats.nextJoya.prev) / Math.max(1, stats.nextJoya.need - stats.nextJoya.prev))}%"></i></div>
           <em>${stats.nextJoya.need - stats.nextJoya.have === 1 ? 'Te falta 1 estrella' : `Te faltan ${stats.nextJoya.need - stats.nextJoya.have} estrellas`}</em></div></div>` : ''}
+        <p class="go-recl">${recLine}</p>
       </section>
       <div class="go-foot"><div class="go-links">${stats.onSave ? `<span class="go-save"><button class="go-link" data-save>Guardar esta isla</button></span><i>·</i>` : ''}<button class="go-link" data-look>Ver tu isla</button>${onExit ? '<i>·</i><button class="go-link" data-exit>Volver al mapa</button>' : ''}</div><button class="go-b main" data-new>Otra isla</button></div></div>`);
     const bg = m.parentElement;
@@ -834,6 +872,7 @@ export function createHud(root, style, world, cb) {
     // qué edificios y evoluciones explica la ayuda (los del estado)
     setRules(b, e, pics) { helpBuildings = b; helpEvos = e; if (pics) helpPics = pics; },
     setForma(f) { formaNow = f || null; },
+    setSea,
     // tutorial: la tarjeta de retos no se abre sola ni se cierra al tocar fuera; el tutorial la abre y la cierra
     setTutorial(on) { tutorialOn = on; if (on) hideHint(); },
     openPop(kind) { if (popKind !== kind) openPop(kind); },

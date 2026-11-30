@@ -240,8 +240,9 @@ export function createTutorial({ container, hud, world, game, select, selectRinc
   function draw() {
     const s = STEPS[i], c = ctx();
     // el avance va al pie (barrita y «paso N de M»), no encima del título
-    el.innerHTML = `<h4>${s.title}</h4><p>${s.text(c)}</p>
-      <div class="tut-row">${s.button ? `<button class="hud-btn wide" data-next>${s.button}</button>` : ''}<span class="tut-n" title="Paso ${i + 1} de ${STEPS.length}" style="--p:${(i + 1) / STEPS.length * 100}%"></span>${s.id === 'fin' ? '' : '<button class="tut-skip" data-skip>Saltar tutorial</button>'}</div>`;
+    // mismo lenguaje que la introducción (js/intro.js): paso arriba en dorado, título grande, texto y pie
+    el.innerHTML = `<p class="tut-k">Paso ${i + 1} de ${STEPS.length}</p><h4>${s.title}</h4><p>${s.text(c)}</p>
+      <div class="tut-row">${s.button ? `<button class="tut-go" data-next>${s.button}</button>` : ''}<span class="tut-n" title="Paso ${i + 1} de ${STEPS.length}" style="--p:${(i + 1) / STEPS.length * 100}%"></span>${s.id === 'fin' ? '' : '<button class="tut-skip" data-skip>Saltar tutorial</button>'}</div>`;
     el.querySelector('[data-next]')?.addEventListener('click', () => next());
     el.querySelector('[data-skip]')?.addEventListener('click', () => finish());
   }

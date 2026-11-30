@@ -51,6 +51,16 @@ function paint(season, c, role, k, x, z, ny, snow) {
   c.getHSL(hsl); const L = hsl.l;
   // pone otro color conservando la luz de cada parte (las bolitas de la copa no son del mismo tono)
   const put = (col, amt = 1) => { T1.copy(col).getHSL(hsl); T1.setHSL(hsl.h, hsl.s, Math.min(.85, hsl.l * (.55 + .45 * L / .45))); c.lerp(T1, amt); };
+  // 6 = planta siempre verde (palmera, mangle, seto, nenúfar… y todo lo verde que no traía marca): no se pela ni
+  // se pinta de otoño, solo cambia el tono: tierno en primavera, más vivo con lluvias, opaco en invierno, olivo en secas
+  if (role === 6) {
+    if (season === 'primavera') put(P.tierno, .15);
+    else if (season === 'verano') { c.getHSL(hsl); c.setHSL(hsl.h + .01, Math.min(1, hsl.s * 1.12), hsl.l * .93); }
+    else if (season === 'otono') put(P.pastoOtono, .22);
+    else if (season === 'invierno') { c.getHSL(hsl); c.setHSL(hsl.h, hsl.s * .62, hsl.l * .9); if (snow > 0 && ny > .5) c.lerp(P.nieve, Math.min(.6, snow * .9 * (ny - .5) / .5)); }
+    else if (season === 'secas') put(P.olivo, .4);
+    return;
+  }
   if (season === 'primavera') {
     if (role === 2 && leaf) { if (k < .22) put(P.jaca[Math.floor(k * 13.6) % 3]); else if (k < .32) put(P.rosa); else put(P.tierno, .35); }
     else if (role === 1) put(P.tierno, .3);
@@ -134,6 +144,8 @@ export const waterTint = season => WATER[season] || null;
 const SOIL = {
   campo: { primavera: ['#a9c45c', '#93ad4c', '#bcd06a', '#9fbe58'], verano: ['#bcc25a', '#a3a94a', '#cfd06a', '#d9c860'], invierno: ['#a8865e', '#8f7050', '#b89670', '#9c7c58'], secas: ['#cfb57a', '#b89c62', '#d9c48c', '#c4aa70'] },
   milpa: { primavera: ['#a88a5a', '#8f744a'], invierno: ['#b49a6e', '#9c8458'], secas: ['#c2a878', '#a89060'] },
+  // huerta: pasto entre los árboles en primavera y lluvias, hojarasca en otoño, tierra seca en invierno y secas
+  huerta: { primavera: ['#9fb05a', '#86964a'], verano: ['#8faa52', '#7a9244'], otono: ['#b08a52', '#957444'], invierno: ['#a89070', '#8f7a5c'], secas: ['#c2a878', '#a89060'] },
 };
 // [tierra, lado, mancha 1, mancha 2] o null
 export const seasonSoil = (crop, season) => SOIL[crop]?.[season] || null;

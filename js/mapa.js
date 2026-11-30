@@ -3,7 +3,7 @@
 // isla y se repite desde Ajustes.
 // La isla (Three.js) se carga hasta que se juega por primera vez; mientras se ve el mapa, su contenedor
 // queda oculto y no se dibuja.
-import { ESTADOS } from './estados.js';
+import { ESTADOS, BIOMA, BIOMA_NOMBRE } from './estados.js';
 import { STATE_RULES } from './engine.js';
 import { STAR } from './hud.js';
 import * as store from './store.js';
@@ -13,8 +13,9 @@ import { LOCK, GEAR, CLOSE } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 
-// Por ahora solo CDMX se juega; los demás se ven y dicen «Próximamente».
-const OPEN = Object.keys(STATE_RULES);
+// Estados abiertos (29 nov): se empieza con CDMX y se abren vecinos con estrellas (js/abiertos.js).
+import { abierto, llaves, puedeAbrir, abrir, comoAbrir, ABRIR_ESTRELLAS, simOn, setSim, llavesGanadas, candidatos, fuenteDeLlave } from './abiertos.js';
+const nombre = k => ESTADOS.find(x => x[0] === k)?.[1] || k;
 
 const progress = () => store.getJSON('progreso', {});
 
@@ -22,7 +23,21 @@ const h = (tag, cls, html = '') => { const e = document.createElement(tag); if (
 const hex = (cx, cy, rr) => [...Array(6)].map((_, i) => { const a = Math.PI / 180 * (60 * i - 30); return `${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`; }).join(' ');
 const stars = (n, cls = '') => `<span class="mp-stars ${cls}">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}">${STAR}</i>`).join('')}</span>`;
 
+// Modo dev prendido: marco punteado en toda la ventana y una pastilla arriba con «Salir» (encima de todo: mapa,
+// isla y hojas). Salir = tu partida vuelve tal cual (store.setDev).
+function devMarca(onSim) {
+  if (!store.devOn()) return;
+  document.body.classList.add('dev');
+  const m = document.querySelector('.dev-marca') || document.body.appendChild(h('div', 'dev-marca'));
+  const sim = simOn();
+  m.innerHTML = `<b>Modo dev</b><span>${sim ? 'Simulando el mapa' : 'Todo abierto'} · copia de tu partida</span>
+    <button data-sim>${sim ? 'Todo abierto' : 'Simular mapa'}</button><button data-out>Salir</button>`;
+  m.querySelector('[data-sim]').onclick = () => { setSim(!sim); devMarca(onSim); onSim?.(); };
+  m.querySelector('[data-out]').onclick = () => { store.setDev(false); location.reload(); };
+}
+
 export function createMap(root, gameEl) {
+  devMarca(() => pick(selected));
   root.classList.add('mapa');
   // Arranca solo el mapa (sin ficha): título al centro arriba y el engrane con partidas y ajustes.
   // Al tocar un estado sale su ficha de la derecha; tocarlo otra vez (o el mar, o Esc) la guarda.
@@ -32,8 +47,9 @@ export function createMap(root, gameEl) {
       <button class="hud-btn hx gear" data-gear aria-label="Ajustes y partidas" title="Ajustes y partidas">${GEAR}</button>
     </div>
     <div class="mp-board"><svg class="mp-svg" viewBox="22 14 566 436" aria-label="Mapa de México"></svg></div>
+    <div class="mp-legend"></div>
     <aside class="mp-card" aria-hidden="true"></aside>`;
-  const svg = root.querySelector('.mp-svg'), card = root.querySelector('.mp-card');
+  const svg = root.querySelector('.mp-svg'), card = root.querySelector('.mp-card'), legend = root.querySelector('.mp-legend');
   let island = null, loading = false, selected = null;
 
   // ---------- mapa ----------
@@ -43,10 +59,12 @@ export function createMap(root, gameEl) {
   function drawMap() {
     let html = `<text class="sea" x="452" y="190">Golfo de México</text><text class="sea" x="28" y="352">Océano Pacífico</text>`;
     // el escogido al final, para que su aro quede encima
-    const order = [...ESTADOS].sort((a, b) => (a[0] === selected) - (b[0] === selected));
-    for (const [k, , col, row] of order) {
-      const cx = 60 + col * W, cy = 58 + row * R * 1.5, open = OPEN.includes(k);
-      html += `<g class="st${open ? ' open' : ' lock'}${k === selected ? ' sel' : ''}" data-k="${k}" tabindex="0" role="button" aria-label="${ESTADOS.find(x => x[0] === k)[1]}">
+    // encima: los que se pueden abrir y al final el escogido
+    const lvl = k => (k === selected) * 2 + (!abierto(k) && puedeAbrir(k));
+    const order = [...ESTADOS].sort((a, b) => lvl(a[0]) - lvl(b[0]));
+    for (const [k, , col, row, bio] of order) {
+      const cx = 60 + col * W, cy = 58 + row * R * 1.5, open = abierto(k), can = !open && puedeAbrir(k);
+      html += `<g class="st${open ? ' open' : can ? ' lock can' : ' lock'}${k === selected ? ' sel' : ''}" style="--c:${BIOMA[bio] || '#bfdc8f'}" data-k="${k}" tabindex="0" role="button" aria-label="${nombre(k)}${open ? '' : can ? ', lo puedes abrir' : ', cerrado'}">
         <polygon points="${hex(cx, cy + 8, R - 2)}" class="side"/>
         <polygon points="${hex(cx, cy, R - 2)}" class="top"/>
         <polygon points="${hex(cx, cy, R + 3)}" class="ring"/>
@@ -55,30 +73,43 @@ export function createMap(root, gameEl) {
       </g>`;
     }
     svg.innerHTML = html;
+    // leyenda: los tres estados con hexágonos como los del mapa; si hay llaves, una pastilla dorada encima
+    const n = llaves();
+    const sw = cls => `<svg viewBox="0 0 20 18" class="lg ${cls}"><polygon points="${hex(10, 9, 7.6)}"/></svg>`;
+    legend.innerHTML = `${n ? `<button class="mp-keys" data-keys>Puedes abrir ${n === 1 ? 'un estado' : n + ' estados'}</button>` : ''}
+      <ul><li>${sw('open')}Abierto</li><li>${sw('can')}Lo puedes abrir</li><li>${sw('lock')}Cerrado</li></ul>`;
+    legend.classList.toggle('has', !!n);
+    legend.querySelector('[data-keys]')?.addEventListener('click', () => escoger());
   }
   // tocar el escogido otra vez, o fuera de los estados, guarda la ficha
   root.querySelector('[data-gear]').onclick = () => showSettings();
   root.querySelector('.mp-board').addEventListener('click', e => { const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); else if (selected) pick(null); });
-  addEventListener('keydown', e => { if (e.key === 'Escape' && !root.hidden && selected && !root.querySelector('.sheet-wrap,.mp-intro')) pick(null); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !root.hidden && selected && !root.querySelector('.sheet-wrap,.intro,.pick-st')) pick(null); });
   svg.addEventListener('keydown', e => { if (e.key === 'Enter') { const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); } });
 
   // Portada: las 4 primeras joyas del estado juntas, como una islita (una sola imagen, vista fija), todas a color.
   // Estado cerrado: solo un candado.
   // Portada de un estado cerrado: vacía, solo con su sello
-  const lockedCover = () => `<div class="mp-cover lock"><span class="mp-lockb">${LOCK}Cerrada</span></div>`;
+  const lockedCover = k => { const can = puedeAbrir(k); return `<div class="mp-cover lock${can ? ' can' : ''}" style="--c:${BIOMA[ESTADOS.find(x => x[0] === k)?.[4]] || '#ddd'}"><span class="mp-lockb">${can ? 'Lo puedes abrir' : LOCK + 'Cerrada'}</span></div>`; };
   function coverHTML(k, open) {
-    if (!open || !ESPECIALES[k]) return lockedCover();
+    if (!open || !ESPECIALES[k]) return lockedCover(k);
     return `<div class="mp-cover joyas" data-k="${k}"></div>`;
   }
   async function fillCover() {
     const el = card.querySelector('.mp-cover.joyas');
     if (!el) return;
     // escaparate: las 4 a color (es lo que antoja jugar el estado), sin candados
-    const pro = ESPECIALES[el.dataset.k].pro;
-    const { portada } = await import('./miniaturas.js');
-    const { url } = await portada(pro.map(j => j.model));
+    // la portada ya hecha (img/portadas, tools/portadas.mjs); si no está el archivo, se dibuja al momento sin guardarla
+    const k = el.dataset.k, im = new Image(); im.alt = '';
+    im.src = `img/portadas/${k.toLowerCase()}.webp`;
+    try { await im.decode(); }
+    catch {
+      const { portada } = await import('./miniaturas.js');
+      im.src = (await portada(ESPECIALES[k].pro.map(j => j.model))).url;
+      await im.decode().catch(() => {});
+    }
     if (!el.isConnected) return;
-    el.insertAdjacentHTML('afterbegin', `<img src="${url}" alt="">`);
+    el.prepend(im);
     el.classList.add('ready');
   }
 
@@ -89,13 +120,14 @@ export function createMap(root, gameEl) {
     root.classList.toggle('has-card', !!k);
     card.setAttribute('aria-hidden', k ? 'false' : 'true');
     if (!k) return;
-    const s = ESTADOS.find(x => x[0] === k), open = OPEN.includes(k), p = progress()[k];
+    const s = ESTADOS.find(x => x[0] === k), open = abierto(k), p = progress()[k];
     // partida a medias: la que está abierta, o la guardada de otra vez
     const saved = store.getJSON('partida-' + k);
     const midGame = island && island.state === k ? !island.game.over && island.game.placed > 0 : !!saved && !saved.over && saved.placed > 0;
     card.innerHTML = `
       ${coverHTML(k, open)}
       <button class="mp-close" data-close aria-label="Cerrar">${CLOSE}</button>
+      <p class="mp-k">${BIOMA_NOMBRE[s[4]] || ''}${open ? '' : ' · cerrado'}</p>
       <h2>${s[1]}</h2>
       <p>${s[5]}.</p>
       ${open ? `${(() => {
@@ -104,20 +136,45 @@ export function createMap(root, gameEl) {
         return R.best ? `<div class="mp-rec"><span class="lbl">Tu mejor isla</span><b>${R.best.toLocaleString('es-MX')}</b><span class="pts">puntos</span>${stars(R.bestStars, 'rec')}</div>`
           : `<div class="mp-rec none"><span class="lbl">Todavía no juegas aquí</span><span class="pts">Cada isla da hasta tres estrellas.</span></div>`;
       })()}
+        ${(() => { // llave de este estado: con 3 estrellas abre un vecino (una fila, como un dato más de la ficha)
+          if (store.devOn() && !simOn()) return '';
+          const n = p?.starsTotal || 0, spent = store.getJSON('llaves-gastadas', []).includes(k);
+          if (spent) return '';
+          const pips = [...Array(ABRIR_ESTRELLAS)].map((_, i) => `<i class="${i < n ? 'on' : ''}">${STAR}</i>`).join('');
+          return n >= ABRIR_ESTRELLAS ? `<div class="mp-key on"><span>Ya puedes abrir un estado nuevo</span><span class="pips">${pips}</span></div>`
+            : `<div class="mp-key"><span>Para abrir un estado nuevo</span><span class="pips">${pips}<em>${n} de ${ABRIR_ESTRELLAS}</em></span></div>
+              ${simOn() ? `<button class="dev-btn" data-dev-stars>Dev: dar ${ABRIR_ESTRELLAS} estrellas a ${nombre(k)}</button>` : ''}`;
+        })()}
         <button class="mp-btn" data-play>${loading ? 'Cargando…' : midGame ? 'Seguir jugando' : 'Jugar'}</button>
         ${ESPECIALES[k] ? (() => { const R = resumen(k), SL = sellosDe(k); return `<button class="mp-col" data-col><span class="t">Colección</span><span class="sls">${SL.map(x => `<i title="${x.name}${x.done ? '' : ` · ${x.have} de ${x.total}`}">${selloHTML(k, x.id, x.done, x.have / Math.max(1, x.total), true)}</i>`).join('')}</span><span class="n"><b>${R.have}</b> de ${R.total} piezas</span><span class="bar"><i style="width:${Math.round(100 * R.have / Math.max(1, R.total))}%"></i></span></button>`; })() : ''}
         ${(() => { const F = store.getJSON('isla-guardada-' + k); return F ? `<button class="mp-fav" data-fav><img src="${F.postal}" alt=""><span><b>Tu isla guardada</b><small>${(F.score || 0).toLocaleString('es-MX')} puntos · ${F.placed} losetas</small></span><em>Verla</em></button>` : ''; })()}
         ${midGame ? '<div class="mp-links"><button class="mp-link" data-new>Empezar otra isla</button></div>' : ''}
 `
-      : `<div class="mp-rec none mp-shut"><span class="lbl">Isla cerrada por ahora</span><span class="pts">Se abre al ganar estrellas en los estados vecinos. Mientras, juega las islas abiertas (en verde en el mapa).</span></div>`}`;
+      : shutHTML(k)}`;
     card.classList.remove('in'); void card.offsetWidth; card.classList.add('in');
     fillCover();
     card.querySelector('[data-close]').onclick = () => pick(null);
     card.querySelector('[data-play]')?.addEventListener('click', () => play(k, false));
     card.querySelector('[data-new]')?.addEventListener('click', () => play(k, true));
     card.querySelector('[data-fav]')?.addEventListener('click', () => viewSaved(k));
+    card.querySelector('[data-dev-stars]')?.addEventListener('click', () => { const all = progress(); all[k] = { ...(all[k] || {}), starsTotal: Math.max(ABRIR_ESTRELLAS, all[k]?.starsTotal || 0) }; store.setJSON('progreso', all); pick(k); avisoLlaves(); });
+    card.querySelector('[data-open]')?.addEventListener('click', () => { if (!abrir(k)) return; sfx.perfect?.(); pick(k); card.classList.add('opened'); });
     // la misma Colección que dentro de la isla (se abre sobre el mapa)
     card.querySelector('[data-col]')?.addEventListener('click', () => import('./especiales-panel.js').then(m => m.openEspeciales(root, k)));
+  }
+
+  // ficha de un estado cerrado: qué le falta para abrirse (siempre contiguo a uno abierto)
+  function shutHTML(k) {
+    const W = comoAbrir(k), st = n => stars(Math.min(n, ABRIR_ESTRELLAS), 'rec');
+    if (W.kind === 'listo') return `<div class="mp-rec none mp-shut can"><span class="lbl">Lo puedes abrir</span><span class="pts">Ya tienes las ${ABRIR_ESTRELLAS} estrellas que pide. Puedes abrir este o cualquier otro que toque a tus estados.</span></div>
+      <button class="mp-btn" data-open>Abrir ${nombre(k)}</button>`;
+    if (W.kind === 'lejos') {
+      const v = W.vecinos.map(nombre), txt = v.length > 1 ? v.slice(0, -1).join(', ') + ' o ' + v.at(-1) : v[0];
+      return `<div class="mp-rec none mp-shut"><span class="lbl">Cerrado</span><span class="pts">No toca a ninguno de tus estados en el mapa. Primero abre uno de estos: ${txt}.</span></div>`;
+    }
+    const b = W.best || W.abiertos.sort((a, c) => c.stars - a.stars)[0];
+    return `<div class="mp-rec none mp-shut"><span class="lbl">Cerrado, pero ya toca a uno de tus estados</span><span class="pts">Junta ${ABRIR_ESTRELLAS} estrellas en ${nombre(b.k)} y lo podrás abrir.</span>
+      <span class="mp-need">${st(b.stars)}<em>${Math.min(b.stars, ABRIR_ESTRELLAS)} de ${ABRIR_ESTRELLAS} en ${nombre(b.k)}</em></span></div>`;
   }
 
   // ---------- jugar ----------
@@ -125,6 +182,9 @@ export function createMap(root, gameEl) {
     if (loading) return;
     // la primera vez: antes de la primera isla, el tutorial (isla de práctica aparte)
     if (!store.get('tutorial')) { playTutorial(); return; }
+    // otro estado: la isla abierta (ya guardada tras cada jugada) se cierra y se carga la de este estado.
+    // Antes se reusaba la del primero que se jugó y parecía que la partida del otro no se guardaba.
+    if (island && island.state !== k) { island.destroy(); island = null; gameEl.innerHTML = ''; }
     if (!island) {
       loading = true; pick(k);
       gameEl.hidden = false; // con tamaño antes de crear el mundo
@@ -182,6 +242,7 @@ export function createMap(root, gameEl) {
     requestAnimationFrame(() => root.classList.remove('out'));
     el.classList.add('out');
     setTimeout(() => { t.destroy(); el.remove(); }, 350);
+    if (!selected) setTimeout(() => pick('CDMX'), 400);
   }
   function back() {
     root.hidden = false;
@@ -189,45 +250,59 @@ export function createMap(root, gameEl) {
     setTimeout(() => { gameEl.hidden = true; }, 350);
     // si el estado ganó estrellas en esta vuelta, brillan en el mapa
     pick(selected);
+    setTimeout(avisoLlaves, 500);
+  }
+
+  // ---------- llave nueva: una ventana (una vez por llave) para escoger qué estado abrir ----------
+  function avisoLlaves() {
+    const got = llavesGanadas();
+    if (!llaves() || got <= +(store.get('llaves-vistas') || 0) || root.querySelector('.intro,.pick-st') || root.hidden) return;
+    store.set('llaves-vistas', String(got));
+    escoger();
+  }
+  function escoger() {
+    const C = candidatos(); if (!C.length || root.querySelector('.pick-st')) return;
+    const n = llaves(), src = fuenteDeLlave();
+    const bg = h('div', 'pick-st'), box = h('div', 'pick-box');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'pick-t');
+    const sw = c => `<svg viewBox="0 0 20 18"><polygon points="${hex(10, 9, 8.4)}" fill="${c}"/></svg>`;
+    let sel = null;
+    box.innerHTML = `<p class="intro-k">Estado nuevo</p>
+      <h2 id="pick-t">${n === 1 ? 'Ya puedes abrir un estado' : `Ya puedes abrir ${n} estados`}</h2>
+      <p class="pick-p">${src ? `Juntaste ${ABRIR_ESTRELLAS} estrellas en ${nombre(src)}. ` : ''}Escoge el que quieras jugar: puede ser cualquiera que toque a tus estados en el mapa.</p>
+      <div class="pick-grid" role="radiogroup" aria-label="Estados que puedes abrir">${C.map(k => { const e = ESTADOS.find(x => x[0] === k); return `<button class="pick-op" role="radio" aria-checked="false" data-k="${k}">${sw(BIOMA[e[4]] || '#ddd')}<span><b>${e[1]}</b><small>${e[5]}</small></span></button>`; }).join('')}</div>
+      <div class="pick-act"><button class="intro-link" data-later>Lo decido después</button><button class="mp-btn" data-go disabled>Escoge un estado</button></div>`;
+    bg.appendChild(box); root.appendChild(bg);
+    requestAnimationFrame(() => bg.classList.add('on'));
+    const go = box.querySelector('[data-go]');
+    const close = () => { removeEventListener('keydown', key); bg.classList.remove('on'); setTimeout(() => bg.remove(), 300); };
+    const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    addEventListener('keydown', key);
+    box.querySelectorAll('.pick-op').forEach(b => b.onclick = () => {
+      sel = b.dataset.k;
+      box.querySelectorAll('.pick-op').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
+      go.disabled = false; go.textContent = 'Abrir ' + nombre(sel);
+    });
+    box.querySelector('[data-later]').onclick = close;
+    bg.addEventListener('click', e => { if (e.target === bg) close(); });
+    go.onclick = () => { if (!sel || !abrir(sel)) return; sfx.perfect?.(); close(); pick(sel); card.classList.add('opened'); };
+    box.querySelector('.pick-op')?.focus({ preventScroll: true });
   }
 
   // ---------- ajustes (engrane): la misma ventana que dentro de la isla (js/ajustes.js) ----------
-  const showSettings = (start = 'partida') => import('./ajustes.js').then(A => A.openAjustes(root, { start, island, onTutorial: playTutorial }));
+  const showSettings = (start = 'partida') => import('./ajustes.js').then(A => A.openAjustes(root, { start, island, onTutorial: playTutorial, onIntro: intro }));
   const showSlots = () => showSettings('partidas');
 
   drawMap();
-  // ---------- bienvenida (primera vez): de qué va, por qué México y qué se gana; al final, tutorial o saltar ----------
-  const HX = (x, y, fill, extra = '') => `<polygon points="${hex(x, y, 19)}" fill="${fill}" ${extra}/>`;
-  const STARP = 'M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z';
-  const WELCOME = [
-    ['Arma tu isla', 'Pon losetas de seis orillas: pradera, bosque, campo, canal y pueblo. Cuando las orillas coinciden, ganas puntos y la isla crece.',
-      `${HX(50, 40, '#9cc283')}${HX(83, 40, '#6f9a5c')}${HX(116, 40, '#e6c35a')}${HX(66, 69, '#8fc0d8')}${HX(99, 69, '#e8c9a8')}${HX(132, 69, '#fffaf0', 'class="ghost"')}`],
-    ['Un viaje por México', 'Cada estado es una isla con lo suyo: sus cultivos, sus rincones y sus lugares famosos, como el Ángel o Bellas Artes. Empiezas en la Ciudad de México.',
-      `${[[46, 36], [79, 36], [112, 36], [62, 65], [95, 65], [128, 65], [79, 94]].map(([x, y], i) => HX(x, y, i === 4 ? '#bfdc8f' : '#f3ead7')).join('')}<g transform="translate(83 52)" class="st3"><path d="${STARP}"/></g>`],
-    ['Junta tu colección', 'Con los puntos ganas oficios; con los encargos, rincones; y con las estrellas abres las joyas del estado. Todo se queda en tu colección.',
-      `<g transform="translate(36 30) scale(1.5)" class="st3">${[0, 1, 2].map(i => `<path transform="translate(${i * 22} ${i === 1 ? -4 : 0})" d="${STARP}"/>`).join('')}</g>`],
-  ];
-  function welcome() {
-    const bg = h('div', 'mp-intro'), box = h('div', 'mp-ibox');
-    bg.appendChild(box); root.appendChild(bg);
-    requestAnimationFrame(() => bg.classList.add('on'));
-    let i = 0;
-    const close = learn => { store.set('bienvenida', '1'); if (!learn) store.set('tutorial', '1'); bg.classList.remove('on'); setTimeout(() => bg.remove(), 300); if (learn) playTutorial(); };
-    const show = () => {
-      const [t, txt, pic] = WELCOME[i], last = i === WELCOME.length - 1;
-      box.innerHTML = `<svg viewBox="0 0 165 110" class="pic">${pic}</svg><h2>${t}</h2><p>${txt}</p>
-        <div class="dots">${WELCOME.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>
-        <button class="mp-btn" data-next>${last ? 'Aprender a jugar' : 'Siguiente'}</button>
-        <button class="mp-skip" data-skip>${last ? 'Ya sé jugar' : 'Saltar'}</button>`;
-      box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
-      box.querySelector('[data-next]').onclick = () => { if (last) close(true); else { i++; show(); } };
-      // «Saltar» lleva a la última (la de escoger); en la última, «Ya sé jugar» se salta el tutorial
-      box.querySelector('[data-skip]').onclick = () => { if (last) close(false); else { i = WELCOME.length - 1; show(); } };
-    };
-    show();
+  // ---------- introducción (primera vez, js/intro.js): historia, cómo se juega, cómo se abren los estados y
+  // al final ¿tutorial o directo a la Ciudad de México? ----------
+  function intro() {
+    import('./intro.js').then(({ showIntro }) => showIntro(root, {
+      onTutorial: () => { store.set('bienvenida', '1'); playTutorial(); },
+      onSkip: () => { store.set('bienvenida', '1'); store.set('tutorial', '1'); setTimeout(() => pick('CDMX'), 250); },
+    }));
   }
-  // (pendiente: la bienvenida se replantea al final; por ahora la primera vez abre directo el tutorial al jugar)
-  void welcome;
+  if (!store.get('bienvenida')) intro(); else setTimeout(avisoLlaves, 700);
   // la isla pesa: se va bajando en segundo plano mientras ves el mapa
   setTimeout(() => import('./island.js'), 600);
   return { pick, drawMap };

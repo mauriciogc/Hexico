@@ -15,13 +15,16 @@ import { sfx } from './sfx.js';
 import * as store from './store.js';
 import { GENERIC } from './buildings.js';
 import { historiaDe } from './historias.js';
+import { ESTADOS } from './estados.js';
+// nombre del estado para los títulos (CDMX se queda así: es como se le dice)
+const nombreDe = s => s === 'CDMX' ? 'CDMX' : ESTADOS.find(x => x[0] === s)?.[1] || s;
 // descripción de cada oficio (la del catálogo de genéricos, sin la «Propuesta» de puntos)
 const ODESC = Object.fromEntries(GENERIC.flatMap(([, , list]) => list.map(([id, , t]) => [id, t.split(' Propuesta')[0]])));
 
 // modelos del estado, hechos con el contexto del visor (así la Colección se abre también desde el mapa, sin isla)
 async function loadModels() {
-  const [{ cdmxModels }, { otrosModels }] = await Promise.all([import('./cdmx.js'), import('./bld-otros.js')]);
-  return ctx => ({ ...otrosModels(ctx), ...cdmxModels(ctx) });
+  const [{ cdmxModels }, { otrosModels }, { estadosModels }] = await Promise.all([import('./cdmx.js'), import('./bld-otros.js'), import('./piezas-estados.js')]);
+  return ctx => ({ ...otrosModels(ctx), ...cdmxModels(ctx), ...estadosModels(ctx) });
 }
 
 const ONE = { o: 'Oficio', r: 'Rincón', j: 'Joya', e: 'Evolución' };
@@ -59,7 +62,7 @@ function evoRecipe(kind) {
   }) });
   return { stages: [stage(false), stage(true)] };
 }
-const TNAME = { grass: 'pradera', forest: 'bosque', field: 'campo', water: 'canal', town: 'pueblo', hill: 'cerro' };
+const TNAME = { grass: 'pradera', forest: 'bosque', field: 'campo', water: 'canal', town: 'pueblo', hill: 'cerro', beach: 'playa', sea: 'mar', jungle: 'selva', desert: 'desierto' };
 // la fórmula en palabras: «campo + pueblo», «canal + 2 de campo», «5 a 9 de pueblo»
 function evoFormula(E) {
   if (E.oficio) { const k = Object.keys(EVOLUTIONS).find(x => EVOLUTIONS[x] === E); return `${BUILDINGS[E.oficio].name} con ${E.need === 'pieza' ? '3 piezas de la colección' : '3 de ' + EVOLUTIONS[E.need].name.toLowerCase()} a su lado. Ya grande: ${BUILDINGS[k]?.text || ''}`; }
@@ -100,7 +103,7 @@ export function showFicha(host, state, x, img) {
 const LOCK_BREAK = `<div class="rv-lock"><svg class="sh" viewBox="0 0 48 48"><path d="M16 24v-7a8 8 0 0 1 16 0v7" fill="none" stroke="#4a3a2a" stroke-width="5" stroke-linecap="round"/></svg>
   <svg class="bd" viewBox="0 0 48 48"><rect x="9" y="22" width="30" height="21" rx="5" fill="#4a3a2a"/><circle cx="24" cy="31" r="3.2" fill="#fffaf0"/><path d="M24 33v4" stroke="#fffaf0" stroke-width="2.6" stroke-linecap="round"/></svg>
   <i></i><i></i><i></i><i></i><i></i><i></i></div>`;
-function revealNow(host, { tag, tier = 'r', name, img = '', before = '', text = '', how = '', story = '', btn = '¡Qué bien!', locked = false }) {
+function revealNow(host, { tag, tier = 'r', name, img = '', before = '', text = '', how = '', story = '', btn = 'De acuerdo', locked = false }) {
   return new Promise(done => {
     const el = document.createElement('div');
     el.className = 'reveal';
@@ -136,24 +139,33 @@ export function openEspeciales(host, state) {
   const u = unlocked(state), seen = oficiosVistos(state);
   const starsTotal = store.getJSON('progreso', {})[state]?.starsTotal || 0;
   const terrOf = id => BUILDINGS[id]?.rules.find(r => r.t)?.t || BUILDINGS[id]?.rules.find(r => r.touch)?.touch || 'town';
+  // Evoluciones con oficio (29 nov): en «Evoluciones», agrupadas bajo su oficio: lo que transforma a su lado (pradera
+  // en flor…) y su nivel 2 (molino de nixtamal…). grp = el oficio del grupo; lvl = nivel del oficio.
+  const evos = evolutionsOf(state).filter(k => EVOLUTIONS[k]);
+  const onlyBy = k => EVOLUTIONS[k].by && !EVOLUTIONS[k].touch; // solo junto a su oficio
+  const withOficio = basicos(state).flatMap(o => evos.filter(k => (onlyBy(k) && EVOLUTIONS[k].by === o.id) || EVOLUTIONS[k].oficio === o.id)
+    .sort((a, b) => !!EVOLUTIONS[a].oficio - !!EVOLUTIONS[b].oficio)
+    .map(k => ({ id: k, name: EVOLUTIONS[k].name, tier: 'e', grp: o.id, grpName: o.name, lvl: EVOLUTIONS[k].oficio ? 2 : 0, open: true, E: EVOLUTIONS[k], view: evoRecipe(k) })));
   const items = [
     ...basicos(state).map(x => ({ ...x, tier: 'o', open: seen.has(x.id), desc: ODESC[x.id], rule: x.text, view: { building: x.id, edges: Array(6).fill(terrOf(x.id)) } })),
     ...E.medianos.map(x => ({ ...x, tier: 'r', open: u.has(x.id), rule: PIECES[x.id]?.text, how: x.text, view: GRANDE_OF[x.id] ? { big: GRANDE_OF[x.id], near: NEAR[x.id] } : { model: x.model, links: LINKED.has(x.id), near: NEAR[x.id] } })),
     ...E.pro.map(x => ({ ...x, tier: 'j', open: u.has(x.id), rule: PIECES[x.id]?.text, how: x.text, view: GRANDE_OF[x.id] ? { big: GRANDE_OF[x.id], near: NEAR[x.id] } : { model: x.model, near: NEAR[x.id] } })),
     // evoluciones: no se ganan ni se guardan, se forman en cada isla; van aparte, como referencia
-    ...evolutionsOf(state).map(k => EVOLUTIONS[k] && ({ id: k, name: EVOLUTIONS[k].name, tier: 'e', open: true, E: EVOLUTIONS[k], view: evoRecipe(k) })).filter(Boolean),
+    ...evos.filter(k => !EVOLUTIONS[k].oficio && !onlyBy(k)).map(k => ({ id: k, name: EVOLUTIONS[k].name, tier: 'e', open: true, E: EVOLUTIONS[k], view: evoRecipe(k) })),
+    ...withOficio,
   ];
   const pieces = items.filter(x => x.tier !== 'e');
-  const nOpen = t => items.filter(x => x.tier === t && x.open).length, nAll = t => items.filter(x => x.tier === t).length;
+  const secOf = x => x.sec || x.tier;
+  const nOpen = t => items.filter(x => secOf(x) === t && x.tier === t && x.open).length, nAll = t => items.filter(x => secOf(x) === t && x.tier === t).length;
   // de inicio, solo el primer grupo abierto (lo que el jugador ya guardó se respeta)
   // los grupos SIEMPRE empiezan igual: el primero abierto y los demás plegados (no se guarda cómo se dejaron);
   // lo que sí se guarda es si la lista y la ficha están a la vista
   const prefs = { nav: true, info: true, ...store.getJSON('coleccion-vista', {}), fold: ['r', 'j', 'e'] };
   const sec = t => `<section class="cat-sec t-${t}${prefs.fold.includes(t) ? ' fold' : ''}" data-t="${t}">
           <button class="cat-h" aria-expanded="${!prefs.fold.includes(t)}"><span class="nm">${GROUP[t]}</span>${t === 'e' ? `<span class="ct">${nAll(t)}</span>${CHEV}` : `<span class="ct"><b>${nOpen(t)}</b> / ${nAll(t)}</span>${CHEV}<i class="pr"><i style="width:${nOpen(t) / nAll(t) * 100}%"></i></i>`}</button>
-          <ul>${items.map((x, i) => x.tier !== t ? '' : `<li><button class="cat-it ${x.open ? 'open' : 'lock'}" data-i="${i}"><i></i><span>${x.name}</span>${x.open ? '' : `<em>${LOCK}</em>`}</button></li>`).join('')}</ul></section>`;
+          <ul>${items.map((x, i) => secOf(x) !== t ? '' : `${x.grp && items[i - 1]?.grp !== x.grp ? `${items[i - 1]?.grp ? '' : '<li class="cat-sub">Con oficios</li>'}<li class="cat-grp">${x.grpName}</li>` : ''}<li><button class="cat-it ${x.open ? 'open' : 'lock'}${x.grp ? ' lvl' : ''}" data-i="${i}"><i></i><span>${x.name}</span>${x.lvl ? `<small>nivel ${x.lvl}</small>` : ''}${x.open ? '' : `<em>${LOCK}</em>`}</button></li>`).join('')}</ul></section>`;
   const sh = openSheet(host, {
-    title: `Colección de ${state}`, size: 'full',
+    title: `Colección de ${nombreDe(state)}`, size: 'full',
     sub: `${pieces.filter(x => x.open).length} de ${pieces.length} piezas abiertas`,
     body: `<div class="cat2${prefs.nav ? '' : ' no-nav'}${prefs.info ? '' : ' no-info'}">
       <nav class="cat-nav"><button class="cat-sum" data-sum>Resumen</button><h6 class="cat-kind">Se ganan y se guardan</h6>${['o', 'r', 'j'].map(sec).join('')}
@@ -183,8 +195,8 @@ export function openEspeciales(host, state) {
     const x = items[cur];
     sh.body.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', +b.dataset.i === cur && !root.classList.contains('dash')));
     // si su sección está plegada, se abre para que se vea cuál es
-    const sec = sh.body.querySelector(`.cat-sec[data-t="${x.tier}"]`);
-    if (sec.classList.contains('fold')) toggleSec(x.tier, false);
+    const sec = sh.body.querySelector(`.cat-sec[data-t="${secOf(x)}"]`);
+    if (sec.classList.contains('fold')) toggleSec(secOf(x), false);
     // a la vista dentro de la lista (scrollIntoView movería también la página de atrás)
     const it = sh.body.querySelector('.cat-it.sel'), nav = sh.body.querySelector('.cat-nav');
     if (it) { const a = it.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.top < b.top) nav.scrollTop -= b.top - a.top + 8; else if (a.bottom > b.bottom) nav.scrollTop += a.bottom - b.bottom + 8; }
@@ -198,7 +210,7 @@ export function openEspeciales(host, state) {
       : 'Ya puede salir: cuando tu isla crece, aparece escondida cerca (primero su contorno, luego la pieza en blanco). Pon una loseta junto a ella y es tuya.';
     if (x.tier === 'e') {
       const E = x.E;
-      info.innerHTML = `<div class="ci-head"><span class="tier t-e">Evolución</span><span class="state">Se forma en la isla</span></div>
+      info.innerHTML = `<div class="ci-head"><span class="tier t-e">${x.lvl ? `${x.grpName} · nivel ${x.lvl}` : x.grp ? `Evolución · ${x.grpName}` : 'Evolución'}</span><span class="state">Se forma en la isla</span></div>
       <h3>${x.name}</h3>
       <p class="desc">${E.text}</p>
       <div class="ci-box"><h5>Qué necesita</h5><p>${evoFormula(E)}</p></div>
@@ -215,7 +227,7 @@ export function openEspeciales(host, state) {
       ${historiaDe(state, x.id) ? `<section class="ci-story"><h5>Historia</h5><p>${historiaDe(state, x.id)}</p></section>` : ''}
       ${x.rule ? `<div class="ci-box"><h5>Suma</h5><p>${x.rule}</p></div>` : ''}
       <div class="ci-box${x.open ? '' : ' how'}"><h5>${x.open ? 'Cómo sale en la isla' : 'Cómo se abre'}</h5><p>${how}</p>
-        ${x.tier === 'j' && !x.open ? `<div class="meter"><i style="--p:${pct}%"></i><span>${starsTotal} de ${x.stars} estrellas en ${state}</span></div>` : ''}</div>
+        ${x.tier === 'j' && !x.open ? `<div class="meter"><i style="--p:${pct}%"></i><span>${starsTotal} de ${x.stars} estrellas en ${nombreDe(state)}</span></div>` : ''}</div>
       <div class="ci-foot">${cur + 1} de ${items.length}</div>`;
     viewer?.show(x.view, mode);
   }
@@ -239,17 +251,17 @@ export function openEspeciales(host, state) {
     const kind = (t, name, o, note) => `<button class="cd-kind t-${t}" data-go="${t}"><span class="sl" title="${o.have >= o.total && o.total ? `Sello de ${name}` : `Sello de ${name}: junta todas`}">${selloHTML(state, t, o.total > 0 && o.have >= o.total, o.have / Math.max(1, o.total))}</span><span class="nm">${name}</span><span class="ct"><b>${o.have}</b> de ${o.total}</span><i class="pr"><i style="width:${o.have / Math.max(1, o.total) * 100}%"></i></i><small>${note}</small></button>`;
     const n = (v, label) => `<div><b>${(v || 0).toLocaleString('es-MX')}</b><span>${label}</span></div>`;
     dashEl.innerHTML = `<div class="cd">
-      <header class="cd-stars"><span class="st">${STAR}</span><div><b>${R.stars}</b><span>${R.stars === 1 ? 'estrella juntada' : 'estrellas juntadas'} en ${state}</span><small>De puntos (hasta tres por isla) y de retos (una por tanda).</small></div>
+      <header class="cd-stars"><span class="st">${STAR}</span><div><b>${R.stars}</b><span>${R.stars === 1 ? 'estrella juntada' : 'estrellas juntadas'} en ${nombreDe(state)}</span><small>De puntos (hasta tres por isla) y de retos (una por tanda).</small></div>
         ${nj ? `<div class="cd-next"><span>Siguiente joya: <b>${nj.name}</b></span><i class="pr"><i style="width:${Math.round(100 * (R.stars - prev) / Math.max(1, nj.stars - prev))}%"></i></i><small>${nj.stars - R.stars === 1 ? 'Te falta 1 estrella' : `Te faltan ${nj.stars - R.stars} estrellas`}</small><em class="cd-tip">Recuerda: las estrellas abren joyas.</em></div>` : '<div class="cd-next"><span>Ya abriste todas las joyas.</span></div>'}</header>
       <h4>Abiertas y sellos</h4>
       <div class="cd-kinds">${kind('o', 'Oficios', R.oficios, 'Salen con puntos')}${kind('r', 'Rincones', R.rincones, 'Se abren con logros')}${kind('j', 'Joyas', R.joyas, 'Se abren con estrellas')}</div>
-      <h4>Tus islas en ${state}</h4>
+      <h4>Tus islas en ${nombreDe(state)}</h4>
       <div class="cd-nums">${n(R.played, R.played === 1 ? 'isla jugada' : 'islas jugadas')}${n(R.best, 'puntos en tu mejor isla')}${n(R.tres, 'islas de tres estrellas')}${n(R.tiles, 'losetas puestas')}
         ${n(R.retos, 'retos cumplidos')}${n(R.tandas, 'tandas completas')}${n(R.encargos, 'encargos cumplidos')}${n(R.evoluciones, 'evoluciones')}</div>
       ${R.played && !R.tiles ? '<p class="cd-note">Las cuentas de losetas, retos y encargos empiezan a sumar desde tu siguiente isla.</p>' : ''}
     </div>`;
     fillSellos(dashEl);
-    dashEl.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const i = items.findIndex(x => x.tier === b.dataset.go && x.open); cur = i >= 0 ? i : items.findIndex(x => x.tier === b.dataset.go); dash(false); render(); });
+    dashEl.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const own = x => secOf(x) === b.dataset.go && x.tier === b.dataset.go, i = items.findIndex(x => own(x) && x.open); cur = i >= 0 ? i : items.findIndex(own); dash(false); render(); });
   }
   sumB.onclick = () => dash(true);
   sh.body.querySelectorAll('.cat-mode button').forEach(b => b.onclick = () => { mode = b.dataset.m; render(); });

@@ -68,7 +68,8 @@ function fir0(b, x, y, z, sc, r) {
   for (let k = 0; k < 3; k++) b.shape('cone6', V(x, y + (.05 + k * .08) * sc, z), V((.1 - k * .025) * sc, .16 * sc, (.1 - k * .025) * sc), col.clone().multiplyScalar(1 + k * .06), { sway: (.3 + k * .3) * sc });
 }
 // ahuejote: árbol alto y delgado de las chinampas
-export function ahuejote(b, x, y, z, sc, r) {
+export function ahuejote(b, x, y, z, sc, r) { const o = b.role; b.role = 2 + ((Math.sin(x * 91.7 + z * 47.3) * 43758.5453) % 1 + 1) % 1 * .98; ahuejote0(b, x, y, z, sc, r); b.role = o; }
+function ahuejote0(b, x, y, z, sc, r) {
   b.shape('cyl6', V(x, y, z), V(.012 * sc, .08 * sc, .012 * sc), C('#6e5640'));
   b.shape('ico1', V(x, y + .2 * sc, z), V(.045 * sc, .17 * sc, .045 * sc), C('#5c8f4a').multiplyScalar(.9 + r() * .2), { sway: .7 });
 }
@@ -206,7 +207,8 @@ export function palm(b, x, y, z, sc, r, coconuts = true) {
   if (coconuts) for (let i = 0; i < 2; i++) b.shape('ico0', V(px + (i - .5) * .02 * sc, py - .012 * sc, pz + .008 * sc), V(.013 * sc, .013 * sc, .013 * sc), C('#6b4a2e'));
 }
 // ceiba: tronco claro que se abre arriba y copa ancha de varias bolas a distinta altura
-export function ceiba(b, x, y, z, sc, r) {
+export function ceiba(b, x, y, z, sc, r) { const o = b.role; b.role = 2 + ((Math.sin(x * 91.7 + z * 47.3) * 43758.5453) % 1 + 1) % 1 * .98; ceiba0(b, x, y, z, sc, r); b.role = o; }
+function ceiba0(b, x, y, z, sc, r) {
   const h = (.15 + r() * .06) * sc;
   b.shape('trunk', V(x, y, z), V(.022 * sc, h, .022 * sc), C('#8f8670'));
   const g = C(['#3f8a3e', '#4a9644', '#36803c', '#52a04a'][Math.floor(r() * 4)]);
@@ -382,7 +384,8 @@ export function giantCeiba(b, x, y, z, sc, r) {
 export function fruitTree(b, x, y, z, sc, r) {
   const fr = ['#f08a24', '#d8402e', '#3f5a2a'][Math.floor(r() * 3)];
   b.shape('trunk', V(x, y, z), V(.012 * sc, .05 * sc, .012 * sc), C('#6a4a30'));
-  b.shape('oct1', V(x, y + .07 * sc, z), V(.05 * sc, .042 * sc, .05 * sc), C(['#4f8a3e', '#5a9444', '#46803a'][Math.floor(r() * 3)]), { sway: .4 });
+  // la copa, marcada como árbol de hoja: cambia con la estación como los del bosque (29 nov: la huerta se quedaba verde)
+  { const o = b.role; b.role = 2; b.shape('oct1', V(x, y + .07 * sc, z), V(.05 * sc, .042 * sc, .05 * sc), C(['#4f8a3e', '#5a9444', '#46803a'][Math.floor(r() * 3)]), { sway: .4 }); b.role = o; }
   for (let i = 0; i < 2; i++) { const a = r() * 6.28; b.shape('ico0', V(x + Math.cos(a) * .042 * sc, y + (.06 + r() * .03) * sc, z + Math.sin(a) * .042 * sc), V(.012 * sc, .012 * sc, .012 * sc), C(fr)); }
 }
 // casco de hacienda: patio con barda, casa grande con portal de arcos, capilla con espadaña y chacuaco

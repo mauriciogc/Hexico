@@ -80,7 +80,9 @@ export class Builder {
   // glow: se prende de noche (1 = ventana encendida, farol). Las ventanas se reconocen solas en shape(): pieza
   // delgadita con color de vidrio (Builder.WIN); ~3 de cada 4 encendidas.
   constructor() { this.p = []; this.n = []; this.c = []; this.s = []; this.a = []; this.g = []; this.role = 0; this.glow = 0; }
-  _push(v, n, col, sw) { this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.c.push(col.r, col.g, col.b); this.s.push(sw); this.a.push(this.role); this.g.push(this.glow); }
+  // 29 nov: lo VERDE que nadie marcó (matas, palmeras, setos, nenúfares… de cualquier archivo) toma la marca 6 =
+  // planta siempre verde: cambia poquito con la estación. Así ninguna loseta se queda fuera (dev/auditoria-estaciones.html).
+  _push(v, n, col, sw) { this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.c.push(col.r, col.g, col.b); this.s.push(sw); this.a.push(this.role || (leafGreen(col) ? 6 : 0)); this.g.push(this.glow); }
   tri(a, b, c, col, hint = null, sw = 0) {
     const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
     if (hint && n.dot(hint) < 0) { [b, c] = [c, b]; n.negate(); }
@@ -526,7 +528,7 @@ export function buildTileOrganic(tile, style, { hasBuilding = false, bare = fals
   // el río del cañón cruza hacia sus orillas de agua (así sigue en las losetas vecinas)
   const wk = tile.edges.findIndex(isW);
   const cRot = wk >= 0 ? (wk + .5) * Math.PI / 3 : (tile.seed % 3) * Math.PI / 3, cC = Math.cos(cRot), cS = Math.sin(cRot);
-  const terr = U === 'cenote' ? (x, z) => Math.hypot(x, z) < .38 + .04 * organicNoise(x * 4, z * 4, 1) ? 'water' : 'jungle'
+  const terr = U === 'cenote' ? (x, z) => Math.hypot(x, z) < .38 + .04 * organicNoise(x * 4, z * 4, 1) ? 'water' : terrainAt(tile, x, z, s) // el agua de sus orillas llega al cenote
     : U === 'canon' ? (x, z) => Math.abs(x * cS - z * cC) < .1 + .03 * organicNoise(x * 4, z * 4, 2) ? 'water' : 'desert'
     : (x, z) => terrainAt(tile, x, z, s);
   const hOf = t => isW(t) ? BED : t === 'beach' ? T * .62 : T;
@@ -665,8 +667,10 @@ export function buildTileOrganic(tile, style, { hasBuilding = false, bare = fals
         const h = hOf(t), top = C(style.side[0]), bot = C(style.side[1]);
         const lip = isW(t) ? top : C(pal(t).side);
         const yl = -.05;
+        b.role = SEASON_FLOOR[t] ? 1 : 0; // el canto de pasto cambia con el piso (si no, quedaba una franja verde en invierno)
         b.triC(V(q0[0], yl, q0[1]), V(q1[0], yl, q1[1]), V(q1[0], h, q1[1]), lip, lip, lip, out);
         b.triC(V(q0[0], yl, q0[1]), V(q1[0], h, q1[1]), V(q0[0], h, q0[1]), lip, lip, lip, out);
+        b.role = 0;
         b.triC(V(q0[0], -D, q0[1]), V(q1[0], -D, q1[1]), V(q1[0], yl, q1[1]), bot, bot, top, out);
         b.triC(V(q0[0], -D, q0[1]), V(q1[0], yl, q1[1]), V(q0[0], yl, q0[1]), bot, top, top, out);
         if (isW(t)) w.quad(V(q0[0], BED, q0[1]), V(q1[0], BED, q1[1]), V(q1[0], WY, q1[1]), V(q0[0], WY, q0[1]), wTint(t), out);
@@ -780,6 +784,16 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
         n++;
       }
     }
+    // playa de palapas: palapas con hamaca y sombrillas de colores en la arena
+    if (U === 'palapas') {
+      pickIn('beach', CEN ? 2 : 1, (x, z) => palapa(b, x, y, z, 1.2 + rand() * .3));
+      pickIn('beach', Math.round(count('beach') * .7), (x, z) => {
+        const col = ['#e8433a', '#f2c230', '#2f8fb5', '#e84a8a', '#3a9a6a'][Math.floor(rand() * 5)];
+        b.shape('cyl6', V(x, y, z), V(.004, .09, .004), C('#efe6d6'));
+        b.shape('cone8', V(x, y + .075, z), V(.06, .03, .06), C(col));
+        b.shape('box', V(x + .04, y + .004, z + .02), V(.05, .006, .025), C('#fbf6ec'), { rot: new THREE.Euler(0, rand() * 3, 0) });
+      });
+    }
     pickIn('beach', Math.round(count('beach') * .6), (x, z) => palm(b, x, y, z, .85 + rand() * .3, rand));
     pickIn('beach', Math.round(count('beach') * 1.5), (x, z) => b.shape('ico0', V(x, y + .006, z), V(.014, .008, .012), C(['#f6c9c0', '#fff4e6', '#e9b98f'][Math.floor(rand() * 3)])));
     pickIn('beach', count('beach') >= 2 ? 1 : 0, (x, z) => b.shape('cyl6', V(x, y + .012, z), V(.012, .16, .012), C('#a08a72'), { rot: new THREE.Euler(Math.PI / 2, 0, rand() * 3) }));
@@ -851,7 +865,8 @@ function decorateOrganic(b, tile, style, rand, { hasBuilding, T, WY, terr, s, gy
     const p = spot(); if (!p) continue;
     const t = terr(p[0], p[1]); if (t !== 'grass' && !(t === 'field' && !style.mx)) continue;
     const col = C(t === 'field' ? style.terrain.field.side : style.terrain.grass.side);
-    for (let j = 0; j < 3; j++) b.shape('cone4', V(p[0] + (j - 1) * .015, T, p[1] + (j % 2) * .01), V(.013, .05 + rand() * .03, .013), col, { rot: new THREE.Euler((j - 1) * .35, 0, (j - 1) * .3), sway: .8 });
+    b.role = 1; // matas de pasto: como el piso
+    for (let j = 0; j < 3; j++) b.shape('cone4', V(p[0] + (j - 1) * .015, T, p[1] + (j % 2) * .01), V(.013, .05 + rand() * .03, .013), col, { rot: new THREE.Euler((j - 1) * .35, 0, (j - 1) * .3), sway: .8 }); b.role = 0;
   }
   // trigo: pacas sueltas
   if (!style.mx && count('field') && rand() < .6) {
@@ -1077,15 +1092,20 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
   }
   // puerto: muelle de la playa al mar, lanchas y palapas en la arena
   if (U === 'puerto') {
-    const sea = [0, 1, 2, 3, 4, 5].filter(k => tile.edges[k] === 'sea' || tile.edges[k] === 'water');
+    // el agua de la loseta; si no trae, la vecina de mar (la costa fija): el muelle sale hasta allá
+    let sea = [0, 1, 2, 3, 4, 5].filter(k => tile.edges[k] === 'sea' || tile.edges[k] === 'water'), out = false;
+    if (!sea.length && tile.nb) { sea = [0, 1, 2, 3, 4, 5].filter(k => tile.nb[k] === 'sea'); out = sea.length > 0; }
     if (sea.length) {
-      const a = sea.reduce((acc, k) => acc + (k + .5), 0) / sea.length * Math.PI / 3, dx = Math.cos(a), dz = Math.sin(a);
-      let t0 = 0; for (let t = 0; t < .9; t += .02) if (isW(terr(dx * t, dz * t))) { t0 = t; break; }
-      pier(b, dx * (t0 - .1), dz * (t0 - .1), dx * Math.min(.82, t0 + .32), dz * Math.min(.82, t0 + .32), WY + .03, WY - .04);
+      // promedio de las orillas como vectores (las orillas 5 y 0 no promedian a 2.5)
+      const vx = sea.reduce((acc, k) => acc + Math.cos((k + .5) * Math.PI / 3), 0), vz = sea.reduce((acc, k) => acc + Math.sin((k + .5) * Math.PI / 3), 0);
+      const a = Math.atan2(vz, vx), dx = Math.cos(a), dz = Math.sin(a);
+      let t0 = out ? .72 : 0; if (!out) for (let t = 0; t < .9; t += .02) if (isW(terr(dx * t, dz * t))) { t0 = t; break; }
+      const tEnd = out ? 1.25 : Math.min(.82, t0 + .32);
+      pier(b, dx * (t0 - .1), dz * (t0 - .1), dx * tEnd, dz * tEnd, WY + .03, WY - .04);
       const cols = ['#e05a4a', '#3f8fd0', '#f2c230', '#5aa860'];
       for (let i = 0; i < 3; i++) {
-        const t = t0 + .1 + i * .1, side = i % 2 ? 1 : -1, bx = dx * t - dz * .09 * side, bz = dz * t + dx * .09 * side;
-        if (isW(terr(bx, bz)) && hexDist(bx, bz, s) < .85) boat(b, bx, WY + .01, bz, Math.atan2(dx, dz) + (rand() - .5) * .4, cols[i]);
+        const t = t0 + .1 + i * .1 + (out ? .15 : 0), side = i % 2 ? 1 : -1, bx = dx * t - dz * .09 * side, bz = dz * t + dx * .09 * side;
+        if (out ? t > .9 : isW(terr(bx, bz)) && hexDist(bx, bz, s) < .85) boat(b, bx, WY + .01, bz, Math.atan2(dx, dz) + (rand() - .5) * .4, cols[i]);
       }
     }
     for (let i = 0, n = 0; i < 40 && n < 2; i++) { const p = spot(); if (!p || terr(p[0], p[1]) !== 'beach') continue; palapa(b, p[0], T * .62, p[1], 1); n++; }
@@ -1104,7 +1124,9 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
 }
 
 // marca de estación con un número fijo por árbol (no gasta el azar de la loseta: no mueve nada de lugar)
-const SEASON_FLOOR = { grass: 1, forest: 1, hill: 1 };
+const SEASON_FLOOR = { grass: 1, forest: 1, hill: 1, jungle: 1 };
+// verde de planta (no el blanco verdoso de una pared ni un gris): el que se pinta con la estación si nadie lo marcó
+function leafGreen(c) { const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b); return c.g === mx && c.g > c.r * 1.12 && c.g > c.b * 1.02 && mx - mn > .05 && mn < .55; }
 const treeK = (x, z) => { const v = Math.sin(x * 91.7 + z * 47.3) * 43758.5453; return (v - Math.floor(v)) * .98; };
 export const seasonRole = (b, role, x, z, fn) => { const o = b.role; b.role = role + treeK(x, z); fn(); b.role = o; };
 function paintTree(b, style, x, y, z, sc, rand, pickC) { seasonRole(b, 2, x, z, () => paintTree0(b, style, x, y, z, sc, rand, pickC)); }

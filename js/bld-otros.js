@@ -87,7 +87,7 @@ export function otrosModels(ctx) {
       for (let k = 0; k < 4; k++) b.shape('box', V(x + (r() - .5) * .26, T + .028, z + (r() - .5) * .26), V(.022, .014, .022), C(['#e84a8a', '#f2c230', '#fbf6ec'][k % 3]));
       const tx = x + Math.cos(a) * .06, tz = z + Math.sin(a) * .06;
       if (i % 2) jacaranda(b, tx, tz, 1.1, r); else parkTree(b, tx, tz, 1.1, r);
-      b.shape('oct1', V(x - Math.sin(a) * .12, T + .04, z + Math.cos(a) * .12), V(.05, .04, .05), C('#5f9e6a'), { sway: .3 });
+      { const o = b.role; b.role = 2.3; b.shape('oct1', V(x - Math.sin(a) * .12, T + .04, z + Math.cos(a) * .12), V(.05, .04, .05), C('#5f9e6a'), { sway: .3 }); b.role = o; } // arbusto: árbol de hoja
       // banca y farol a la orilla del arriate que da al kiosko
       const bx = Math.cos(a) * .36, bz = Math.sin(a) * .36;
       b.shape('box', V(bx, T + .02, bz), V(.02, .012, .1), C('#3a8f6a'), { rot });
