@@ -43,7 +43,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   const state = opts.state || 'CDMX';
   const markO = (st, id) => TUTO ? false : markOficio(st, id);
   // sellos del estado recién completados (todos los oficios, rincones o joyas): se presentan una vez, en la cola
-  const showSello = async (P, x) => P.showReveal(container.querySelector('.hud'), { tag: '¡Sello nuevo!', tier: x.id, name: x.name, img: await selloImagen(state, x.id), text: x.text(x.total), how: `Queda en la Colección de ${state === 'CDMX' ? state : ESTADOS.find(x => x[0] === state)?.[1] || state}.` });
+  const showSello = async (P, x) => P.showSelloNuevo(container.querySelector('.hud'), { id: x.id, name: x.name, img: await selloImagen(state, x.id), text: x.text(x.total), how: `Queda en la Colección de ${state === 'CDMX' ? state : ESTADOS.find(x => x[0] === state)?.[1] || state}.` });
   function sellosNuevos(delay) {
     if (TUTO) return;
     const fresh = checkSellos(state);
@@ -368,18 +368,24 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     const res = game.evolve(id);
     if (!res) return;
     // la primera vez que haces esta evolución (en esta partida guardada), se presenta: antes → después
+    // la primera vez (en esta partida guardada) se presenta SOBRE LA ISLA: la cámara se acerca, la loseta cambia ahí
+    // mismo y abajo sale su letrero; luego la cámara regresa
     const seen = box.getJSON('visto', []);
     if (!seen.includes(res.kind)) {
       if (!TUTO) box.setJSON('visto', [...seen, res.kind]);
-      const E = EVOLUTIONS[res.kind], v = world.viewEvolution(E.from, res.kind);
-      setTimeout(() => import('./especiales-panel.js').then(P => P.showReveal(container.querySelector('.hud'), { tag: '¡Nueva evolución!', tier: 'e', name: E.name, before: v.before, img: v.after, text: E.text })), 900);
-    }
-    animateEvolution(res, 0);
+      presentEvo(res);
+    } else animateEvolution(res, 0);
     // los puntos salen sobre la loseta, como al pegar una; el texto completo va a la bitácora
     hud.popup(res.center.q, res.center.r, '+' + res.points, '', 200);
     hud.log(`${EVOLUTIONS[res.kind].name}${res.tiles.length > 1 ? ` · ${res.tiles.length} losetas` : ''}: +${res.points}`);
     res.bumps.forEach((b, i) => { hud.popup(b.q, b.r, '+' + b.delta, 'bld small', 700 + i * 150, 1); setTimeout(() => sfx.bump(), 700 + i * 150); });
     afterPlace(res, false);
+  }
+  function presentEvo(res) {
+    const E = EVOLUTIONS[res.kind], keep = world.camState();
+    world.focus(res.tiles.map(c => [c.q, c.r]), 6 + res.tiles.length * .5);
+    animateEvolution(res, 750);
+    setTimeout(() => import('./especiales-panel.js').then(P => P.showEvolucion(container.querySelector('.hud'), { from: E.from, name: E.name, text: E.text })).then(() => world.setCam(keep)), 650);
   }
   // cada loseta del grupo se transforma una tras otra
   function animateEvolution(ev, t0) {
@@ -531,9 +537,9 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       // deshace antes, la siguiente vez sigue siendo «primera vez»)
       const seenJ = box.getJSON('joyas-conectadas', []);
       if (!TUTO && !seenJ.includes(j.id) && !revealingJ.has(j.id)) {
-        revealingJ.add(j.id);
+        revealingJ.add(j.id); hud.log(`¡Logro desbloqueado! Conectaste ${pieceInfo(j.id)?.name || j.id}`);
         setTimeout(() => import('./especiales-panel.js')
-          .then(P => P.revealPiece(container.querySelector('.hud'), world, state, 'jg', j.id))
+          .then(P => P.joyaConectada(hud, world, state, j.id))
           .then(() => { if (!TUTO) box.setJSON('joyas-conectadas', [...new Set([...box.getJSON('joyas-conectadas', []), j.id])]); })
           .finally(() => revealingJ.delete(j.id)), 1100);
       } else if (!revealingJ.has(j.id)) hud.banner('¡Joya conectada!');
@@ -562,11 +568,11 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     // y desde ya pueden salir en esta misma isla (al cumplir un encargo)
     const fresh = TUTO ? [] : checkUnlocks(state, game);
     game.addRincones(fresh.map(m => m.id));
-    fresh.forEach(m => setTimeout(() => { sfx.perfect(); import('./especiales-panel.js').then(P => P.revealPiece(container.querySelector('.hud'), world, state, 'r', m.id)); }, 1600));
+    fresh.forEach(m => { hud.log(`Rincón desbloqueado: ${m.name}`); setTimeout(() => { sfx.perfect(); import('./especiales-panel.js').then(P => P.revealPiece(container.querySelector('.hud'), world, state, 'r', m.id)); }, 1600); });
     if (resetGhost) { ghostCell = null; rot = 0; }
     res.earned.forEach((t, i) => {
       // la joya de la isla se presenta en grande; los oficios vuelan a la mano
-      if (t.startsWith('joya:')) { setTimeout(() => { sfx.perfect(); import('./especiales-panel.js').then(P => P.revealPiece(container.querySelector('.hud'), world, state, 'jg', t.slice(5))); }, 900); return; }
+      if (t.startsWith('joya:')) { setTimeout(() => { sfx.perfect(); import('./especiales-panel.js').then(P => P.joyaConectada(hud, world, state, t.slice(5))); }, 900); return; }
       // de uno en uno (cola de presentaciones); el primero de su tipo, en grande y vuela también a «Colección»
       hud.log(`Ganaste un oficio: ${BUILDINGS[t]?.name || t}`);
       setTimeout(() => sfx.earn(), 900 + i * 100); hud.earn(t, 900 + i * 100, markO(state, t));
@@ -587,11 +593,11 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       setTimeout(async () => {
         if (newPro.length) {
           const P = await import('./especiales-panel.js');
-          for (const id of newPro) { sfx.perfect(); await P.revealPiece(container.querySelector('.hud'), world, state, 'jn', id); }
+          for (const id of newPro) { hud.log(`Joya desbloqueada: ${pieceInfo(id)?.name || id}`); sfx.perfect(); await P.revealPiece(container.querySelector('.hud'), world, state, 'jn', id); }
         }
         // el sello de joyas sale con las estrellas del final (las joyas se abren aquí)
         const fresh = checkSellos(state);
-        if (fresh.length) { const P = await import('./especiales-panel.js'); for (const x of fresh) { sfx.perfect(); await showSello(P, x); } }
+        if (fresh.length) { const P = await import('./especiales-panel.js'); for (const x of fresh) { hud.log(`${x.name} de ${state}`); sfx.perfect(); await showSello(P, x); } }
         hud.gameOver({
           score: s, stars, goals: game.goals, best: was.newBest, record: Math.max(was.best, s), placed: game.placed, perfects: game.perfects,
           evolved: game.evolved, quests: game.questCount, newPro, onSave: saveFavorite, hasFav: !!box.get(FAV), retos: game.retos, retosN, tanda, nextJoya, gained: stars + tanda, total, state, breakdown: game.breakdown(), buildings: [...game.tiles.values()].filter(t => t.building).length,
@@ -842,6 +848,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     stats: () => world.stats(),
     _world: world,
     _hud: hud, // para pruebas
+    _evoShow(kind, cells) { presentEvo({ kind, tiles: cells.map(([q, r], i) => ({ q, r, center: i === 0 })) }); }, // para pruebas
     worldState: () => world.tileState(), // para pruebas: lo que hay dibujado
     // para pruebas: muestra la vista previa de la loseta escogida en (q, r) con cierto giro
     peek(q, r, ro = 0, i = 0, kind = 'tile') { sel = { kind, index: i }; rot = ro; ghostCell = [q, r]; refresh(); },

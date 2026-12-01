@@ -65,6 +65,13 @@ export const sfx = {
   },
   // candado que se rompe: chasquido y notas que suben
   crack() { noise(0, .09, { vol: .2, freq: 3200, q: 1.5 }); tone(520, 0, .08, { vol: .07, type: 'square', slide: .6 }); [0, 2, 4, 6].forEach((n, i) => tone(NOTES[n] * 2, .1 + i * .06, .3, { vol: .07, type: 'triangle' })); },
+  // joya: un golpe grave y una escala que sube despacio, con brillo arriba
+  joya() {
+    noise(0, .12, { vol: .18, freq: 2600, q: 1.2 });
+    tone(NOTES[0] / 2, 0, 1.4, { vol: .12, type: 'sine' });
+    [0, 2, 4, 5, 6].forEach((n, i) => tone(NOTES[n], .12 + i * .13, .7, { vol: .09, type: 'triangle' }));
+    tone(NOTES[4] * 2, .85, 1.3, { vol: .05 }); tone(NOTES[0] * 4, .95, 1.1, { vol: .03 });
+  },
   bump() { tone(1320, 0, .12, { vol: .05, type: 'sine' }); },
   over() { [4, 2, 0, 2, 4, 5].forEach((n, i) => tone(NOTES[n] / 2, i * .14, .5, { vol: .12, type: 'triangle' })); },
 };

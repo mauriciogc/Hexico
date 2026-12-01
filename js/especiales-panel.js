@@ -79,20 +79,70 @@ const NEAR = { trajinera: ['water', 'water', 'water', 'water', 'field', 'field']
 
 // Presentación de una pieza recién abierta (o la joya que te tocó en la isla): entra en grande.
 // Todo pasa por la cola de presentaciones (js/cola.js): de una en una.
+// foto de la pieza para las presentaciones: la grande completa (joya de 7, rincón de 3) si tiene; si no, la de una loseta
+async function pieceImg(world, x) {
+  if (GRANDE_OF[x.id]) { const { grandesModels } = await import('./cdmx-grandes.js'); const G = grandesModels(world.modelCtx)[GRANDE_OF[x.id]]; const { sidesNb } = await import('./engine.js'); return world.thumbModel('g-' + x.id, () => G.make(sidesNb(x.id)), 768); }
+  const fn = (await loadModels())(world.modelCtx)[x.model];
+  return fn ? world.thumbModel(x.model, () => fn(7), 768) : '';
+}
+// joya conectada por primera vez: tarjeta directa, como el oficio nuevo (hud.earnJoya)
+export async function joyaConectada(hud, world, state, id) {
+  const x = ESPECIALES[state]?.pro.find(m => m.id === id);
+  if (!x) return;
+  return hud.earnJoya({ name: x.name, img: await pieceImg(world, x) });
+}
 export async function revealPiece(host, world, state, kind, id) {
   const got = kind === 'jg', fresh = kind === 'jn'; if (got || fresh) kind = 'j';
   const E = ESPECIALES[state], x = (kind === 'r' ? E.medianos : E.pro).find(m => m.id === id);
   if (!x) return;
-  const m = (await loadModels())(world.modelCtx), fn = m[x.model];
-  // la pieza grande completa (joya de 7, rincón de 3) si tiene; si no, la de una loseta
-  let src = '';
-  if (GRANDE_OF[id]) { const { grandesModels } = await import('./cdmx-grandes.js'); const G = grandesModels(world.modelCtx)[GRANDE_OF[id]]; const { sidesNb } = await import('./engine.js'); src = world.thumbModel('g-' + id, () => G.make(sidesNb(id)), 384); }
-  else if (fn) src = world.thumbModel(x.model, () => fn(7), 384);
+  const src = await pieceImg(world, x);
   const how = got ? 'La conectaste por primera vez. Ya es parte de tu isla y suma sus puntos.' : kind === 'r' ? 'Ya puede salir al cumplir encargos.' : 'Todavía no es tuya: aparecerá escondida cerca de tu próxima isla. Conéctala y te da 5 losetas más.';
   // desbloquear no es encontrar: lo recién abierto (rincón o joya) sale con candado, el candado se rompe y la
   // pieza se pinta; la joya conectada ('jg') sale directo
-  return showReveal(host, { tag: got ? '¡Logro desbloqueado!' : kind === 'r' ? '¡Nuevo rincón desbloqueado!' : '¡Nueva joya desbloqueada!', tier: kind, name: x.name, img: src, text: x.desc || '', how, locked: !got });
+  const count = kind === 'j' ? `La joya ${E.pro.indexOf(x) + 1} de ${E.pro.length}` : '';
+  return showReveal(host, { tag: got ? '¡Logro desbloqueado!' : kind === 'r' ? '¡Nuevo rincón desbloqueado!' : '¡Nueva joya desbloqueada!', tier: kind, name: x.name, img: src, text: x.desc || '', how, count, locked: !got });
 }
+
+// EVOLUCIÓN nueva (30 nov): no es un premio, es tu isla cambiando. La isla se acerca a la loseta y la ves cambiar
+// ahí mismo (island.js presentEvo); aquí solo el letrero de papel abajo con su nombre y su regla. Sin fondo oscuro
+// ni botón; se va solo (o con clic).
+export function showEvolucion(host, { from, name, text = '' }) {
+  return enqueue(() => new Promise(done => {
+    const el = document.createElement('div');
+    el.className = 'evo-new';
+    const de = TNAME[from] ? TNAME[from][0].toUpperCase() + TNAME[from].slice(1) : '';
+    el.innerHTML = `<h3>${de ? `<span>${de}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ''}${name}</h3>${text ? `<p>${text}</p>` : ''}`;
+    host.appendChild(el);
+    const t0 = setTimeout(() => el.classList.add('on'), 350);
+    let gone = false;
+    const close = () => { if (gone) return; gone = true; clearTimeout(t0); clearTimeout(t1); el.classList.remove('on'); el.classList.add('off'); setTimeout(() => { el.remove(); done(); }, 400); };
+    const t1 = setTimeout(close, 4600);
+    el.addEventListener('pointerdown', close);
+  }));
+}
+
+// SELLO nuevo (30 nov): como sello de pasaporte. Una hoja de papel; el sello cae desde arriba y se ESTAMPA con un
+// golpe (la hoja se sacude y queda la marca de tinta alrededor); luego el texto y «De acuerdo».
+export function showSelloNuevo(host, { id, name, img, text = '', how = '' }) {
+  return enqueue(() => new Promise(done => {
+    const el = document.createElement('div');
+    el.className = 'sello-new s-' + id;
+    el.innerHTML = `<div class="sl-card"><div class="sl-stamp"><i class="sl-ink"></i><img src="${img}" alt=""></div>
+      <div class="sl-txt"><span class="sl-k">¡Sello nuevo!</span><h3>${name}</h3>${text ? `<p>${text}</p>` : ''}${how ? `<p class="how">${how}</p>` : ''}
+      <button class="hud-btn wide">De acuerdo</button></div></div>`;
+    host.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('on'));
+    // no se cierra hasta que el sello quedó estampado y salió el texto; luego también con clic afuera, Enter o Esc
+    let ready = false;
+    const timers = [setTimeout(() => { el.classList.add('hit'); sfx.place(0); }, 820), setTimeout(() => { el.classList.add('ready'); ready = true; }, 1450)];
+    const close = () => { if (!ready) return; ready = false; timers.forEach(clearTimeout); removeEventListener('keydown', key, true); el.classList.remove('on'); el.classList.add('off'); setTimeout(() => { el.remove(); done(); }, 300); };
+    const key = e => { if (['Enter', 'Escape', ' '].includes(e.key)) { e.preventDefault(); e.stopPropagation(); close(); } };
+    addEventListener('keydown', key, true);
+    el.querySelector('button').onclick = close;
+    el.addEventListener('pointerdown', e => { if (!e.target.closest('.sl-card')) close(); });
+  }));
+}
+
 // tarjeta de presentación (también para la primera evolución: antes → después). Detrás, ondas de hexágono.
 export function showReveal(host, opts) { return enqueue(() => revealNow(host, opts)); }
 // ficha de una pieza puesta en la isla (clic sobre ella): foto, qué es y su historia
@@ -103,28 +153,35 @@ export function showFicha(host, state, x, img) {
 const LOCK_BREAK = `<div class="rv-lock"><svg class="sh" viewBox="0 0 48 48"><path d="M16 24v-7a8 8 0 0 1 16 0v7" fill="none" stroke="#4a3a2a" stroke-width="5" stroke-linecap="round"/></svg>
   <svg class="bd" viewBox="0 0 48 48"><rect x="9" y="22" width="30" height="21" rx="5" fill="#4a3a2a"/><circle cx="24" cy="31" r="3.2" fill="#fffaf0"/><path d="M24 33v4" stroke="#fffaf0" stroke-width="2.6" stroke-linecap="round"/></svg>
   <i></i><i></i><i></i><i></i><i></i><i></i></div>`;
-function revealNow(host, { tag, tier = 'r', name, img = '', before = '', text = '', how = '', story = '', btn = 'De acuerdo', locked = false }) {
+function revealNow(host, { tag, tier = 'r', name, img = '', before = '', text = '', how = '', count = '', story = '', btn = 'De acuerdo', locked = false }) {
   return new Promise(done => {
     const el = document.createElement('div');
-    el.className = 'reveal';
+    // la joya pesa más que el rincón: tarjeta más grande, candado más lento y su propio sonido (.reveal.t-j)
+    el.className = 'reveal t-' + tier;
     el.innerHTML = `<div class="rv-hexes"><i></i><i></i><i></i></div><div class="rv-card${before ? ' wide' : ''}${story ? ' ficha' : ''}">
         <div class="rv-img${before ? ' pair' : ''}${locked && img ? ' locked' : ''}">${locked && img ? LOCK_BREAK : ''}${before ? `<img class="b" src="${before}" alt=""><svg class="arrow" viewBox="0 0 24 24"><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ''}${img ? `<img class="a" src="${img}" alt="">` : ''}</div>
         <span class="tier t-${tier}">${tag}</span>
-        <h3>${name}</h3>${text ? `<p>${text}</p>` : ''}${how ? `<p class="how">${how}</p>` : ''}${story ? `<section class="ci-story"><h5>Historia</h5><p>${story}</p></section>` : ''}
+        <h3>${name}</h3>${count ? `<span class="rv-n">${count}</span>` : ''}${text ? `<p>${text}</p>` : ''}${how ? `<p class="how">${how}</p>` : ''}${story ? `<section class="ci-story"><h5>Historia</h5><p>${story}</p></section>` : ''}
         ${btn ? `<button class="hud-btn wide">${btn}</button>` : `<button class="sheet-x rv-x" aria-label="Cerrar">${CLOSE}</button>`}</div>`;
     host.appendChild(el);
     requestAnimationFrame(() => el.classList.add('on'));
     // el candado: tiembla, se rompe y la pieza se pinta
     const lk = el.querySelector('.rv-img.locked'), timers = [];
     if (lk) {
-      timers.push(setTimeout(() => lk.classList.add('shake'), 750));
-      timers.push(setTimeout(() => { lk.classList.add('open'); sfx.crack(); }, 1350));
+      const J = tier === 'j';
+      timers.push(setTimeout(() => lk.classList.add('shake'), J ? 1100 : 750));
+      timers.push(setTimeout(() => { lk.classList.add('open'); J ? sfx.joya() : sfx.crack(); }, J ? 1900 : 1350));
     }
-    const close = () => { timers.forEach(clearTimeout); removeEventListener('keydown', key, true); el.classList.remove('on'); setTimeout(() => { el.remove(); done(); }, 300); };
+    // no se cierra hasta que termina la animación (el candado roto y la pieza pintada); entonces sale el botón y
+    // también se cierra con clic afuera, Enter o Esc. La ficha (sin animación) está lista de una vez.
+    let ready = false;
+    const setReady = () => { ready = true; el.classList.add('ready'); };
+    if (!btn) setReady(); else timers.push(setTimeout(setReady, lk ? (tier === 'j' ? 2600 : 1950) : 900));
+    const close = () => { if (!ready) return; ready = false; timers.forEach(clearTimeout); removeEventListener('keydown', key, true); el.classList.remove('on'); setTimeout(() => { el.remove(); done(); }, 300); };
     const key = e => { if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); close(); } };
     addEventListener('keydown', key, true);
     el.querySelector('.rv-card > button').onclick = close;
-    el.addEventListener('pointerdown', e => { if (e.target === el) close(); });
+    el.addEventListener('pointerdown', e => { if (!e.target.closest('.rv-card')) close(); });
   });
 }
 

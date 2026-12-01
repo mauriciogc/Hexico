@@ -1102,6 +1102,9 @@ export function createWorld(container, style) {
     recenter() { cam.px = cam.pz = 0; cam.zoom = 1; meter.lastActive = time; },
     // modo foto: deja acercarse mucho más; al salir regresa al límite normal
     setCloseUp(on) { closeUp = !!on; meter.lastActive = time; },
+    // guardar y regresar la cámara (la evolución nueva se acerca a la loseta y luego vuelve a donde estabas)
+    camState() { return { px: cam.px, pz: cam.pz, zoom: cam.zoom }; },
+    setCam(c) { if (c) { cam.px = c.px; cam.pz = c.pz; cam.zoom = c.zoom; meter.lastActive = time; } },
     // ir a una pieza (lista «En tu isla»): la cámara viaja a su centro y se acerca a ~d de distancia
     focus(cells, d = 8) {
       let x = 0, z = 0; for (const [q, r] of cells) { const w = hexToWorld(q, r); x += w.x; z += w.z; }

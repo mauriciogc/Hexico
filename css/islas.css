@@ -1590,3 +1590,68 @@
 /* letreros grandes («¡Encargo cumplido!», estrellas, retos, «¡Llegaste a…!»): limpios, sin fondo ni borde (29 nov,
    pedido del usuario); solo un halo suave de papel para que se lean sobre la isla */
 .ui-pastel .banner{padding:0;background:none;box-shadow:none;border-radius:0;font-size:40px;text-shadow:0 0 14px var(--paper),0 0 28px var(--paper)}
+
+/* Peso de cada presentación (30 nov, el usuario: «joyas, luego rincones y finalmente oficios»; misma tarjeta de
+   siempre, el peso lo da el tamaño). Joya: la más grande, con «La joya N de M». Rincón: la de siempre. Oficio: chica. */
+.reveal.t-j .rv-card{width:min(520px,calc(100% - 32px));padding:0 40px 30px}
+.reveal.t-j .rv-img{width:380px;height:380px;margin:-118px auto 2px}
+.reveal.t-j .rv-card h3{font-size:44px}
+.reveal.t-j .rv-lock{width:100px;height:100px;margin:-50px 0 0 -50px}
+.reveal.t-j .rv-hexes i{left:-340px;top:-340px;width:680px;height:680px;animation-duration:4.2s}
+.reveal.t-j .rv-hexes::before{left:-380px;top:-380px;width:760px;height:760px}
+.rv-n{display:block;margin:-2px 0 10px;font-family:var(--display);font-size:17px;color:var(--gold-ink)}
+.earn2.first .earn-card{width:min(340px,calc(100% - 32px));padding:0 26px 22px}
+.earn2.first .earn-card img{width:200px;height:200px;margin-top:-56px}
+.earn2.first .earn-card h3{font-size:28px}
+.earn2:not(.first) .earn-card{width:280px;padding-bottom:16px}
+.earn2:not(.first) .earn-card img{width:160px;height:160px;margin-top:-46px}
+.earn2:not(.first) .earn-card h3{font-size:24px}
+
+/* EVOLUCIÓN nueva: no es premio, es tu isla cambiando. La cámara se acerca y la loseta cambia en la isla; abajo
+   de ella, un letrero de papel con su nombre y regla. Sin fondo oscuro ni botón; se va solo. */
+.evo-new{position:absolute;left:50%;top:62%;z-index:45;width:max-content;max-width:min(520px,calc(100% - 48px));padding:14px 24px 16px;border-radius:6px;text-align:center;background:linear-gradient(170deg,#fffaf0 0%,#f7efdd 100%);box-shadow:0 0 0 1.5px var(--line),0 18px 40px rgb(122 101 69 / .28);pointer-events:auto;cursor:pointer;opacity:0;transform:translate(-50%,8px);transition:opacity .35s var(--out),transform .45s var(--out)}
+.evo-new.on{opacity:1;transform:translate(-50%,0)}
+.evo-new.off{opacity:0;transform:translate(-50%,-4px);transition-duration:.3s}
+.evo-new h3{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;font-family:var(--display);font-weight:400;font-size:28px;line-height:1.1;color:var(--ink)}
+.evo-new h3 span{color:var(--ink-3)}
+.evo-new h3 svg{width:22px;height:22px;color:var(--gold-ink)}
+.evo-new p{margin:6px auto 0;max-width:42ch;font-family:var(--body);font-size:15px;font-weight:500;line-height:1.45;color:var(--ink-2);text-wrap:pretty}
+
+/* SELLO nuevo: como sello de pasaporte. El sello cae, se estampa con golpe (la hoja se sacude, queda un aro de
+   tinta) y luego sale el texto. */
+.sello-new{position:absolute;inset:0;z-index:50;display:grid;place-items:center;pointer-events:auto;background:rgb(74 58 42 / 0);transition:background .3s var(--out)}
+.sello-new.on{background:rgb(74 58 42 / .3)}
+.sl-card{position:relative;width:min(380px,calc(100% - 32px));padding:34px 30px 26px;border-radius:6px;text-align:center;background:linear-gradient(170deg,#fffaf0 0%,#f6eedd 100%);box-shadow:0 0 0 1.5px var(--line),0 30px 70px rgb(74 58 42 / .35);opacity:0;transform:translateY(10px);transition:opacity .3s var(--out),transform .45s var(--out)}
+.sello-new.on .sl-card{opacity:1;transform:none}
+.sello-new.off .sl-card{opacity:0;transform:translateY(6px)}
+.sello-new.hit .sl-card{animation:slShake .35s ease-out}
+@keyframes slShake{0%{transform:none}25%{transform:translateY(3px) rotate(.4deg)}55%{transform:translateY(-1px) rotate(-.3deg)}100%{transform:none}}
+.sl-stamp{position:relative;width:150px;height:150px;margin:0 auto 14px}
+.sl-stamp img{position:relative;width:100%;height:100%;opacity:0;transform:translateY(-120px) scale(1.9) rotate(-18deg);filter:drop-shadow(0 30px 24px rgb(74 58 42 / .3))}
+.sello-new.on .sl-stamp img{animation:slDrop .62s .2s cubic-bezier(.55,0,.9,.4) forwards}
+.sello-new.hit .sl-stamp img{animation:slLand .4s both}
+@keyframes slDrop{to{opacity:1;transform:translateY(0) scale(1.08) rotate(-7deg)}}
+@keyframes slLand{0%{opacity:1;transform:scale(1.08) rotate(-7deg);filter:drop-shadow(0 2px 2px rgb(74 58 42 / .3))}40%{transform:scale(.94,.9) rotate(-7deg)}100%{opacity:1;transform:scale(1) rotate(-7deg);filter:drop-shadow(0 4px 4px rgb(74 58 42 / .18))}}
+.sl-ink{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px;border-radius:50%;opacity:0;box-shadow:0 0 0 3px var(--sc,#a33d7c)}
+.sello-new.hit .sl-ink{animation:slInk .7s ease-out both}
+@keyframes slInk{0%{opacity:.55;transform:scale(.8)}100%{opacity:0;transform:scale(1.5)}}
+.sello-new.s-o{--sc:#6f8f5a}.sello-new.s-r{--sc:#d9982f}.sello-new.s-j{--sc:#a33d7c}
+.sl-txt>*{opacity:0;transform:translateY(6px);transition:opacity .35s var(--out),transform .4s var(--out)}
+.sello-new.hit .sl-txt>*{opacity:1;transform:none}
+.sello-new.hit .sl-txt>:nth-child(2){transition-delay:.06s}.sello-new.hit .sl-txt>:nth-child(3){transition-delay:.12s}.sello-new.hit .sl-txt>:nth-child(4){transition-delay:.16s}
+.sello-new .sl-txt>button{transition-delay:0s}
+.sello-new:not(.ready) .sl-txt>button{opacity:0;pointer-events:none}
+.sello-new.ready .sl-txt>button{opacity:1;transform:none;transition-delay:0s}
+.sl-k{display:block;margin:0 0 6px;font-family:var(--body);font-weight:700;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--sc)}
+.sl-txt h3{margin:0 0 8px;font-family:var(--display);font-weight:400;font-size:32px;line-height:1.05;color:var(--ink);text-wrap:balance}
+.sl-txt p{margin:0;font-family:var(--body);font-size:16px;font-weight:500;line-height:1.5;color:var(--ink-2);text-wrap:pretty}
+.sl-txt p.how{margin-top:12px;padding-top:12px;border-top:1.5px solid var(--line);font-size:14px;color:var(--ink-3)}
+.sello-new .hud-btn.wide{display:flex;align-items:center;justify-content:center;width:100%;height:48px;margin-top:20px;border:0;border-radius:var(--r-btn,12px);background:var(--ink);color:var(--paper);font-family:var(--display);font-size:19px;box-shadow:0 6px 14px rgb(74 58 42 / .22)}
+.sello-new .hud-btn.wide:focus-visible{outline:2.5px solid var(--gold);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.sello-new.on .sl-stamp img,.sello-new.hit .sl-stamp img{animation:none;opacity:1;transform:rotate(-7deg)}.sello-new.hit .sl-card,.sello-new.hit .sl-ink{animation:none}}
+
+
+/* Las presentaciones con «De acuerdo» no se cierran hasta que termina su animación: el botón sale entonces
+   (y desde ahí también cierran el clic afuera, Enter y Esc) */
+.reveal .rv-card>.hud-btn.wide,.earn2.first .earn-card .hud-btn.wide{transition:opacity .35s var(--out),transform .2s}
+.reveal:not(.ready) .rv-card>.hud-btn.wide,.earn2.first:not(.ready) .earn-card .hud-btn.wide{opacity:0;pointer-events:none}

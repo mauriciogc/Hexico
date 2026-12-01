@@ -649,7 +649,12 @@ export function createHud(root, style, world, cb) {
     setTimeout(() => enqueue(() => showPiece({ img: r.img, tier: 'r', tag: 'Rincón para tu mano', name: r.name, text: 'Ponlo en un hueco de la isla, como loseta.',
       target: () => { freshR.add(r.id); const c = [...hand.querySelectorAll('.card.rincon')].filter(x => x.dataset.r === r.id).pop(); c?.classList.add('fresh'); return c; } })), delay);
   }
-  function showPiece({ img, tier, tag, name, text, first = false, target }) {
+  // joya conectada por primera vez: directa como el oficio ganado, sin botón; se va sola y vuela a «Colección»
+  // (no a la mano: la joya ya está en la isla)
+  function earnJoya(j) {
+    return enqueue(() => showPiece({ img: j.img, tier: 'j', tag: '¡Logro desbloqueado!', name: j.name, text: 'La conectaste por primera vez. Ya es parte de tu isla.', target: () => espB.isConnected ? espB : null }));
+  }
+  function showPiece({ img, tier, tag, name, text, first = false, target, toHand = true }) {
     return new Promise(done => {
       const e = h('div', 'earn2' + (first ? ' first' : ''), `<div class="rv-hexes"><i></i><i></i><i></i></div>
         <div class="earn-card"><img src="${img}" alt=""><span class="tier t-${tier}">${tag}</span>
@@ -657,19 +662,21 @@ export function createHud(root, style, world, cb) {
           ${first ? '<button class="hud-btn wide">De acuerdo</button>' : ''}</div>`);
       ui.appendChild(e);
       requestAnimationFrame(() => e.classList.add('on'));
-      let closed = false;
+      // el oficio nuevo (con botón) no se cierra hasta que la pieza terminó de caer; luego también con clic afuera
+      let closed = false, ready = !first;
+      if (first) setTimeout(() => { ready = true; e.classList.add('ready'); }, 1000);
       const close = () => {
-        if (closed) return; closed = true;
+        if (closed || !ready) return; closed = true;
         removeEventListener('keydown', key, true);
         const from = e.querySelector('.earn-card img').getBoundingClientRect();
-        const card = target?.() || [hand.querySelector('.grp.blds'), hand].find(x => x?.getBoundingClientRect().width);
-        flyImg(img, from, card, 0);
+        const card = toHand && (target?.() || [hand.querySelector('.grp.blds'), hand].find(x => x?.getBoundingClientRect().width));
+        if (card) flyImg(img, from, card, 0);
         if (first && espB.isConnected) { flyImg(img, from, espB, 120); setTimeout(() => { espB.classList.add('news'); }, 700); }
         e.classList.remove('on'); e.classList.add('off');
         setTimeout(() => { e.remove(); done(); }, 650);
       };
       const key = ev => { if (['Enter', 'Escape', ' '].includes(ev.key)) { ev.preventDefault(); ev.stopPropagation(); close(); } };
-      if (first) { addEventListener('keydown', key, true); e.querySelector('button').onclick = close; e.addEventListener('pointerdown', ev => { if (ev.target === e) close(); }); }
+      if (first) { addEventListener('keydown', key, true); e.querySelector('button').onclick = close; e.addEventListener('pointerdown', ev => { if (!ev.target.closest('.earn-card')) close(); }); }
       else setTimeout(close, 1700);
     });
   }
@@ -867,7 +874,7 @@ export function createHud(root, style, world, cb) {
     },
     // hora del ambiente: la interfaz se ajusta para no desentonar (número sin fondo legible, papel más suave de noche)
     setAmbiente(h) { ui.classList.toggle('noche', h.night > .5); ui.classList.toggle('tarde', h.night <= .5 && h.dusk > .5); },
-    log: logMsg, note, noteEvo, setHand, setScore, setRetos, retoDone, tandaDone, preview, popup, banner, earn, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
+    log: logMsg, note, noteEvo, setHand, setScore, setRetos, retoDone, tandaDone, preview, popup, banner, earn, earnRincon, earnJoya, flyToDeck, hideHint, gameOver, showHelp, setEvolutions, tipEvolve, flash, setQuests, questDone, questFailed,
     setUndo(on, redo = false) { undoBtn.classList.toggle('off', !on); redoBtn.classList.toggle('off', !redo); },
     // qué edificios y evoluciones explica la ayuda (los del estado)
     setRules(b, e, pics) { helpBuildings = b; helpEvos = e; if (pics) helpPics = pics; },
