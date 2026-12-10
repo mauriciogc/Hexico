@@ -4,7 +4,7 @@
 // Las imágenes son las portadas reales de los estados (miniaturas.js), que quedan guardadas para el mapa.
 import { ESTADOS, BIOMA } from './estados.js';
 import { ESPECIALES } from './especiales.js';
-import { ABRIR_ESTRELLAS, VECINOS } from './abiertos.js';
+import { VECINOS } from './abiertos.js';
 
 const h = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 const hex = (cx, cy, rr) => [...Array(6)].map((_, i) => { const a = Math.PI / 180 * (60 * i - 30); return `${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`; }).join(' ');
@@ -39,15 +39,21 @@ function miniMapa() {
 const PAGES = [
   {
     kicker: 'Islas · México por estados',
-    title: 'Un país que cabe en 32 islas',
-    text: 'Chinampas que flotan desde hace siete siglos. Pirámides que miden el cielo. Mercados que huelen a cempasúchil y a tortilla recién hecha. México es enorme y diverso, y aquí lo vas armando tú, loseta por loseta.',
-    pic: 'portada', states: ['CDMX'],
+    title: 'México por descubrir',
+    text: [
+      'Hay montañas que cuentan historias, mares que esconden maravillas y pueblos donde el tiempo parece caminar más despacio. Desde los desiertos del norte hasta las selvas del sur, México está lleno de lugares que sorprenden, enamoran y despiertan la curiosidad.',
+      'Hoy tienes la oportunidad de descubrirlo de una manera diferente: construyendo tu propio México, isla por isla, loseta por loseta.',
+    ],
+    pic: 'trio', states: ['CDMX', 'BCS', 'HGO'],
   },
   {
     kicker: 'Nuestras raíces',
-    title: 'Cada isla cuenta de dónde venimos',
-    text: 'Cada estado es una isla con lo suyo: sus cultivos, sus oficios, su gente y sus lugares de orgullo, de Chichén Itzá a Monte Albán y de El Tajín al Ángel de la Independencia. Cada pieza que juntas te dice qué es y por qué es de ahí.',
-    pic: 'trio', states: ['YUC', 'OAX', 'VER'],
+    title: 'Lo que nos hace México',
+    text: [
+      'Somos las manos que trabajan la tierra, los sabores que nos recuerdan a casa y las tradiciones que pasan de abuelos a nietos. Somos las pirámides que resistieron al tiempo, los pueblos llenos de color y las historias que aún tenemos por descubrir.',
+      'Cada pieza que consigas guarda algo verdadero de nuestra tierra. Porque conocer México es también descubrir nuestras raíces, entender nuestra historia y encontrar nuevas razones para sentirnos orgullosos de ella.',
+    ],
+    pic: 'trio', states: ['YUC', 'CHIH', 'PUE:pue_popo'],
   },
   {
     kicker: 'Cómo se juega',
@@ -61,14 +67,19 @@ const PAGES = [
   },
   {
     kicker: 'Tu camino por México',
-    title: 'Empiezas en la Ciudad de México',
-    text: `Cada isla da hasta tres estrellas. Junta ${ABRIR_ESTRELLAS} en un estado y abre otro que lo toque en el mapa, el que tú quieras. Así recorres el país a tu ritmo, de vecino en vecino.`,
+    title: 'Tu aventura empieza aquí',
+    text: [
+      'Tu aventura comienza en la Ciudad de México, pero el destino lo decides tú. Cada isla que construyas podrá darte hasta tres estrellas. Reúne tres estrellas en un estado y podrás desbloquear cualquiera de sus vecinos en el mapa.',
+      '¿Rumbo al norte, hacia las costas o entre las montañas del sur? No hay un único camino para descubrir México.',
+      'Tú eliges hacia dónde ir, qué maravillas descubrir y cómo escribir tu propia aventura.',
+      '32 islas te esperan. ¿Hasta dónde llegarás?',
+    ],
     pic: 'ruta',
   },
   {
-    kicker: 'Antes de salir',
-    title: '¿Te enseño a jugar?',
-    text: 'Una isla de práctica, paso a paso. Son unos minutos y la puedes repetir cuando quieras desde Ajustes.',
+    kicker: 'Antes de partir',
+    title: '¿Listo para la aventura?',
+    text: 'Construye tu primera isla y aprende a jugar paso a paso. Solo te tomará unos minutos y podrás repetir el tutorial cuando quieras desde Ajustes.',
     last: true,
   },
 ];
@@ -85,11 +96,13 @@ export function showIntro(host, { onTutorial, onSkip } = {}) {
 
   // portadas reales (se hacen una vez y se guardan; mientras, un cuadro de papel)
   // las portadas ya hechas (img/portadas); si falta el archivo, se dibuja al momento sin guardarla
+  // 'PUE:pue_popo' = portada con esa joya al centro (img/portadas/pue_popo.webp)
+  const src = k => `img/portadas/${(k.split(':')[1] || k).toLowerCase()}.webp`;
   const fill = async (el, k) => {
-    const im = new Image(); im.alt = ''; im.src = `img/portadas/${k.toLowerCase()}.webp`;
+    const im = new Image(); im.alt = ''; im.src = src(k);
     try { await im.decode(); }
     catch {
-      try { const { portada } = await import('./miniaturas.js'); im.src = (await portada(ESPECIALES[k].pro.map(j => j.model))).url; await im.decode(); } catch { return; }
+      try { const { portada } = await import('./miniaturas.js'); const [e, c] = k.split(':'), ids = ESPECIALES[e].pro.map(j => j.id); im.src = (await portada(c ? [c, ...ids.filter(x => x !== c)] : ids)).url; await im.decode(); } catch { return; }
     }
     if (!el.isConnected) return;
     el.prepend(im); el.classList.add('ready');
@@ -102,12 +115,12 @@ export function showIntro(host, { onTutorial, onSkip } = {}) {
     bg.querySelector('[data-back]').style.visibility = i ? '' : 'hidden';
     bg.querySelector('.intro-go').style.visibility = P.last ? 'hidden' : '';
     txt.innerHTML = `<p class="intro-k">${P.kicker}</p><h1>${P.title}</h1>
-      ${P.text ? `<p class="intro-p">${P.text}</p>` : ''}
-      ${P.last ? `<div class="intro-end"><button class="mp-btn" data-tuto>Jugar el tutorial</button><button class="intro-link strong" data-cdmx>Me lo salto: ir a la Ciudad de México</button></div>` : ''}`;
+      ${P.text ? [].concat(P.text).map(t => `<p class="intro-p">${t}</p>`).join('') : ''}
+      ${P.last ? `<div class="intro-end"><button class="mp-btn" data-tuto>Aprender a jugar</button><button class="intro-link strong" data-cdmx>Ir directo a la Ciudad de México</button></div>` : ''}`;
     pic.className = 'intro-pic' + (P.pic ? ' ' + P.pic : P.rows ? ' rows' : ' none');
     if (P.rows) pic.innerHTML = `<ul class="intro-rows">${P.rows.map(([k, t, d]) => `<li>${PIC[k]}<div><b>${t}</b><span>${d}</span></div></li>`).join('')}</ul>`;
     if (P.pic === 'portada') { pic.innerHTML = `<figure class="shot"><figcaption>${nombre(P.states[0])}</figcaption></figure>`; fill(pic.querySelector('.shot'), P.states[0]); }
-    else if (P.pic === 'trio') { pic.innerHTML = P.states.map(k => `<figure class="shot"><figcaption>${nombre(k)}</figcaption></figure>`).join(''); pic.querySelectorAll('.shot').forEach((el, j) => fill(el, P.states[j])); }
+    else if (P.pic === 'trio') { pic.innerHTML = P.states.map(k => `<figure class="shot"><figcaption>${nombre(k.split(':')[0])}</figcaption></figure>`).join(''); pic.querySelectorAll('.shot').forEach((el, j) => fill(el, P.states[j])); }
     else if (P.pic === 'ruta') pic.innerHTML = `<figure class="shot map">${miniMapa()}</figure>`;
     else if (!P.rows) pic.innerHTML = '';
     bg.dataset.dir = dir > 0 ? 'f' : 'b';
@@ -134,7 +147,7 @@ export function showIntro(host, { onTutorial, onSkip } = {}) {
   bg.querySelector('[data-back]').onclick = () => go(-1);
   bg.querySelector('[data-skip]').onclick = () => { i = PAGES.length - 1; show(1); };
   show();
-  // las fotos de la página 2 se van bajando desde ya, para que estén listas al llegar
-  PAGES[1].states.forEach(k => { new Image().src = `img/portadas/${k.toLowerCase()}.webp`; });
+  // las fotos se van bajando desde ya, para que estén listas al llegar
+  PAGES.forEach(P => (P.states || []).forEach(k => { new Image().src = src(k); }));
   return { close };
 }

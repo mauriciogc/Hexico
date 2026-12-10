@@ -1,10 +1,4 @@
-// Modelos de los estados para la isla, la Colección y las piezas grandes (29 nov: todos los estados abiertos).
-// Cada archivo de estado se registra solo al importarse (estados-todos.js los trae todos); Edo. de México y Morelos
-// tienen su propia fábrica y aquí se registran con su clave («mex.floresTile», «mor.tepozteco»).
+// Modelos de una loseta de los estados que aún no están hechos a mano (la receta de grandes.js los agranda).
+// CDMX, Edo. de México, Morelos, Puebla, Tlaxcala, Hidalgo, Querétaro, Guanajuato, Michoacán, Guerrero, Oaxaca, Veracruz, Yucatán y Quintana Roo ya no tienen: todo está en su archivo (cdmx.js, mex.js…).
 import './estados-todos.js';
-import { registrar } from './estados-modelos.js';
-import { mexModels } from './mex.js';
-import { morModels } from './mor.js';
-registrar('mex', mexModels);
-registrar('mor', morModels);
 export { estadosModels } from './estados-modelos.js';

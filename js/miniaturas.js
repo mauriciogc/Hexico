@@ -1,9 +1,8 @@
-// Miniaturas de piezas sin tener la isla abierta (para la portada de cada estado en el mapa).
-// Un renderizador chico y aparte; las imágenes se guardan en el navegador para no volver a hacerlas.
+// Portada de cada estado para el mapa, sin tener la isla abierta: sus joyas grandes juntas.
+// Un renderizador aparte; las imágenes ya hechas viven en img/portadas (tools/portadas.mjs).
 import * as THREE from '../vendor/three.module.min.js';
 import { STYLES } from './styles.js';
-import { buildTileOrganic, setGround, makeLandMaterial, makeWaterMaterial, buildBuilding } from './models.js';
-import { BUILDINGS } from './engine.js';
+import { buildTileOrganic, setGround, makeLandMaterial, makeWaterMaterial } from './models.js';
 
 let R = null;
 function setup() {
@@ -33,58 +32,28 @@ function setup() {
   return R;
 }
 
-let models = null;
-// devuelve una imagen (data URL) de un modelo de estado; key = nombre del modelo, o «b:oficio» = el oficio
-// parado sobre una loseta de su terreno (como en la Colección)
-export async function miniatura(key) {
-  const { renderer, scene, cam, ctx } = setup();
-  if (!models) {
-    const [{ cdmxModels }, { otrosModels }, { estadosModels }] = await Promise.all([import('./cdmx.js'), import('./bld-otros.js'), import('./piezas-estados.js')]);
-    models = { ...otrosModels(ctx), ...cdmxModels(ctx), ...estadosModels(ctx) };
-  }
-  let g;
-  if (key.startsWith('b:')) {
-    const type = key.slice(2), B = BUILDINGS[type]; if (!B) return '';
-    const t = B.rules.find(r => r.t)?.t || B.rules.find(r => r.touch)?.touch || 'town';
-    g = ctx.tile(Array(6).fill(t), 991); setGround(null);
-    const b = buildBuilding(type, R.style, R.mats, 3); b.scale.setScalar(1.3); g.add(b);
-  } else {
-    const fn = models[key];
-    if (!fn) return '';
-    g = fn(7); setGround(null);
-  }
-  scene.add(g); renderer.render(scene, cam);
-  const url = renderer.domElement.toDataURL('image/webp', .85);
-  scene.remove(g); g.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
-  return url;
-}
-
-// Portada de un estado: sus primeras joyas juntas como una islita que llena el cuadro (banda de 12 losetas,
+// Portada de un estado: sus primeras joyas grandes juntas como una islita que llena el cuadro (la primera al centro,
 // recortada por la cámara), vista fija, todas a color y con la misma línea de tinta del juego.
 import { createInk } from './ink.js';
-const CELLS = [];
-for (let q = -3; q <= 3; q++) for (const k of (q % 2 ? [-1.5, -.5, .5, 1.5] : [-1, 0, 1])) CELLS.push([q, k - q / 2]);
 // Portadas (29 nov): ya NO se guardan en el navegador (llenaban el localStorage y la partida dejaba de guardarse).
 // El juego usa los archivos ya hechos en img/portadas/<estado>.webp (tools/portadas.mjs los genera con esta misma
 // función); solo si falta el archivo se dibuja al momento.
 export const portadaUrl = k => `img/portadas/${k.toLowerCase()}.webp`;
-export async function portada(keys) {
+export async function portada(ids) {
   const { renderer, scene, ctx } = setup();
-  if (!models) {
-    const [{ cdmxModels }, { otrosModels }, { estadosModels }] = await Promise.all([import('./cdmx.js'), import('./bld-otros.js'), import('./piezas-estados.js')]);
-    models = { ...otrosModels(ctx), ...cdmxModels(ctx), ...estadosModels(ctx) };
-  }
-  const W = 960, H = 568, root = new THREE.Group();
-  // las del centro primero (las más vistosas quedan al frente y al centro)
-  const order = CELLS.map(([q, r]) => ({ q, r, x: 1.5 * q, z: Math.sqrt(3) * (r + q / 2) })).sort((a, b) => Math.hypot(a.x, (a.z - .87) * 1.4) - Math.hypot(b.x, (b.z - .87) * 1.4));
-  order.forEach((c, i) => {
-    const fn = models[keys[i % keys.length]]; if (!fn) return;
-    const g = fn(7 + i); setGround(null);
-    g.position.set(c.x, 0, c.z);
+  const [{ grandesModels, GRANDE_OF }, { sidesNb }] = await Promise.all([import('./grandes.js'), import('./engine.js')]);
+  const G = grandesModels(ctx), W = 960, H = 568, root = new THREE.Group();
+  // la primera joya al centro y las siguientes en las flores de alrededor (las flores de 7 embonan así)
+  const AT = [[0, 0], [-1, 3], [2, 1], [-3, 2], [1, -3], [3, -2], [-2, -1]];
+  const list = ids.filter(id => GRANDE_OF[id] && G[GRANDE_OF[id]]);
+  AT.forEach(([q, r], i) => {
+    if (!list.length) return;
+    const g = G[GRANDE_OF[list[i % list.length]]].make(sidesNb(list[i % list.length])); setGround(null);
+    g.position.set(1.5 * q, 0, Math.sqrt(3) * (r + q / 2));
     root.add(g);
   });
   const cam = new THREE.PerspectiveCamera(20, W / H, .5, 60);
-  const ph = .98, th = .3, d = 7.4, cz = .87;
+  const ph = .98, th = .3, d = 11, cz = .87;
   cam.position.set(Math.sin(th) * Math.cos(ph) * d, Math.sin(ph) * d, cz + Math.cos(th) * Math.cos(ph) * d);
   cam.lookAt(0, .35, cz - .35); cam.updateMatrixWorld();
   renderer.setSize(W, H); renderer.setPixelRatio(1);

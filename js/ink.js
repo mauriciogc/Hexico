@@ -37,16 +37,19 @@ export function createInk(renderer, scene, camera, style, uniforms) {
           for (int i = 0; i < 4; i++) {
             float d = lin(texture2D(tDepth, vUv + offs[i]).x);
             e = max(e, smoothstep(uDepth, uDepth * 2., (d - d0) / d0));
-            vec3 n = texture2D(tNormal, vUv + offs[i]).xyz;
-            e = max(e, smoothstep(uNormal, uNormal * 1.6, distance(n, n0)));
+            ${o.silhouette ? '' : `vec3 n = texture2D(tNormal, vUv + offs[i]).xyz;
+            e = max(e, smoothstep(uNormal, uNormal * 1.6, distance(n, n0)));`}
           }
           e *= 1. - smoothstep(30., 55., d0) * .7;
           vec3 base = c.a > .001 ? c.rgb / c.a : vec3(0.);
           float a = max(c.a, e * .9);
-          vec3 col = mix(base, uInk, a > .001 ? (e * .9) / a : 0.);
+          // tint: la línea es un tono oscuro de lo que rodea (verde oscuro en el pasto, terracota en techos)
+          vec3 inkC = ${o.tint ? `mix(base * ${o.tint.toFixed(2)}, uInk, .25)` : 'uInk'};
+          vec3 col = mix(base, inkC, a > .001 ? (e * .9) / a : 0.);
           gl_FragColor = vec4(col, a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
+          ${o.filter || ''}
           gl_FragColor.rgb *= gl_FragColor.a;
         }`,
       depthTest: false, depthWrite: false, transparent: false, blending: THREE.NoBlending, // el color ya viene premultiplicado
@@ -58,12 +61,15 @@ export function createInk(renderer, scene, camera, style, uniforms) {
       resize(w, h) { rtColor.setSize(w, h); rtNormal.setSize(w, h); quad.material.uniforms.uRes.value.set(w, h); quad.material.uniforms.uThick.value = o.thick * renderer.getPixelRatio(); },
       render() {
         renderer.setRenderTarget(rtColor); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera);
-        hidden.length = 0;
-        scene.traverse(ob => { if (ob.userData.noOutline && ob.visible) { ob.visible = false; hidden.push(ob); } });
-        const fog = scene.fog; scene.fog = null; scene.overrideMaterial = normalMat;
-        renderer.setRenderTarget(rtNormal); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(scene, camera);
-        scene.overrideMaterial = null; scene.fog = fog;
-        hidden.forEach(ob => { ob.visible = true; });
+        // silhouette: solo contorno por profundidad, sin la pasada de normales (la más cara)
+        if (!o.silhouette) {
+          hidden.length = 0;
+          scene.traverse(ob => { if (ob.userData.noOutline && ob.visible) { ob.visible = false; hidden.push(ob); } });
+          const fog = scene.fog; scene.fog = null; scene.overrideMaterial = normalMat;
+          renderer.setRenderTarget(rtNormal); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(scene, camera);
+          scene.overrideMaterial = null; scene.fog = fog;
+          hidden.forEach(ob => { ob.visible = true; });
+        }
         renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 0); renderer.clear();
         renderer.render(postScene, postCam);
       },

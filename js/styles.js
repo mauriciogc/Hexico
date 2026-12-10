@@ -88,7 +88,10 @@ export const STYLES = {
   paper: {
     name: 'Acuarela',
     flat: false, toon: true, organic: true, paint: true,
-    outline: { ink: '#3b3a2e', thick: 1.05, depth: .016, normal: .45 },
+    // 4 dic (elegido en dev/estilos.html?v=barato, opción 4): tonos fundidos (no se marcan las caras) y tinta
+    // solo en siluetas (sin la pasada de normales: la mitad de costo) en un tono oscuro de lo que rodea
+    toonSoft: true,
+    outline: { ink: '#3b3a2e', thick: 1.05, depth: .016, normal: .45, silhouette: true, tint: .42 },
     depth: .42, slab: .09, gap: 1.0,
     camPhi: .56, camDist: .86,
     bg: '#efe3cf',

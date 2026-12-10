@@ -58,10 +58,10 @@ export function createMap(root, gameEl) {
   // mapa (con 32 estados sería ruido): el avance va en la tarjeta. El escogido sube y lleva un aro de tinta.
   function drawMap() {
     let html = `<text class="sea" x="452" y="190">Golfo de México</text><text class="sea" x="28" y="352">Océano Pacífico</text>`;
-    // el escogido al final, para que su aro quede encima
-    // encima: los que se pueden abrir y al final el escogido
-    const lvl = k => (k === selected) * 2 + (!abierto(k) && puedeAbrir(k));
-    const order = [...ESTADOS].sort((a, b) => lvl(a[0]) - lvl(b[0]));
+    // por filas (de atrás hacia adelante: cada fila tapa el canto de la de arriba) y el escogido al final,
+    // para que su aro quede encima. 4 dic: los que se pueden abrir ya no van encima (su canto tapaba al
+    // abierto de abajo y lo mandaba al fondo)
+    const order = [...ESTADOS].sort((a, b) => (a[0] === selected) - (b[0] === selected) || a[3] - b[3] || a[2] - b[2]);
     for (const [k, , col, row, bio] of order) {
       const cx = 60 + col * W, cy = 58 + row * R * 1.5, open = abierto(k), can = !open && puedeAbrir(k);
       html += `<g class="st${open ? ' open' : can ? ' lock can' : ' lock'}${k === selected ? ' sel' : ''}" style="--c:${BIOMA[bio] || '#bfdc8f'}" data-k="${k}" tabindex="0" role="button" aria-label="${nombre(k)}${open ? '' : can ? ', lo puedes abrir' : ', cerrado'}">
@@ -76,7 +76,7 @@ export function createMap(root, gameEl) {
     // leyenda: los tres estados con hexágonos como los del mapa; si hay llaves, una pastilla dorada encima
     const n = llaves();
     const sw = cls => `<svg viewBox="0 0 20 18" class="lg ${cls}"><polygon points="${hex(10, 9, 7.6)}"/></svg>`;
-    legend.innerHTML = `${n ? `<button class="mp-keys" data-keys>Puedes abrir ${n === 1 ? 'un estado' : n + ' estados'}</button>` : ''}
+    legend.innerHTML = `${n ? `<button class="mp-keys" data-keys><span class="t"><small>Estados nuevos</small><b>Puedes abrir ${n === 1 ? 'uno' : n}</b></span><span class="go">Escoger</span></button>` : ''}
       <ul><li>${sw('open')}Abierto</li><li>${sw('can')}Lo puedes abrir</li><li>${sw('lock')}Cerrado</li></ul>`;
     legend.classList.toggle('has', !!n);
     legend.querySelector('[data-keys]')?.addEventListener('click', () => escoger());
@@ -105,7 +105,7 @@ export function createMap(root, gameEl) {
     try { await im.decode(); }
     catch {
       const { portada } = await import('./miniaturas.js');
-      im.src = (await portada(ESPECIALES[k].pro.map(j => j.model))).url;
+      im.src = (await portada(ESPECIALES[k].pro.map(j => j.id))).url;
       await im.decode().catch(() => {});
     }
     if (!el.isConnected) return;

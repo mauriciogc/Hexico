@@ -238,7 +238,7 @@ export const PIECES = { ...RINCONES, ...JOYAS };
 export const FLOWER = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 export const TRI = [[0, 0], [1, 0], [0, 1]];
 for (const id of Object.keys(JOYAS)) JOYAS[id].cells = FLOWER; // todas las joyas de CDMX: 7
-for (const id of ['calle', 'vecindad', 'avenida', 'glorieta', 'tianguis', 'pulqueria', 'jardin', 'metro', 'mercadoFlores', 'trajinera', 'kiosko',
+for (const id of ['calle', 'vecindad', 'avenida', 'glorieta', 'tianguis', 'pulqueria', 'jardin', 'metro', 'mercadoFlores', 'trajinera', 'kiosko', 'mercado',
   'vainilla', 'beneficio', 'fandango', 'pesca', 'cebu', 'naranjal', 'henequen', 'meliponas', 'hamacas', 'solar', 'cochinita', 'habanero']) RINCONES[id].cells = TRI; // y los de Veracruz (29 nov) // rincones de CDMX: 3 (el kiosko también, 28 nov)
 const NONE6 = A6('x'); // orillas de una pieza grande por dentro: ningún terreno
 // tramos de cada pieza grande: el terreno de su lado k (en su marco, sin girar). Sin entrada: sus edges; las joyas
@@ -882,40 +882,17 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   // ---------- guardar y seguir: la partida entera en datos simples (para localStorage) ----------
   function save() {
-    return { v: 1, qv: 4, seed, state, forma, tiles: [...g.tiles.values()], hand: g.hand, buildingHand: g.buildingHand, nextId, rand: rand.state(), history: history.slice(-5), /* 29 nov: cada foto copia toda la isla (y las sierras): con 15 el guardado llenaba el localStorage y dejaba de guardar */ ...Object.fromEntries(SCALARS.map(k => [k, g[k]])) };
+    return { v: 2, seed, state, forma, tiles: [...g.tiles.values()], hand: g.hand, buildingHand: g.buildingHand, nextId, rand: rand.state(), history: history.slice(-5), /* 29 nov: cada foto copia toda la isla (y las sierras): con 15 el guardado llenaba el localStorage y dejaba de guardar */ ...Object.fromEntries(SCALARS.map(k => [k, g[k]])) };
   }
+  // (30 nov) sin conversiones de guardados viejos: una partida de otra versión no se carga y la isla empieza de cero
   function load(d) {
-    if (!d || d.v !== 1 || d.seed !== seed || d.state !== state) return false;
+    if (!d || d.v !== 2 || d.seed !== seed || d.state !== state) return false;
     g.tiles.clear();
     for (const t of d.tiles) g.tiles.set(key(t.q, t.r), t);
-    // piezas grandes guardadas cuando sus orillas eran neutrales: toman sus tramos
-    for (const t of d.tiles) if (t.multi && t.cells && t.edges.every(e => e === 'x')) { const pe = pieceEdges(t.rincon, t.q, t.r, t.rot || 0); for (const [k, e] of pe) { const c = g.tiles.get(k); if (c) c.edges = e; } }
     g.hand = d.hand; g.buildingHand = d.buildingHand; nextId = d.nextId; rand.state(d.rand);
-    // sierras guardadas antes de que se escondieran: escondidas, salvo las que la isla ya toca
-    if ([...g.tiles.values()].some(t => t.sierra && !t.coast && t.hidden === undefined)) { for (const t of g.tiles.values()) if (t.sierra && !t.coast) t.hidden = true; revealSierras(); }
-    // guardadas antes de las sierras: se les ponen (donde no haya nada)
-    if (opts.sierras !== false && ![...g.tiles.values()].some(t => t.coast)) addCoast();
-    if (opts.sierras !== false && ![...g.tiles.values()].some(t => t.sierra && !t.coast)) { const rs = rng(seed * 23 + 9); for (const t of sierraTiles(state, rs)) if (!g.tiles.has(key(t.q, t.r))) g.tiles.set(key(t.q, t.r), { ...t, id: nextId++, seed: 1 + Math.floor(rs() * 1e6), building: null }); }
-    // partidas guardadas con una versión anterior: lo que no traen toma su valor de inicio
     for (const k of SCALARS) if (d[k] !== undefined) g[k] = d[k];
-    // guardados con una sola joya escondida
-    g.forma = d.forma || 'llano'; // guardadas antes de las formas: empezaron en un llano
-    if (d.joyaSpot && !d.joyaSpots) { g.joyaSpots = [d.joyaSpot]; g.joyaCount = 1; }
-    // joyas escondidas guardadas antes de las piezas grandes: si su huella ya no cabe, vuelven a la fila y
-    // salen después donde quepan
-    const bad = g.joyaSpots.filter(j => isMulti(j.id) && pieceCells(j.id, j.q, j.r).some(c => g.tiles.has(key(c.q, c.r))));
-    if (bad.length) { g.joyaSpots = g.joyaSpots.filter(j => !bad.includes(j)); g.joyaCount = Math.max(0, g.joyaCount - bad.length); }
-    // guardadas con otro tamaño de tanda: sale la tanda nueva
-    if (g.retos.length !== RETOS_N) { g.retos = []; g.tanda = 0; g.retosHechos = 0; newTanda(); checkRetos(); g.retosJust = []; g.tandaJust = 0; }
-    if (d.joyaGot && !d.joyaSpots) g.joyaCount = 1;
-    // encargos guardados cuando se medían en orillas: se pasan a losetas
-    // (qv 2 los midió en losetas un rato: se regresan a orillas; sin qv ya venían en orillas)
-    // encargos guardados con otra medida: se pasan a uniones (qv 2 = losetas, sin qv o qv 3 = orillas)
-    const toLinks = n => d.qv === 2 ? Math.round(n * 1.5) : Math.max(4, Math.round(n * .375));
-    if (d.qv !== 4) for (const t of [...g.tiles.values(), ...g.hand.filter(Boolean)]) if (t.quest) t.quest = { ...t.quest, n: toLinks(t.quest.n) };
+    g.forma = d.forma;
     history.length = 0; history.push(...(d.history || []));
-    refill(); // guardadas con el bug de los huecos
-    if (g.over && g.hand.some(Boolean)) g.over = false;
     return true;
   }
 
@@ -1512,7 +1489,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   function previewBuilding(type, q, r) {
     const t = tileAt(q, r);
-    if (!t || t.building || t.rincon || t.fixed) return null;
+    if (!t || t.building || t.rincon || t.fixed || t.wild || t.hidden) return null;
     const before = buildingPoints();
     t.building = type;
     const after = buildingPoints();
@@ -1522,7 +1499,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   // las evoluciones que abriría poner este oficio aquí (las de sus vecinas), juntas por clase: «Pradera en flor ×3»
   function previewBuildingEvos(type, q, r) {
     const t = tileAt(q, r);
-    if (!t || t.building || t.rincon || t.fixed) return [];
+    if (!t || t.building || t.rincon || t.fixed || t.wild || t.hidden) return [];
     const before = choices();
     t.building = type;
     const now = choices().filter(e => !before.some(b => b.id === e.id));
@@ -1533,7 +1510,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   }
   function placeBuilding(index, q, r) {
     const type = g.buildingHand[index], t = tileAt(q, r);
-    if (!type || !t || t.building || t.rincon || t.fixed) return null;
+    if (!type || !t || t.building || t.rincon || t.fixed || t.wild || t.hidden) return null; // ni en parajes escondidos
     snapshot();
     const before = new Map([...g.tiles.values()].filter(t => t.building || t.rincon).map(t => [key(t.q, t.r), buildingScore(t)]));
     t.building = type;

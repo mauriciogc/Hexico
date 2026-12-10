@@ -157,16 +157,22 @@ export class Builder {
 // Material de todo lo fijo: colores por vértice y viento para árboles y trigo.
 // Escalones de luz para el estilo ilustrado (tonos planos de caricatura).
 let toonGrad = null;
-function toonGradient() {
-  if (toonGrad) return toonGrad;
-  toonGrad = new THREE.DataTexture(new Uint8Array([150, 150, 150, 255, 205, 205, 205, 255, 255, 255, 255, 255]), 3, 1);
-  toonGrad.minFilter = toonGrad.magFilter = THREE.NearestFilter; toonGrad.needsUpdate = true;
-  return toonGrad;
+const toonGrads = {};
+// steps = tonos de la luz (0-255) de sombra a sol; por omisión los 3 de siempre
+// soft = los tonos se funden en vez de cortar (se marcan menos las caras)
+function toonGradient(steps = [150, 205, 255], soft = false) {
+  const k = steps.join() + (soft ? 's' : ''); if (toonGrads[k]) return toonGrads[k];
+  const t = new THREE.DataTexture(new Uint8Array(steps.flatMap(v => [v, v, v, 255])), steps.length, 1);
+  t.minFilter = t.magFilter = soft ? THREE.LinearFilter : THREE.NearestFilter; t.needsUpdate = true;
+  return toonGrads[k] = t;
 }
 export function makeLandMaterial(style, uniforms, extra = {}) {
+  // style.toonSteps = tonos del toon; style.toonSoft = tonos fundidos; style.facet = caras planas; style.rough = brillo (plastilina); style.clearcoat = barniz; style.landFrag = GLSL extra sobre el color
   const m = style.toon
-    ? new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient(), ...extra })
-    : new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: style.flat, roughness: .86, metalness: 0, ...extra });
+    ? new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient(style.toonSteps, style.toonSoft), ...extra })
+    : style.clearcoat
+      ? new THREE.MeshPhysicalMaterial({ vertexColors: true, flatShading: style.facet, roughness: style.rough ?? .86, metalness: 0, clearcoat: style.clearcoat, clearcoatRoughness: style.clearcoatRough ?? .3, ...extra })
+      : new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: style.flat || style.facet, roughness: style.rough ?? .86, metalness: 0, ...extra });
   m.onBeforeCompile = sh => {
     sh.uniforms.uTime = uniforms.uTime;
     // noche: lo marcado (ventanas, faroles) se prende con luz cálida (uNight 0-1)
@@ -184,6 +190,7 @@ export function makeLandMaterial(style, uniforms, extra = {}) {
           float big = sin(vPW.x * 2.1 + vPW.z * 1.3) * sin(vPW.z * 1.7 - vPW.x * .6);
           diffuseColor.rgb *= .94 + .06 * st + .05 * (gr - .5) + .05 * big;`);
     }
+    if (style.landFrag) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + style.landFrag);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aSway;\nuniform float uTime;')
       .replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
@@ -197,7 +204,7 @@ export function makeLandMaterial(style, uniforms, extra = {}) {
 // Agua de las losetas: brillitos que se mueven.
 export function makeWaterMaterial(style, uniforms) {
   const m = style.toon
-    ? new THREE.MeshToonMaterial({ color: style.water.color, vertexColors: true, transparent: true, opacity: style.water.opacity, gradientMap: toonGradient() })
+    ? new THREE.MeshToonMaterial({ color: style.water.color, vertexColors: true, transparent: true, opacity: style.water.opacity, gradientMap: toonGradient(style.toonSteps, style.toonSoft) })
     : new THREE.MeshStandardMaterial({ color: style.water.color, vertexColors: true, transparent: true, opacity: style.water.opacity, roughness: .18, metalness: .05 });
   m.onBeforeCompile = sh => {
     sh.uniforms.uTime = uniforms.uTime;

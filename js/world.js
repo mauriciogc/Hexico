@@ -18,7 +18,8 @@ export function createWorld(container, style) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: !style.sea });
   // Calidad por escalones: resolución y tamaño de sombra. Si la compu no aguanta ~45 cuadros por segundo,
   // baja sola (nunca sube, para no parpadear).
-  const PR = [Math.min(2, devicePixelRatio), Math.min(1.6, devicePixelRatio), Math.min(1.3, devicePixelRatio), 1];
+  // style.pixel = N: se dibuja a 1/N de resolución y se agranda sin suavizar (pixel art)
+  const PR = style.pixel ? [1 / style.pixel] : [Math.min(2, devicePixelRatio), Math.min(1.6, devicePixelRatio), Math.min(1.3, devicePixelRatio), 1];
   const quality = { level: 0 };
   renderer.setPixelRatio(PR[quality.level]);
   renderer.shadowMap.enabled = true;
@@ -28,6 +29,7 @@ export function createWorld(container, style) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.info.autoReset = false; // contamos el cuadro completo (con la tinta son varias pasadas)
   container.prepend(renderer.domElement);
+  if (style.pixel) renderer.domElement.style.imageRendering = 'pixelated';
 
   const scene = new THREE.Scene();
   if (style.sea) scene.background = new THREE.Color(style.bg);
@@ -798,7 +800,7 @@ export function createWorld(container, style) {
   }
 
   // ---------- encuadre ----------
-  const frame = { cx: 0, cz: 0, ext: 1 };
+  const frame = { cx: 0, cz: 0, ext: 1, sx: 0, sz: 0, sExt: 1 };
   const cam = { theta: .0, phi: style.camPhi ?? .78, zoom: 1, tx: 0, tz: 0, dist: 10, px: 0, pz: 0 };
   function refreshFrame() {
     let sx = 0, sz = 0, n = 0;
@@ -819,6 +821,11 @@ export function createWorld(container, style) {
     // lo escondido que ya se ve (solo sale a 5 casillas o menos de la isla)
     for (const h of hiddenGs.values()) ext = Math.max(ext, Math.hypot(h.g.position.x - frame.cx, h.g.position.z - frame.cz) + 1);
     frame.ext = ext;
+    // la sombra solo hace falta sobre las losetas puestas (no sobre joyas escondidas ni lo que se ve a lo lejos)
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const t of tiles.values()) if (!t.t?.sierra) { const p = hexToWorld(t.q, t.r); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+    if (x0 === Infinity) x0 = x1 = z0 = z1 = 0;
+    frame.sx = (x0 + x1) / 2; frame.sz = (z0 + z1) / 2; frame.sExt = Math.max(x1 - x0, z1 - z0) / 2 + 1;
     const sr = ext + 3;
     Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, near: .5, far: 60 });
     sun.shadow.camera.updateProjectionMatrix();
@@ -973,8 +980,16 @@ export function createWorld(container, style) {
     const lift = cam.dist * (joyaGs.size ? .13 : .07), ox = Math.sin(cam.theta) * lift, oz = Math.cos(cam.theta) * lift;
     camera.position.set(cam.tx + ox + cam.dist * Math.cos(cam.phi) * Math.sin(cam.theta), cam.dist * Math.sin(cam.phi), cam.tz + oz + cam.dist * Math.cos(cam.phi) * Math.cos(cam.theta));
     camera.lookAt(cam.tx + ox, 0, cam.tz + oz);
-    sun.position.set(cam.tx + style.sun.pos[0], style.sun.pos[1], cam.tz + style.sun.pos[2]);
-    sun.target.position.set(cam.tx, 0, cam.tz);
+    // 4 dic: la sombra cubre solo lo que se ve (no toda la isla): de cerca sale tan nítida como en el catálogo.
+    // Tamaño en escalones de 1 y centro pegado a la rejilla de pixeles de la sombra, para que no tiemble.
+    // (lo que se ve en el piso llega más lejos hacia el fondo que hacia el frente: el centro va un poco adelante)
+    const srMax = Math.ceil(Math.min(frame.sExt + 1.5, frame.ext + 3)), sr = Math.min(srMax, Math.max(4, Math.ceil(cam.dist * .8 + 1)));
+    const sc = sun.shadow.camera;
+    if (sc.right !== sr) { Object.assign(sc, { left: -sr, right: sr, top: sr, bottom: -sr }); sc.updateProjectionMatrix(); }
+    const texel = 2 * sr / sun.shadow.mapSize.x, snap = v => Math.round(v / texel) * texel, fw = cam.dist * .3;
+    const sx = sr >= srMax ? frame.sx : snap(cam.tx + ox - Math.sin(cam.theta) * fw), sz = sr >= srMax ? frame.sz : snap(cam.tz + oz - Math.cos(cam.theta) * fw);
+    sun.position.set(sx + style.sun.pos[0], style.sun.pos[1], sz + style.sun.pos[2]);
+    sun.target.position.set(sx, 0, sz);
     // fantasma
     if (ghost.group.visible && ghost.cell) {
       const g = ghost.group;
@@ -1105,6 +1120,9 @@ export function createWorld(container, style) {
     // guardar y regresar la cámara (la evolución nueva se acerca a la loseta y luego vuelve a donde estabas)
     camState() { return { px: cam.px, pz: cam.pz, zoom: cam.zoom }; },
     setCam(c) { if (c) { cam.px = c.px; cam.pz = c.pz; cam.zoom = c.zoom; meter.lastActive = time; } },
+    // la cámara completa, con giro e inclinación (dev/estilos.html mueve varias islas juntas)
+    camAll() { return { ...cam }; },
+    setCamAll(c) { Object.assign(cam, c); meter.lastActive = time; },
     // ir a una pieza (lista «En tu isla»): la cámara viaja a su centro y se acerca a ~d de distancia
     focus(cells, d = 8) {
       let x = 0, z = 0; for (const [q, r] of cells) { const w = hexToWorld(q, r); x += w.x; z += w.z; }
@@ -1118,7 +1136,7 @@ export function createWorld(container, style) {
     setInk(on) { inkOn = !!on; localStorage.setItem('islas-tinta', on ? '1' : '0'); meter.lastActive = time; },
     hasInk: !!post,
     // números para revisar rendimiento (dev)
-    stats() { const q = quality.level; let land = 0; for (const t of tiles.values()) if (t.lm.geometry) land += t.lm.geometry.attributes.position.count / 3; return { ms: +perf.ms.toFixed(2), calls: perf.calls, tris: perf.tris, tiles: tiles.size, landTris: land, pixelRatio: renderer.getPixelRatio(), quality: q, size: renderer.getDrawingBufferSize(new THREE.Vector2()).toArray() }; },
+    stats() { const q = quality.level; let land = 0; for (const t of tiles.values()) if (t.lm.geometry) land += t.lm.geometry.attributes.position.count / 3; return { ms: +perf.ms.toFixed(2), calls: perf.calls, tris: perf.tris, tiles: tiles.size, landTris: land, pixelRatio: renderer.getPixelRatio(), quality: q, shadowR: sun.shadow.camera.right, islaR: +frame.ext.toFixed(1), size: renderer.getDrawingBufferSize(new THREE.Vector2()).toArray() }; },
     // termina de golpe las animaciones pendientes (pruebas)
     finish() { for (const tw of tweens.splice(0)) { tw.fn(1); tw.done?.(); } for (const tw of tweens.splice(0)) { tw.fn(1); tw.done?.(); } },
   };

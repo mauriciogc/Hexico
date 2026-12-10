@@ -1,9 +1,6 @@
 // Une reglas (engine), mundo 3D (world) e interfaz (hud) en una isla jugable dentro de un contenedor.
 import { createGame, rotateEdges, FORMAS, formasOf, key, unkey, EVOLUTIONS, RINCONES, PIECES, BUILDINGS, QUEST_TERRAINS, SHOW_NEAR, JOYA_SHOW, isMulti, DIRS, pieceSides, sidesNb, COSTAS, COSTEROS } from './engine.js';
-import { grandesModels, GRANDE_OF } from './cdmx-grandes.js';
-import { cdmxModels } from './cdmx.js';
-import { estadosModels } from './piezas-estados.js';
-import { otrosModels } from './bld-otros.js';
+import { grandesModels, GRANDE_OF } from './grandes.js';
 import { ESPECIALES } from './especiales.js';
 import { STYLES } from './styles.js';
 import { createWorld } from './world.js';
@@ -148,33 +145,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       onFinish: () => { tut = null; opts.onExit?.(); },
     });
   }
-  // modelos de los rincones (calle, tianguis…), hechos la primera vez que se piden
-  let models = null;
   const pieceInfo = id => [...(ESPECIALES[state]?.medianos || []), ...(ESPECIALES[state]?.pro || [])].find(m => m.id === id);
-  const rinconModel = id => pieceInfo(id)?.model;
-  // Rincones conectables: las calles se unen entre sí y con todo; vecindad y pulquería dan su puerta a una calle.
-  // nb = el rincón de cada vecina (make.model), en el marco girado de la loseta; sin vecinos, su forma de siempre.
-  const STREET_M = new Set(['calleTile', 'tianguisTile', 'avenidaTile', 'glorietaTile', 'jardinTile', 'metroTile']);
-  const DOOR_M = new Set(['vecindadTile', 'pulqueriaTile']);
-  const THROUGH_M = new Set(['calleTile', 'tianguisTile', 'avenidaTile', 'glorietaTile', 'metroTile']); // de paso: siguen derecho
-  function connFor(model, nb) {
-    if (!Array.isArray(nb) || !(STREET_M.has(model) || DOOR_M.has(model))) return undefined;
-    const conn = [];
-    // o.street = pieza grande de calle (tianguis, calle… de 3): cuenta como calle
-    nb.forEach((o, k) => { const m = o?.street ? 'calleTile' : o?.model; if (m && (STREET_M.has(m) || DOOR_M.has(m)) && (STREET_M.has(model) || STREET_M.has(m))) conn.push(k); });
-    if (!conn.length) return undefined;
-    // la avenida sigue siendo avenida (con 3 salidas se dibujaría como glorieta): se queda con 2, primero hacia
-    // otra avenida o glorieta y de preferencia derecho
-    if (model === 'avenidaTile' && conn.length > 2) {
-      const big = k => ['avenidaTile', 'glorietaTile'].includes(nb[k].model) ? 0 : 1;
-      const pri = conn.slice().sort((x, y) => big(x) - big(y)), a = pri[0];
-      return [a, conn.includes((a + 3) % 6) ? (a + 3) % 6 : pri[1]].sort((x, y) => x - y);
-    }
-    // una calle con una sola vecina sigue derecho del otro lado (no se queda en callejón)
-    if (conn.length === 1 && THROUGH_M.has(model)) conn.push((conn[0] + 3) % 6);
-    return conn.sort((x, y) => x - y);
-  }
-  // piezas grandes: su modelo a la medida (cdmx-grandes.js). nb lee de la isla qué terreno tiene de frente cada
+  // piezas grandes: su modelo a la medida (grandes.js). nb lee de la isla qué terreno tiene de frente cada
   // orilla de afuera (la pieza lo toma); sig() es la firma de eso, para redibujarla cuando cambie.
   let grandes = null;
   const TERRS = new Set(['grass', 'forest', 'field', 'water', 'town', 'beach', 'jungle', 'desert']);
@@ -207,16 +179,16 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     make.sig = () => G.cells.flatMap(([a, b]) => DIRS.map(([dq, dr], k) => (nbAt(a + dq, b + dr, (k + 3) % 6) || '-') + (nbAt.real(a + dq, b + dr, (k + 3) % 6) || '-'))).join('');
     return make;
   }
-  // con lugar (q, r): la pieza del tablero (grande si tiene huella); sin lugar: la de una loseta (miniaturas)
+  // con lugar (q, r): la pieza del tablero; las grandes con su huella, las de una loseta ya no existen
   const makeRincon = (id, seed, q, r, rot = 0) => {
-    if (q !== undefined && isMulti(id) && GRANDE_OF[id]) return makeGrande(id, q, r, rot);
-    const model = rinconModel(id);
-    const make = nb => { models ||= { ...otrosModels(world.modelCtx), ...cdmxModels(world.modelCtx), ...estadosModels(world.modelCtx) }; const fn = models[model]; return fn ? fn(seed, connFor(model, nb)) : world.modelCtx.tile(PIECES[id].edges, seed); };
-    make.model = model;
+    if (GRANDE_OF[id]) return q !== undefined ? makeGrande(id, q, r, rot) : photoMake(id);
+    // ya no hay rincones de una loseta (3 dic); por si acaso, una loseta lisa con sus orillas
+    const make = () => world.modelCtx.tile(PIECES[id].edges, seed);
+    make.model = pieceInfo(id)?.model;
     return make;
   };
   // la pieza para fotos (miniaturas, tarjetas, final): la grande completa si tiene, si no la de una loseta
-  const photoMake = id => { if (!GRANDE_OF[id]) return makeRincon(id, 7); grandes ||= grandesModels(world.modelCtx); const G = grandes[GRANDE_OF[id]]; return () => G.make(sidesNb(id)); };
+  function photoMake(id) { if (!GRANDE_OF[id]) return makeRincon(id, 7); grandes ||= grandesModels(world.modelCtx); const G = grandes[GRANDE_OF[id]]; return () => G.make(sidesNb(id)); }
   const photoKey = id => (GRANDE_OF[id] ? 'g-' : 'r-') + id;
   // Dibuja una loseta del motor: las partes de una pieza grande no se dibujan (las dibuja su ancla)
   // sierras y parajes que no se han descubierto: solo su contorno (como las joyas escondidas)
@@ -235,11 +207,10 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   function drawTile(t, animate = false) {
     if (t.hidden || t.wild) return null;
     if (t.part) return world.addPart(t.q, t.r, t.part, t.edges);
-    return world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, fixed: t.fixed && !t.multi, make: t.rincon ? (t.multi ? makeRincon(t.rincon, t.seed, t.q, t.r, t.rot || 0) : makeRincon(t.rincon, t.seed)) : undefined }, animate);
+    return world.addTile({ ...t, edges0: rotateEdges(t.edges, -(t.rot || 0)), rot: t.rot || 0, fixed: t.fixed && !t.multi, make: t.rincon ? makeRincon(t.rincon, t.seed, t.q, t.r, t.rot || 0) : undefined }, animate);
   }
-  // un rincón de la mano visto como loseta (para la vista previa y la miniatura)
-  // make1: su versión de una loseta (la mano la enseña así, como las losetas; en la isla se pone grande)
-  const rinconTile = (id, i) => ({ id: 'r-' + id + '-' + i, seed: 7, edges: PIECES[id].edges, joya: !RINCONES[id], rincon: id, make: GRANDE_OF[id] && isMulti(id) ? photoMake(id) : makeRincon(id, 7), make1: makeRincon(id, 7) });
+  // un rincón de la mano visto como loseta (para la vista previa y la foto de la mano: la pieza grande completa)
+  const rinconTile = (id, i) => ({ id: 'r-' + id + '-' + i, seed: 7, edges: PIECES[id].edges, joya: !RINCONES[id], rincon: id, make: photoMake(id) });
   const tileLike = () => sel?.kind === 'tile' || sel?.kind === 'rincon';
   const curTile = () => sel?.kind === 'tile' ? game.hand[sel.index] : sel?.kind === 'rincon' && game.rinconHand[sel.index] ? rinconTile(game.rinconHand[sel.index], sel.index) : null;
   const curBuilding = () => sel?.kind === 'building' ? game.buildingHand[sel.index] : null;
@@ -395,7 +366,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   // dónde conviene el oficio: solo las losetas donde da puntos o abre una evolución, con su peso (más puntos, aro
   // más grueso); si en ninguna da, todas las libres en delgado (igual se puede poner)
   function buildingSpots(type) {
-    const free = [...game.tiles.values()].filter(t => !t.building && !t.rincon && !t.fixed && !t.ghost && !t.part);
+    const free = [...game.tiles.values()].filter(t => !t.building && !t.rincon && !t.fixed && !t.ghost && !t.part && !t.wild && !t.hidden);
     const sc = free.map(t => [t.q, t.r, (game.previewBuilding(type, t.q, t.r) ?? 0) + game.previewBuildingEvos(type, t.q, t.r).reduce((a, o) => a + o.points, 0)]).filter(x => x[2] > 0);
     if (!sc.length) return free.map(t => [t.q, t.r, 0]);
     const max = Math.max(...sc.map(x => x[2]));

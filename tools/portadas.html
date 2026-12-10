@@ -4,6 +4,7 @@
 import { ESPECIALES } from '../js/especiales.js';
 import { portada } from '../js/miniaturas.js';
 window.estados = Object.keys(ESPECIALES);
-window.hacer = async k => (await portada(ESPECIALES[k].pro.map(j => j.model))).url;
+// k = 'PUE' (sus joyas en orden) o 'PUE:pue_popo' (esa joya al centro y las demás alrededor)
+window.hacer = async k => { const [e, c] = k.split(':'); const ids = ESPECIALES[e].pro.map(j => j.id); return (await portada(c ? [c, ...ids.filter(i => i !== c)] : ids)).url; };
 window.listo = true;
 </script>

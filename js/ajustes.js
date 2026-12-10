@@ -115,7 +115,7 @@ export function openAjustes(host, C = {}) {
         const n = (v, l) => `<div><b>${fmt(v)}</b><span>${l}</span></div>`;
         return `<p class="set-lead">${store.devOn() ? `Modo dev: juegas sobre una copia de <b>${store.realSlotName()}</b>; al apagarlo vuelve tal como estaba.` : `Estás jugando <b>${cur().name}</b>.`}</p>
           <div class="cd-nums set-nums">${n(tot.stars, 'estrellas juntadas')}${n(tot.have, `piezas abiertas de ${fmt(tot.total)}`)}${n(tot.sellos, 'sellos')}${n(tot.played, 'islas jugadas')}${n(tot.tiles, 'losetas puestas')}${n(tot.retos, 'retos cumplidos')}</div>
-          <div class="set-sort"><h4>Por estado</h4><div class="set-seg sm" role="group" aria-label="Ordenar">${ORDENES.map(([v, t]) => `<button class="${ord === v ? 'on' : ''}" data-ord="${v}">${t}</button>`).join('')}</div></div>
+          <div class="set-sort"><h4>Por estado</h4><div class="sort-by"><span id="ord-l">Ordenar por</span><div class="sort-seg" role="radiogroup" aria-labelledby="ord-l">${ORDENES.map(([v, t]) => `<button role="radio" aria-checked="${ord === v}" class="${ord === v ? 'on' : ''}" data-ord="${v}">${t}</button>`).join('')}</div></div></div>
           <ul class="set-states">${st.map(x => `<li><div class="nm"><b>${x.name}</b><span>${x.R.best ? `Mejor isla: ${fmt(x.R.best)} puntos` : 'Sin jugar todavía'}</span></div>
             <span class="sls">${x.SL.map(y => `<i title="${y.name}">${selloHTML(x.k, y.id, y.done, y.have / Math.max(1, y.total), true)}</i>`).join('')}</span>
             <span class="st">${STAR}<b>${x.R.stars}</b></span><button class="go-link" data-col="${x.k}">Colección</button></li>`).join('')}</ul>`;
@@ -142,8 +142,7 @@ export function openAjustes(host, C = {}) {
           <p class="set-note">Esto vale para todas tus islas.</p>`;
       }],
       tutorial: ['Tutorial', () => `<p class="set-lead">Una isla de práctica con la guía paso a paso: poner, girar, mezclar, evolucionar, encargos, rincones y joyas. No toca tus islas ni tu colección.</p>
-        ${C.onTutorial ? '<div class="set-act"><button class="mp-btn" data-intro>Jugar el tutorial</button><p>Lo puedes saltar cuando quieras.</p></div>' : ''}
-        ${C.onIntro ? '<p class="set-note"><button class="go-link" data-intro2>Ver otra vez la introducción</button></p>' : ''}`],
+        ${C.onTutorial ? `<div class="set-act"><div class="row"><button class="mp-btn" data-intro>Jugar el tutorial</button>${C.onIntro ? '<button class="intro-link" data-intro2>Ver otra vez la introducción</button>' : ''}</div><p>El tutorial lo puedes saltar cuando quieras.</p></div>` : ''}`],
       combos: ['Combinaciones', () => comboHelp()],
       gana: ['Premios', () => premioHelp()],
       teclas: ['Controles', () => keysHelp()],

@@ -5,7 +5,7 @@ import { STYLES } from './styles.js';
 import { buildTileOrganic, buildBuilding, setGround, makeLandMaterial, makeWaterMaterial, hexToWorld } from './models.js';
 import { createInk } from './ink.js';
 import { DIRS, makeTile, rng, pieceSides } from './engine.js';
-import { grandesModels, GRANDE_OF } from './cdmx-grandes.js';
+import { grandesModels, GRANDE_OF } from './grandes.js';
 
 export const BUDGET = 3500;   // triángulos por loseta (con eso una isla de 60 losetas sigue ligera)
 export const BUDGET_SPECIAL = 6000; // los especiales son pocos por isla: pueden gastar más

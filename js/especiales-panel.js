@@ -6,7 +6,7 @@
 import { ESPECIALES, basicos, unlocked, oficiosVistos, resumen } from './especiales.js';
 import { STAR } from './hud.js';
 import { selloHTML, fillSellos } from './sellos.js';
-import { GRANDE_OF } from './cdmx-grandes.js';
+import { GRANDE_OF } from './grandes.js';
 import { enqueue } from './cola.js';
 import { BUILDINGS, PIECES, EVOLUTIONS, DIRS, STATE_RULES, touchOf, evolutionsOf } from './engine.js';
 import { openSheet } from './sheet.js';
@@ -21,11 +21,8 @@ const nombreDe = s => s === 'CDMX' ? 'CDMX' : ESTADOS.find(x => x[0] === s)?.[1]
 // descripción de cada oficio (la del catálogo de genéricos, sin la «Propuesta» de puntos)
 const ODESC = Object.fromEntries(GENERIC.flatMap(([, , list]) => list.map(([id, , t]) => [id, t.split(' Propuesta')[0]])));
 
-// modelos del estado, hechos con el contexto del visor (así la Colección se abre también desde el mapa, sin isla)
-async function loadModels() {
-  const [{ cdmxModels }, { otrosModels }, { estadosModels }] = await Promise.all([import('./cdmx.js'), import('./bld-otros.js'), import('./piezas-estados.js')]);
-  return ctx => ({ ...otrosModels(ctx), ...cdmxModels(ctx), ...estadosModels(ctx) });
-}
+// ya no quedan modelos de una loseta (3 dic): joyas y rincones se ven con su modelo grande (grandes.js)
+const loadModels = async () => () => ({});
 
 const ONE = { o: 'Oficio', r: 'Rincón', j: 'Joya', e: 'Evolución' };
 const GROUP = { o: 'Oficios', r: 'Rincones', j: 'Joyas', e: 'Evoluciones' };
@@ -73,15 +70,13 @@ function evoFormula(E) {
   const n = E.size[1] > 99 ? `${E.size[0]} o más` : `${E.size[0]} a ${E.size[1]}`;
   return `${n} losetas de ${TNAME[E.from]} unidas${E.near ? ` + junto a ${E.near.filter(t => t !== 'hill').map(t => TNAME[t]).join(' o ')}` : ''}`;
 }
-// los rincones de calle se ven «en isla» conectados con otros (como en dev)
-const LINKED = new Set(['calle', 'tianguis', 'avenida', 'glorieta', 'vecindad', 'pulqueria', 'jardin', 'mercadoFlores', 'metro']);
 const NEAR = { trajinera: ['water', 'water', 'water', 'water', 'field', 'field'], xochimilco: ['water', 'water', 'field', 'water', 'water', 'field'], lagoChapultepec: ['forest', 'water', 'forest', 'grass', 'forest', 'water'], munecas: ['water', 'water', 'water', 'field', 'water', 'water'] };
 
 // Presentación de una pieza recién abierta (o la joya que te tocó en la isla): entra en grande.
 // Todo pasa por la cola de presentaciones (js/cola.js): de una en una.
 // foto de la pieza para las presentaciones: la grande completa (joya de 7, rincón de 3) si tiene; si no, la de una loseta
 async function pieceImg(world, x) {
-  if (GRANDE_OF[x.id]) { const { grandesModels } = await import('./cdmx-grandes.js'); const G = grandesModels(world.modelCtx)[GRANDE_OF[x.id]]; const { sidesNb } = await import('./engine.js'); return world.thumbModel('g-' + x.id, () => G.make(sidesNb(x.id)), 768); }
+  if (GRANDE_OF[x.id]) { const { grandesModels } = await import('./grandes.js'); const G = grandesModels(world.modelCtx)[GRANDE_OF[x.id]]; const { sidesNb } = await import('./engine.js'); return world.thumbModel('g-' + x.id, () => G.make(sidesNb(x.id)), 768); }
   const fn = (await loadModels())(world.modelCtx)[x.model];
   return fn ? world.thumbModel(x.model, () => fn(7), 768) : '';
 }
@@ -205,7 +200,7 @@ export function openEspeciales(host, state) {
     .map(k => ({ id: k, name: EVOLUTIONS[k].name, tier: 'e', grp: o.id, grpName: o.name, lvl: EVOLUTIONS[k].oficio ? 2 : 0, open: true, E: EVOLUTIONS[k], view: evoRecipe(k) })));
   const items = [
     ...basicos(state).map(x => ({ ...x, tier: 'o', open: seen.has(x.id), desc: ODESC[x.id], rule: x.text, view: { building: x.id, edges: Array(6).fill(terrOf(x.id)) } })),
-    ...E.medianos.map(x => ({ ...x, tier: 'r', open: u.has(x.id), rule: PIECES[x.id]?.text, how: x.text, view: GRANDE_OF[x.id] ? { big: GRANDE_OF[x.id], near: NEAR[x.id] } : { model: x.model, links: LINKED.has(x.id), near: NEAR[x.id] } })),
+    ...E.medianos.map(x => ({ ...x, tier: 'r', open: u.has(x.id), rule: PIECES[x.id]?.text, how: x.text, view: GRANDE_OF[x.id] ? { big: GRANDE_OF[x.id], near: NEAR[x.id] } : { model: x.model, near: NEAR[x.id] } })),
     ...E.pro.map(x => ({ ...x, tier: 'j', open: u.has(x.id), rule: PIECES[x.id]?.text, how: x.text, view: GRANDE_OF[x.id] ? { big: GRANDE_OF[x.id], near: NEAR[x.id] } : { model: x.model, near: NEAR[x.id] } })),
     // evoluciones: no se ganan ni se guardan, se forman en cada isla; van aparte, como referencia
     ...evos.filter(k => !EVOLUTIONS[k].oficio && !onlyBy(k)).map(k => ({ id: k, name: EVOLUTIONS[k].name, tier: 'e', open: true, E: EVOLUTIONS[k], view: evoRecipe(k) })),

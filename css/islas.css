@@ -1655,3 +1655,9 @@
    (y desde ahí también cierran el clic afuera, Enter y Esc) */
 .reveal .rv-card>.hud-btn.wide,.earn2.first .earn-card .hud-btn.wide{transition:opacity .35s var(--out),transform .2s}
 .reveal:not(.ready) .rv-card>.hud-btn.wide,.earn2.first:not(.ready) .earn-card .hud-btn.wide{opacity:0;pointer-events:none}
+/* el globo del tutorial va siempre hasta arriba, encima de presentaciones y letreros (evolución nueva, piezas, sellos) */
+.hud .tut{z-index:70}
+.hud .tut-pin{z-index:69}
+
+/* Tarjeta del marcador abierta: queda encima de las etiquetas de evolución y encargos de la isla */
+.hud-score.sc3:has(.sc-pop.on){z-index:6}

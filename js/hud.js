@@ -306,7 +306,7 @@ export function createHud(root, style, world, cb) {
       rincones.forEach((r, i) => { if (!rGroups.has(r.rincon)) rGroups.set(r.rincon, { r, idx: [] }); rGroups.get(r.rincon).idx.push(i); });
       const terrOf = b => BUILDINGS[b].rules.map(r => r.t || r.touch).find(Boolean) || 'town';
       const oImg = b => world.viewBuilding(b, Array(6).fill(terrOf(b)), 192);
-      const rImg = r => world.thumbModel('r1-' + r.rincon, r.make1 || r.make);
+      const rImg = r => world.thumbModel('r1-' + r.rincon, r.make);
       const regla = b => BUILDINGS[b].rules.map(r => r.t ? `<i>${TERRAIN_ICON[r.t]}+${r.per}</i>` : r.touch ? `<i>${TERRAIN_ICON[r.touch]}+${r.flat}</i>` : r.bld ? `<i>★+${r.bld}</i>` : r.flat ? `<i>+${r.flat}</i>` : '').join('');
       // una columna: { el, kind, items: [{ key, img, name, rule, n, pick, extra, fresh }], front, title }
       const grupo = (el, kind, items, front, title) => {

@@ -300,9 +300,10 @@
 .mp-svg .st.lock .side{fill:#ddd0b4}
 .mp-svg .st.lock .top,.mp-svg .st.lock .side{stroke:#a08c6a}
 .mp-svg .st.lock:hover .top{fill:color-mix(in srgb,var(--c) 34%,#f8f0de)}
-.mp-svg .st.can .top{fill:color-mix(in srgb,var(--c) 50%,#fbf4e4)}
-.mp-svg .st.can .top,.mp-svg .st.can .side{stroke:#7a6545}
-.mp-svg .st.can text{fill:#4a3a2a}
+/* 4 dic: disponible ≠ tuyo: color a medias, borde punteado y letra media (los tuyos: color lleno, letra oscura y punto) */
+.mp-svg .st.can .top{fill:color-mix(in srgb,var(--c) 40%,#fbf4e4);stroke-dasharray:5 3.5}
+.mp-svg .st.can .top,.mp-svg .st.can .side{stroke:#8a7552}
+.mp-svg .st.can text{fill:#6e5a3e}
 @keyframes mp-can{to{stroke-dashoffset:-22}}
 @media (prefers-reduced-motion:reduce){.mp-svg .st.can .ring{animation:none}}
 .mp-legend{position:absolute;left:28px;bottom:24px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
@@ -311,7 +312,7 @@
 .mp-legend .lg{width:17px;height:15px;overflow:visible}
 .mp-legend .lg polygon{stroke-width:1.4;stroke-linejoin:round}
 .mp-legend .lg.open polygon{fill:#bcd98a;stroke:#4a3a2a}
-.mp-legend .lg.can polygon{fill:#dfe6b8;stroke:#7a6545}
+.mp-legend .lg.can polygon{fill:#e6eac6;stroke:#8a7552;stroke-dasharray:3 2}
 .mp-legend .lg.lock polygon{fill:#ece7cf;stroke:#a08c6a}
 .mp-keys{margin:0;height:30px;display:flex;align-items:center;padding:0 14px;border:0;border-radius:999px;background:var(--gold);color:var(--ink);font-family:var(--display);font-size:14px;box-shadow:0 2px 0 var(--gold-ink);cursor:pointer;pointer-events:auto;transition:transform .2s var(--t)}
 .mp-keys:hover{transform:translateY(-1px)}
@@ -355,8 +356,9 @@ body.dev::after{content:'';position:fixed;inset:0;border:3px dashed #d9822b;poin
 .intro-in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:clamp(36px,5vw,72px);align-items:center;max-width:1180px;height:calc(100% - 100px);margin:0 auto;padding:40px clamp(32px,5vw,72px) 0}
 .intro-txt{max-width:520px}
 .intro-k{margin:0 0 14px;font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-ink)}
-.intro-txt h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(38px,4.2vw,58px);line-height:1.02;color:var(--ink);text-wrap:balance}
+.intro-txt h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(34px,3.7vw,50px);line-height:1.04;color:var(--ink);text-wrap:balance}
 .intro-p{margin:20px 0 0;font-size:19px;font-weight:500;line-height:1.6;color:var(--ink-2);text-wrap:pretty}
+.intro-p+.intro-p{margin-top:12px}
 .intro-rows{list-style:none;margin:26px 0 0;padding:0}
 .intro-rows li{display:grid;grid-template-columns:112px 1fr;gap:18px;align-items:center;padding:14px 0;border-top:1.5px solid var(--line)}
 .intro-rows li:last-child{border-bottom:1.5px solid var(--line)}
@@ -395,7 +397,8 @@ body.dev::after{content:'';position:fixed;inset:0;border:3px dashed #d9822b;poin
 .intro-cap i.c{background:#dfe6b8;box-shadow:inset 0 0 0 1.5px #7a6545;margin-left:10px}
 /* última página: una sola columna al centro */
 .intro.last .intro-in{grid-template-columns:1fr;justify-items:center;text-align:center}
-.intro.last .intro-txt{max-width:560px}
+.intro.last .intro-txt{max-width:720px}
+.intro.last .intro-p{max-width:560px;margin-left:auto;margin-right:auto}
 .intro-end{display:flex;flex-direction:column;align-items:center;gap:16px;margin-top:30px}
 .intro-end .mp-btn{width:340px;height:56px;margin:0;font-size:21px}
 /* pie: atrás · puntos · saltar y siguiente */
@@ -454,3 +457,31 @@ body.dev::after{content:'';position:fixed;inset:0;border:3px dashed #d9822b;poin
 .mp-col,.mp-fav{border-radius:6px;background:#fffaf0;box-shadow:0 0 0 1.5px var(--line)}
 .mp-col:hover,.mp-fav:hover{box-shadow:0 0 0 1.5px var(--ink-3)}
 .set-seg button{border-radius:var(--r-btn,12px)}
+
+/* ===== Ajustes homologado (29 nov) ===== */
+/* botones grandes de las hojas: como los de la introducción (ancho a su texto, esquina de botón) */
+.mapa .sheet-body .set-act .mp-btn{width:auto;min-width:260px;height:50px;margin:0;padding:0 28px;border-radius:var(--r-btn,12px)!important}
+.set-act .row{display:flex;align-items:center;gap:26px;flex-wrap:wrap}
+.set-act p{font-size:13.5px}
+/* «Por estado» con su selector de orden: renglón «ORDENAR POR» y un control segmentado de una pieza */
+.set-sort{align-items:flex-end;margin:30px 0 0;padding-bottom:10px;border-bottom:1.5px solid var(--line)}
+.set-sort h4{margin:0!important;line-height:1}
+.set-sort+.set-states{border-top:0}
+.sort-by{display:flex;align-items:center;gap:12px}
+.sort-by>span{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-ink)}
+.sort-seg{display:flex;padding:3px;border-radius:6px;background:#fffaf0;box-shadow:inset 0 0 0 1.5px var(--line)}
+.sort-seg button{height:30px;padding:0 12px;border:0;border-radius:4px;background:none;font-family:var(--body);font-size:14px;font-weight:600;color:var(--ink-2);cursor:pointer;transition:background .15s,color .15s}
+.sort-seg button:hover{color:var(--ink);background:var(--paper-2)}
+.sort-seg button.on{background:var(--ink);color:var(--paper)}
+.sort-seg button:focus-visible{outline:2.5px solid var(--gold);outline-offset:1px}
+/* Partidas: lista con el mismo lenguaje */
+.set-slots em{font-family:var(--body);font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+/* aviso de llaves en el mapa (29 nov): tarjetita de papel con renglón dorado, título y botón oscuro */
+.mp-legend{gap:12px}
+.mp-keys{height:auto;display:flex;align-items:center;gap:22px;padding:12px 12px 12px 16px;border:0;border-radius:6px;background:var(--warm);box-shadow:0 0 0 1.5px var(--line),0 14px 30px rgb(122 101 69 / .22);color:var(--ink);font:inherit;text-align:left;cursor:pointer;pointer-events:auto;transition:transform .2s var(--t),box-shadow .2s}
+.mp-keys:hover{transform:translateY(-2px);box-shadow:0 0 0 1.5px var(--ink-3),0 18px 34px rgb(122 101 69 / .26)}
+.mp-keys .t{display:flex;flex-direction:column;line-height:1.1}
+.mp-keys small{font-family:var(--body);font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-ink)}
+.mp-keys b{margin-top:3px;font-family:var(--display);font-weight:400;font-size:20px;color:var(--ink)}
+.mp-keys .go{display:flex;align-items:center;height:36px;padding:0 16px;border-radius:var(--r-btn,12px);background:var(--ink);color:var(--paper);font-family:var(--display);font-size:15px}
+.mp-keys:focus-visible{outline:2.5px solid var(--gold);outline-offset:3px}

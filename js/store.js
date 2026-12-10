@@ -7,16 +7,8 @@ const raw = globalThis.localStorage || (() => { const m = new Map(); return { ge
 
 const keys = () => Array.from({ length: raw.length }, (_, i) => raw.key(i));
 
-// la primera vez: lo que había guardado antes de las ranuras pasa a la partida 1
-(function migrate() {
-  if (raw.getItem(SLOTS)) return;
-  raw.setItem(SLOTS, JSON.stringify([{ id: 1, name: 'Partida 1', made: Date.now() }]));
-  raw.setItem(SLOT, '1');
-  for (const k of keys()) {
-    const m = k.match(/^islas-(progreso|intro|partida-.+|postal-.+)$/);
-    if (m) { raw.setItem(`islas@1:${m[1]}`, raw.getItem(k)); raw.removeItem(k); }
-  }
-})();
+// la primera vez: la partida 1
+if (!raw.getItem(SLOTS)) { raw.setItem(SLOTS, JSON.stringify([{ id: 1, name: 'Partida 1', made: Date.now() }])); raw.setItem(SLOT, '1'); }
 
 // Modo dev (29 nov, como el del solitario): caja de pruebas. Al prenderlo se copia tu partida a la ranura «dev» y
 // todo se juega sobre esa copia; dura mientras la pestaña esté abierta (sessionStorage) y al apagarlo (o cerrar
@@ -33,25 +25,14 @@ export function setDev(on) {
     ses?.setItem(DEV, '1');
   } else { ses?.removeItem(DEV); ses?.removeItem('islas-dev-sim'); }
 }
-// (la copia vieja de dev se tira solo al prender o apagar dev; antes se tiraba al cargar cualquier pestaña sin dev,
-// y una pestaña normal borraba la partida de la pestaña en dev)
-
-// El navegador solo guarda partidas (29 nov): las imágenes que se guardaban antes (portadas, miniaturas y la postal de
-// cada estado, que ya no se usaba) se tiran una vez al abrir.
-for (const k of keys()) if (/^islas-(portada|mini)-/.test(k) || /^islas@[^:]+:postal-/.test(k)) raw.removeItem(k);
-
 export const slot = () => devOn() ? 'dev' : realSlot();
 export const realSlotName = () => (slots().find(x => x.id === realSlot()) || { name: 'Partida ' + realSlot() }).name;
 export const slots = () => { try { return JSON.parse(raw.getItem(SLOTS)) || []; } catch { return []; } };
 const K = name => `islas@${slot()}:${name}`;
 
 export const get = name => raw.getItem(K(name));
-// Sin espacio (29 nov): la partida manda. Se tiran las imágenes en caché (portadas y miniaturas, se vuelven a hacer)
-// y se reintenta; si aun así no cabe, devuelve false y avisa en la consola (antes fallaba en silencio).
-export function freeCaches() { for (const k of keys()) if (/^islas-(portada|mini)-/.test(k)) raw.removeItem(k); }
+// Sin espacio: devuelve false y avisa en la consola (la isla lo dice una vez).
 export const set = (name, v) => {
-  try { raw.setItem(K(name), v); return true; } catch { /* lleno */ }
-  freeCaches();
   try { raw.setItem(K(name), v); return true; } catch (e) { console.warn('No cupo en el guardado:', name, String(v).length, e); return false; }
 };
 export const del = name => raw.removeItem(K(name));
