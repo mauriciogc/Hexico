@@ -12,6 +12,7 @@ import { sellosDe, selloHTML, fillSellos } from './sellos.js';
 import { LOCK, GEAR, CLOSE } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
+import { mostrarCarga, ocultarCarga } from './cargando.js';
 
 // Estados abiertos (29 nov): se empieza con CDMX y se abren vecinos con estrellas (js/abiertos.js).
 import { abierto, llaves, puedeAbrir, abrir, comoAbrir, ABRIR_ESTRELLAS, simOn, setSim, llavesGanadas, candidatos, fuenteDeLlave } from './abiertos.js';
@@ -187,16 +188,18 @@ export function createMap(root, gameEl) {
     if (island && island.state !== k) { island.destroy(); island = null; gameEl.innerHTML = ''; }
     if (!island) {
       loading = true; pick(k);
-      gameEl.hidden = false; // con tamaño antes de crear el mundo
-      const { createIsland } = await import('./island.js');
-      await document.fonts.ready;
-      // semilla del día: cada día una isla distinta (la misma para todos ese día)
-      const d = new Date(), seed = +(`${d.getFullYear()}${d.getMonth() + 1}${d.getDate()}`);
-      island = createIsland(gameEl, 'paper', seed, { state: k, onExit: back });
-      island.state = k;
-      window.I = island;
-      loading = false;
-      if (fresh) island.another(); // «Isla nueva» con una guardada: se empieza otra
+      await mostrarCarga('Armando la isla de ' + nombre(k));
+      try {
+        gameEl.hidden = false; // con tamaño antes de crear el mundo
+        const { createIsland } = await import('./island.js');
+        await document.fonts.ready;
+        // semilla del día: cada día una isla distinta (la misma para todos ese día)
+        const d = new Date(), seed = +(`${d.getFullYear()}${d.getMonth() + 1}${d.getDate()}`);
+        island = createIsland(gameEl, 'paper', seed, { state: k, onExit: back });
+        island.state = k;
+        window.I = island;
+        if (fresh) island.another(); // «Isla nueva» con una guardada: se empieza otra
+      } finally { loading = false; ocultarCarga(); }
     } else if (fresh || island.game.over) island.another();
     gameEl.hidden = false;
     root.classList.add('out');
@@ -210,26 +213,30 @@ export function createMap(root, gameEl) {
     const F = store.getJSON('isla-guardada-' + k);
     if (!F || loading || vista) return;
     loading = true;
+    await mostrarCarga('Abriendo tu isla guardada');
     const el = h('div', ''); el.id = 'vista'; document.body.appendChild(el);
     const { createIsland } = await import('./island.js');
     await document.fonts.ready;
     const close = () => { if (!vista) return; const v = vista; vista = null; window.I = island; root.hidden = false; requestAnimationFrame(() => root.classList.remove('out')); el.classList.add('out'); setTimeout(() => { v.destroy(); el.remove(); }, 350); };
-    vista = createIsland(el, 'paper', F.data.seed, { state: k, view: F.data, onExit: close });
-    window.I = vista;
-    loading = false;
+    try {
+      vista = createIsland(el, 'paper', F.data.seed, { state: k, view: F.data, onExit: close });
+      window.I = vista;
+    } finally { loading = false; ocultarCarga(); }
     root.classList.add('out');
     setTimeout(() => { root.hidden = true; }, 350);
   }
   async function playTutorial() {
     if (loading || tuto) return;
     loading = true;
-    const el = h('div', ''); el.id = 'tuto'; document.body.appendChild(el);
-    const { createIsland } = await import('./island.js');
-    const { TUTORIAL } = await import('./tutorial.js');
-    await document.fonts.ready;
-    tuto = createIsland(el, 'paper', TUTORIAL.seed, { state: 'CDMX', tutorial: true, onExit: endTutorial });
-    window.I = tuto;
-    loading = false;
+    await mostrarCarga('Preparando el tutorial');
+    try {
+      const el = h('div', ''); el.id = 'tuto'; document.body.appendChild(el);
+      const { createIsland } = await import('./island.js');
+      const { TUTORIAL } = await import('./tutorial.js');
+      await document.fonts.ready;
+      tuto = createIsland(el, 'paper', TUTORIAL.seed, { state: 'CDMX', tutorial: true, onExit: endTutorial });
+      window.I = tuto;
+    } finally { loading = false; ocultarCarga(); }
     root.classList.add('out');
     setTimeout(() => { root.hidden = true; }, 350);
   }

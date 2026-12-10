@@ -1661,3 +1661,27 @@
 
 /* Tarjeta del marcador abierta: queda encima de las etiquetas de evolución y encargos de la isla */
 .hud-score.sc3:has(.sc-pop.on){z-index:6}
+
+/* ---------- Pantalla de carga global (js/cargando.js; la misma marca en index.html) ----------
+   Flor de 7 losetas que salen una por una. Solo transform y opacity: sigue viva aunque el juego esté ocupado. */
+.cargando{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;gap:34px;
+  background:radial-gradient(ellipse at 50% 45%,#fffaf0 0%,#f6eedd 60%,#efe3cf 100%);opacity:1;transition:opacity .35s cubic-bezier(.2,.8,.2,1)}
+.cargando[hidden]{display:none}
+.cargando.out{opacity:0;pointer-events:none}
+.cg-flor{position:relative;width:110px;height:100px}
+.cg-flor i{position:absolute;left:0;top:0;width:28px;height:32px;margin:34px 0 0 41px}
+.cg-flor b{display:block;width:100%;height:100%;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+  opacity:0;transform:scale(.2);animation:cg-pop 2.6s cubic-bezier(.3,1.5,.5,1) infinite both}
+@keyframes cg-pop{
+  0%{opacity:0;transform:scale(.2)}
+  12%{opacity:1;transform:scale(1)}
+  74%{opacity:1;transform:scale(1)}
+  88%,100%{opacity:0;transform:scale(.6)}
+}
+.cg-txt{margin:0;font:600 19px/1.2 Baloo,system-ui,sans-serif;color:#7a6545;letter-spacing:.01em;
+  animation:cg-txt 1.8s ease-in-out infinite alternate}
+@keyframes cg-txt{from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .cg-flor b{animation:none;opacity:1;transform:none}
+  .cg-txt{animation:none}
+}
