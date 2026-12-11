@@ -15,10 +15,12 @@
 .lb-lib{display:flex;flex-direction:column;gap:8px}
 .lb-head{padding:6px 2px 2px}
 .lb-head .cat-kind{margin:4px 0 2px}
-.lb-head h2{margin:0 0 10px;font-family:var(--display,Lilita,sans-serif);font-weight:400;font-size:30px;line-height:1;color:var(--ink)}
 .lb-find{width:100%;height:40px;padding:0 14px;border:none;border-radius:10px;background:var(--paper,#fffaf0);box-shadow:0 0 0 1.5px var(--line,#d8c7a6);font:600 15px Baloo,sans-serif;color:var(--ink)}
 .lb-find:focus{outline:none;box-shadow:0 0 0 2.5px var(--ink)}
-.lb-quitar{align-self:flex-start;height:36px;padding:0 16px;border:none;border-radius:var(--r-btn,10px);background:var(--paper,#fffaf0);box-shadow:0 0 0 1.5px var(--line,#d8c7a6);font:700 14px Baloo,sans-serif;color:var(--ink);cursor:pointer}
+.lb-tools{display:flex;gap:8px}
+.lb-foto{height:36px;padding:0 16px;border:none;border-radius:var(--r-btn,10px);background:var(--paper,#fffaf0);box-shadow:0 0 0 1.5px var(--line,#d8c7a6);font:700 14px Baloo,sans-serif;color:var(--ink);cursor:pointer}
+.lb-foto:hover{background:var(--paper-2)}
+.lb-quitar{height:36px;padding:0 16px;border:none;border-radius:var(--r-btn,10px);background:var(--paper,#fffaf0);box-shadow:0 0 0 1.5px var(--line,#d8c7a6);font:700 14px Baloo,sans-serif;color:var(--ink);cursor:pointer}
 .lb-quitar:hover{background:var(--paper-2)}
 .lb-quitar.on{background:var(--bad,#c8553d);color:var(--paper,#fffaf0);box-shadow:none}
 .lb .cat-sec.t-t{--ct:#4b9cc4}
@@ -52,3 +54,31 @@
 
 /* sin puntos: ni en la vista previa ni en las etiquetas de evolución */
 .lb .hud-chip .ev b,.lb .evo-list button b,.lb .hud-fx .pop{display:none}
+
+/* tus islas libres: el nombre de la isla es el título; al tocarlo, la lista para cambiar, nueva, nombre y borrar */
+.lb-isle{display:flex;align-items:center;gap:8px;max-width:100%;margin:0 0 10px;padding:2px 6px 2px 0;border:none;border-radius:8px;background:none;color:var(--ink);text-align:left;cursor:pointer}
+.lb-isle b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--display,Lilita,sans-serif);font-weight:400;font-size:28px;line-height:1.1}
+.lb-isle svg{flex:none;width:20px;height:20px;color:var(--ink-2);transition:transform .25s var(--out)}
+.lb-isle.open svg{transform:rotate(180deg)}
+.lb-isle:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.lb-islas{display:flex;flex-direction:column;gap:10px;margin:0 0 12px;padding:12px;border-radius:6px;background:var(--paper,#fffaf0);box-shadow:0 0 0 1.5px var(--line,#d8c7a6)}
+.lb-islas[hidden]{display:none}
+.lb-islas ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.lb-is{display:flex;align-items:baseline;gap:8px;width:100%;padding:7px 10px;border:none;border-radius:8px;background:none;font:600 15px Baloo,sans-serif;color:var(--ink);text-align:left;cursor:pointer}
+.lb-is span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-is small{flex:none;font-size:13px;color:var(--ink-3)}
+.lb-is:hover{background:var(--paper-2)}
+.lb-is.on{background:var(--ink);color:var(--paper)}.lb-is.on small{color:inherit;opacity:.75}
+.lb-new{align-self:flex-start;height:34px;padding:0 14px;border:none;border-radius:var(--r-btn,10px);background:var(--ink);color:var(--paper);font:700 14px Baloo,sans-serif;cursor:pointer}
+.lb-name{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--ink-3)}
+.lb-name input{height:36px;padding:0 10px;border:none;border-radius:8px;background:var(--paper-2);box-shadow:0 0 0 1.5px var(--line,#d8c7a6);font:600 15px Baloo,sans-serif;color:var(--ink)}
+.lb-name input:focus{outline:none;box-shadow:0 0 0 2.5px var(--ink)}
+.lb-islas .go-link{align-self:flex-start}
+.lb-del-q{margin:0;font-size:14px;font-weight:600;color:var(--ink)}
+.lb-del-r{display:flex;align-items:center;gap:12px}
+.lb-del-y{height:34px;padding:0 14px;border:none;border-radius:var(--r-btn,10px);background:var(--bad,#c8553d);color:var(--paper);font:700 14px Baloo,sans-serif;cursor:pointer}
+
+/* modo foto: la isla a todo lo ancho */
+.cat2.lb.foto{grid-template-columns:0 1fr 0}
+.cat2.lb.foto>.cat-nav,.cat2.lb.foto>.cat-info{padding:0;border:0;overflow:hidden}
+.lb.foto .cat-tg{display:none}

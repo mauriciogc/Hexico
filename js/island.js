@@ -833,6 +833,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       if (mod || e.altKey) return;
       const kl = k.length === 1 ? k.toLowerCase() : k;
       const done = () => e.preventDefault();
+      // isla libre en modo foto: solo la cámara (que una tecla no deshaga ni ponga nada sin que se vea)
+      if (LIBRE && hud.photo && !(kl.length === 1 && 'adwsc+=-'.includes(kl))) return;
       // tutorial: solo lo que pide el paso (la cámara siempre)
       if (tut) {
         const act = 'eqr'.includes(kl) && kl.length === 1 ? 'rotate' : k.startsWith('Arrow') || k === 'Enter' || k === ' ' ? 'place' : kl === 'z' || k === 'Backspace' ? (k === 'Z' ? 'redo' : 'undo') : kl === 'x' ? 'redo' : k === 'Tab' || /^[1-9]$/.test(k) ? 'select' : k === '?' ? 'help' : 'adwsc+=-'.includes(kl) && kl.length === 1 ? 'camera' : k === 'Escape' ? 'camera' : 'other';
@@ -877,6 +879,9 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       oficioPhoto: (type, size = 384) => world.viewBuilding(type, Array(6).fill(BUILDINGS[type]?.rules.find(u => u.t)?.t || 'grass'), size),
       tilePhoto: (edges, seed) => world.thumbTile({ id: 'mix', seed, edges }, 0),
       count: () => [...game.tiles.values()].filter(t => !t.part).length,
+      // modo foto: sin interfaz, cámara libre, «Tomar foto» o espacio; Esc sale
+      photo: () => hud.photoMode('libre'),
+      get photoOn() { return hud.photo; },
     },
     // cerrar del todo (isla del tutorial)
     destroy() { removeEventListener('islas-estacion', onEstacion); removeEventListener('islas-hora', onHora); tut?.finish(false); if (activeIsland === api) activeIsland = null; world.destroy(); container.innerHTML = ''; },

@@ -862,6 +862,7 @@ export function createHud(root, style, world, cb) {
   return {
     toggleMsgs: () => msgB.click(),
     get photo() { return ui.classList.contains('photo'); },
+    photoMode,
     // isla guardada: sin interfaz de juego, solo una barrita abajo con sus puntos y «Volver al mapa»
     viewBar(info, onExit) {
       ui.classList.add('ended', 'viewing');

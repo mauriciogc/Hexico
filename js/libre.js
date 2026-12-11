@@ -36,17 +36,31 @@ export function abiertoLibre() {
   return { estados, terrains: TERRAINS.filter(t => terr.has(t)), buildings, pieces };
 }
 
+// Varias islas libres con nombre: la lista va en libre-islas ({ id, name, seed }) y cada una se guarda en
+// libre-<id> (island.js); libre-actual = la que se abrió la última vez.
+const LIST = 'libre-islas', CUR = 'libre-actual';
+export function islasLibres() {
+  let L = store.getJSON(LIST);
+  if (!Array.isArray(L) || !L.length) { L = [{ id: 'principal', name: 'Mi isla libre', seed: 2026 }]; store.setJSON(LIST, L); }
+  return L;
+}
+const piezasDe = id => (store.getJSON('libre-' + id)?.tiles || []).filter(t => !t.part).length;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
 // host: contenedor de pantalla completa. opts.onExit: botón de la casita (regresa al mapa).
 export function openLibre(host, opts = {}) {
   const A = abiertoLibre();
-  const L = { terrains: A.terrains, buildings: A.buildings, pieces: A.pieces.map(p => p.id), save: opts.save || 'principal' };
+  const L = { terrains: A.terrains, buildings: A.buildings, pieces: A.pieces.map(p => p.id) };
+  let cur = islasLibres().find(x => x.id === store.get(CUR)) || islasLibres()[0];
   const prefs = { nav: true, info: true, ...store.getJSON('libre-vista', {}) };
   const names = Object.fromEntries(A.terrains.map(t => [t, QUEST_TERRAINS[t]]));
   host.innerHTML = `<div class="cat2 lb${prefs.nav ? '' : ' no-nav'}${prefs.info ? '' : ' no-info'}">
     <nav class="cat-nav lb-lib" aria-label="Biblioteca">
-      <header class="lb-head"><p class="cat-kind">Isla libre</p><h2>Biblioteca</h2>
+      <header class="lb-head"><p class="cat-kind">Isla libre</p>
+        <button class="lb-isle" aria-expanded="false" title="Tus islas libres"><b></b>${CHEV}</button>
+        <div class="lb-islas" hidden></div>
         <input class="lb-find" type="search" placeholder="Buscar pieza o estado" aria-label="Buscar en la biblioteca"></header>
-      <button class="lb-quitar" aria-pressed="false">Quitar piezas</button>
+      <div class="lb-tools"><button class="lb-quitar" aria-pressed="false">Quitar piezas</button><button class="lb-foto">Modo foto</button></div>
       <div class="lb-secs"></div>
     </nav>
     <section class="lb-stage">
@@ -58,9 +72,25 @@ export function openLibre(host, opts = {}) {
   const root = host.querySelector('.lb'), secs = host.querySelector('.lb-secs'), fiche = host.querySelector('.lb-fiche');
   const find = host.querySelector('.lb-find'), quitB = host.querySelector('.lb-quitar');
 
-  let nTiles = 0, lib = null; // la isla avisa en cada cambio (también mientras se crea: entonces todavía no hay lib)
-  const island = createIsland(host.querySelector('.lb-isla'), 'paper', 2026, { libre: L, onExit: opts.onExit, onRefresh: () => countTiles() });
-  lib = island.libre;
+  let nTiles = 0, lib = null, island = null, watch = null; // la isla avisa en cada cambio (también mientras se crea: entonces todavía no hay lib)
+  const islaEl = host.querySelector('.lb-isla');
+  // abre la isla escogida (al empezar y al cambiar de isla); en modo foto se esconden la biblioteca y la ficha
+  function mount() {
+    watch?.disconnect(); island?.destroy(); lib = null;
+    store.set(CUR, cur.id);
+    island = createIsland(islaEl, 'paper', cur.seed, { libre: { ...L, save: cur.id }, onExit: opts.onExit, onRefresh: () => countTiles() });
+    lib = island.libre;
+    host.querySelector('.lb-isle b').textContent = cur.name;
+    watch = new MutationObserver(() => {
+      const on = lib.photoOn;
+      if (on === root.classList.contains('foto')) return;
+      root.classList.toggle('foto', on);
+      if (on) lib.select(null); else choose(selKey, true);
+    });
+    watch.observe(islaEl.querySelector('.hud'), { attributes: true, attributeFilter: ['class'] });
+    if (selKey) choose(selKey, true);
+    countTiles();
+  }
 
   // ---------- la lista ----------
   const items = [
@@ -97,6 +127,7 @@ export function openLibre(host, opts = {}) {
   // escoger: la isla pone eso al tocar; la ficha lo enseña
   function choose(k, quiet = false) {
     selKey = k;
+    if (!lib) return;
     if (!quiet) sfx.select();
     quitB.setAttribute('aria-pressed', String(k === 'quitar')); quitB.classList.toggle('on', k === 'quitar');
     secs.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', b.dataset.k === k));
@@ -106,6 +137,41 @@ export function openLibre(host, opts = {}) {
     showFiche();
   }
   quitB.onclick = () => choose(selKey === 'quitar' ? 't' : 'quitar');
+  host.querySelector('.lb-foto').onclick = () => { sfx.select(); lib.photo(); };
+
+  // ---------- tus islas libres: cambiar, nueva, nombre y borrar ----------
+  const isleB = host.querySelector('.lb-isle'), islasEl = host.querySelector('.lb-islas');
+  let confirmDel = false;
+  function drawIslas() {
+    const list = islasLibres();
+    islasEl.innerHTML = `<ul>${list.map(x => `<li><button class="lb-is${x.id === cur.id ? ' on' : ''}" data-id="${x.id}"><span>${esc(x.name)}</span><small>${x.id === cur.id ? nTiles : piezasDe(x.id)} piezas</small></button></li>`).join('')}</ul>
+      <button class="lb-new">Nueva isla</button>
+      <label class="lb-name"><span>Nombre de esta isla</span><input maxlength="40" value="${esc(cur.name)}"></label>
+      ${list.length > 1 ? (confirmDel ? `<p class="lb-del-q">¿Borrar «${esc(cur.name)}»? No se puede deshacer.</p><div class="lb-del-r"><button class="lb-del-y">Borrar</button><button class="go-link lb-del-n">Cancelar</button></div>` : '<button class="go-link lb-del">Borrar esta isla</button>') : ''}`;
+    islasEl.querySelectorAll('.lb-is').forEach(b => b.onclick = () => { if (b.dataset.id === cur.id) return showIslas(false); sfx.select(); cur = list.find(x => x.id === b.dataset.id); showIslas(false); mount(); });
+    islasEl.querySelector('.lb-new').onclick = () => {
+      sfx.select();
+      const n = list.length + 1, x = { id: 'i' + Date.now().toString(36), name: `Isla libre ${n}`, seed: Math.floor(Math.random() * 1e6) };
+      store.setJSON(LIST, [...list, x]); cur = x; showIslas(false); mount();
+    };
+    const inp = islasEl.querySelector('.lb-name input');
+    const rename = () => { const v = inp.value.trim().slice(0, 40); if (!v || v === cur.name) return; cur = { ...cur, name: v }; store.setJSON(LIST, islasLibres().map(x => x.id === cur.id ? cur : x)); isleB.querySelector('b').textContent = v; islasEl.querySelector('.lb-is.on span').textContent = v; };
+    inp.addEventListener('change', rename);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { rename(); inp.blur(); } if (e.key === 'Escape') { inp.value = cur.name; inp.blur(); } });
+    const q = s2 => islasEl.querySelector(s2);
+    if (q('.lb-del')) q('.lb-del').onclick = () => { confirmDel = true; drawIslas(); };
+    if (q('.lb-del-n')) q('.lb-del-n').onclick = () => { confirmDel = false; drawIslas(); };
+    if (q('.lb-del-y')) q('.lb-del-y').onclick = () => {
+      const gone = cur.id, rest = islasLibres().filter(x => x.id !== gone);
+      store.setJSON(LIST, rest); store.del('libre-' + gone); cur = rest[0]; confirmDel = false; showIslas(false); mount();
+    };
+  }
+  function showIslas(on) {
+    confirmDel = false;
+    islasEl.hidden = !on; isleB.setAttribute('aria-expanded', String(on)); isleB.classList.toggle('open', on);
+    if (on) drawIslas();
+  }
+  isleB.onclick = () => { sfx.select(); showIslas(islasEl.hidden); };
   find.addEventListener('input', () => draw());
 
   // ---------- la ficha ----------
@@ -144,7 +210,7 @@ export function openLibre(host, opts = {}) {
   host.querySelectorAll('.cat-tg').forEach(b => b.onclick = () => { const k = b.dataset.tg; prefs[k] = !prefs[k]; root.classList.toggle('no-' + k, !prefs[k]); store.setJSON('libre-vista', { nav: prefs.nav, info: prefs.info }); });
 
   draw();
-  choose('t', true);
-  countTiles();
-  return { island, destroy() { island.destroy(); host.innerHTML = ''; } };
+  selKey = 't';
+  mount();
+  return { get island() { return island; }, destroy() { watch?.disconnect(); island.destroy(); host.innerHTML = ''; } };
 }
