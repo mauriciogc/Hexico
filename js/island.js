@@ -356,7 +356,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     const E = EVOLUTIONS[res.kind], keep = world.camState();
     world.focus(res.tiles.map(c => [c.q, c.r]), 6 + res.tiles.length * .5);
     animateEvolution(res, 750);
-    setTimeout(() => import('./especiales-panel.js').then(P => P.showEvolucion(container.querySelector('.hud'), { from: E.from, name: E.name, text: E.text })).then(() => world.setCam(keep)), 650);
+    setTimeout(() => import('./especiales-panel.js').then(P => P.showEvolucion(container.querySelector('.hud'), { from: E.oficio ? BUILDINGS[E.oficio]?.name : E.from, name: E.name, text: E.text })).then(() => world.setCam(keep)), 650);
   }
   // cada loseta del grupo se transforma una tras otra
   function animateEvolution(ev, t0) {

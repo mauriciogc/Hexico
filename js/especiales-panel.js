@@ -105,7 +105,7 @@ export function showEvolucion(host, { from, name, text = '' }) {
   return enqueue(() => new Promise(done => {
     const el = document.createElement('div');
     el.className = 'evo-new';
-    const de = TNAME[from] ? TNAME[from][0].toUpperCase() + TNAME[from].slice(1) : '';
+    const de = TNAME[from] ? TNAME[from][0].toUpperCase() + TNAME[from].slice(1) : from || ''; // terreno o, si sube un oficio, el nombre del oficio
     el.innerHTML = `<h3>${de ? `<span>${de}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ''}${name}</h3>${text ? `<p>${text}</p>` : ''}`;
     host.appendChild(el);
     const t0 = setTimeout(() => el.classList.add('on'), 350);

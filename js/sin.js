@@ -852,7 +852,7 @@ export function sinPiezas(K) {
     gond(1.35, true); gond(1.13); gond(.92); gond(.71);
     busyLine(busy, .6, VZ + .03, 1.5, VZ + .3, .12);
     // los cañaverales altos, los cortadores y la pila de caña
-    for (const [x, z] of puntos3(.11, r)) { if (hits(busy, x, z, .02) || !inT3(x, z, .03) || (z > VZ - .15 + (x - .5) * .3 && z < VZ + .15 + (x - .5) * .3)) continue; for (let k = 0; k < 2; k++) b.shape('cone4', V(x + (k - .5) * .03, T, z), V(.012, .22 + r() * .06, .012), C(['#7aa050', '#8ab058'][k])); }
+    for (const [x, z] of puntos3(.13, r)) { if (hits(busy, x, z, .02) || !inT3(x, z, .03) || (z > VZ - .15 + (x - .5) * .3 && z < VZ + .15 + (x - .5) * .3)) continue; for (let k = 0; k < 2; k++) b.shape('cone4', V(x + (k - .5) * .03, T, z), V(.012, .22 + r() * .06, .012), C(['#7aa050', '#8ab058'][k])); }
     { const x = .0, z = 1.35; for (let k = 0; k < 6; k++) b.shape('box', V(x, T + k * .012, z), V(.2, .012, .06), C(['#8a7a40', '#a89a50'][k % 2]), { rot: E(0, k * .2, 0) }); for (const [dx, i] of [[.15, 2], [-.12, 4]]) { person(b, x + dx, z + .05, i); bar(b, V(x + dx + .02, T + .04, z + .05), V(x + dx + .05, T + .07, z + .03), .003, '#c8c8c0'); } busy.push({ x, z, r: .15 }); }
     g.add(mesh(b));
     return g;

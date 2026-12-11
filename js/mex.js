@@ -1002,7 +1002,7 @@ export function mexPiezas(K) {
     // las mesas largas con mantel y la gente
     for (const [z, col] of [[1.0, '#e84a8a'], [1.3, '#2fa3d9'], [1.6, '#f2c230']]) {
       const x = .35; b.shape('box', V(x, T, z), V(.8, .06, .1), C(col)); for (const s2 of [-1, 1]) b.shape('box', V(x, T, z + s2 * .09), V(.76, .03, .03), C('#a0703f'));
-      for (let k = 0; k < 7; k++) { b.shape('cyl12', V(x - .33 + k * .11, T + .06, z), V(.02, .01, .02), C('#fbf6ec')); person(b, x - .33 + k * .11, z + (k % 2 ? .09 : -.09), k, -.015); }
+      for (let k = 0; k < 5; k++) { b.shape('cyl6', V(x - .3 + k * .15, T + .06, z), V(.02, .01, .02), C('#fbf6ec')); person(b, x - .3 + k * .15, z + (k % 2 ? .09 : -.09), k, -.015); }
       busy.push({ x: x - .25, z, r: .16 }, { x: x + .25, z, r: .16 }, { x, z, r: .16 });
     }
     // el corral con los borregos
@@ -1011,7 +1011,7 @@ export function mexPiezas(K) {
     for (let i = 0; i < 8; i++) { const x = cx + (r() - .5) * .4, z = cz + (r() - .5) * .28; b.shape('oct1', V(x, T + .03, z), V(.035, .025, .045), C('#f2ede0')); b.shape('oct1', V(x, T + .04, z + .04), V(.014, .014, .016), C('#3a3a3a')); }
     busy.push({ x: cx, z: cz, r: .32 });
     // el magueyal en hileras en lo que queda
-    rows3(.3, .24, .08, (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0); for (let t = .05; t < L; t += .22) { const x = x0 + (x1 - x0) * t / L, z = z0 + (z1 - z0) * t / L; if (hits(busy, x, z, .02)) continue; agave(b, x, T, z, 1.25 + r() * .3, r); busy.push({ x, z, r: .07 }); } });
+    rows3(.3, .24, .08, (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0); for (let t = .05; t < L; t += .3) { const x = x0 + (x1 - x0) * t / L, z = z0 + (z1 - z0) * t / L; if (hits(busy, x, z, .02)) continue; agave(b, x, T, z, 1.25 + r() * .3, r); busy.push({ x, z, r: .07 }); } });
     g.add(mesh(b));
     return g;
   }

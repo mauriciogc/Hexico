@@ -1,18 +1,14 @@
 // Presupuesto: como las losetas normales, 3,500 triángulos POR LOSETA de la huella (joya de 7 ≤ 24,500,
 // rincón de 3 ≤ 10,500). Medido: Zócalo de 7 = ~16,300.
-// Piezas grandes de todos los estados (temporal: se vacía conforme cada estado se pasa a su archivo): piezas hechas a la medida de VARIAS losetas (no una loseta agrandada).
+// Piezas grandes de todos los estados (cada estado en su archivo js/<clave>.js; aquí el registro y lo común): hechas a la medida de VARIAS losetas (no una loseta agrandada).
 // Cada una trae su huella (cells, en coordenadas de hexágono q, r) y make() → grupo en coordenadas del mundo con
 // (0, 0) en el centro de la primera celda. El piso va loseta por loseta, así que la orilla de afuera es de
 // hexágonos normales y alrededor se siguen poniendo losetas.
 import * as THREE from '../vendor/three.module.min.js';
 import { Builder, hexToWorld } from './models.js';
-import { rng as rnd } from './engine.js';
 import { parkTrees } from './bld-otros.js';
-import { house, WALLS, papelPicado, bigLeaf, saguaro } from './decor-mx.js';
+import { house, WALLS, bigLeaf, saguaro, palm } from './decor-mx.js';
 import { PIEZAS_ESTADOS } from './estados-piezas.js';
-import { bar } from './bld-kit.js';
-import { estadosModels } from './piezas-estados.js';
-import { palm } from './decor-mx.js';
 // estados ya hechos a mano: un archivo por estado con todas sus piezas
 import { cdmxPiezas } from './cdmx.js';
 import { mexPiezas } from './mex.js';
@@ -42,6 +38,10 @@ import { sinPiezas } from './sin.js';
 import { nlPiezas } from './nl.js';
 import { tampsPiezas } from './tamps.js';
 import { coahPiezas } from './coah.js';
+import { chihPiezas } from './chih.js';
+import { sonPiezas } from './son.js';
+import { bcsPiezas } from './bcs.js';
+import { bcPiezas } from './bc.js';
 
 const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 const FLOWER7 = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]]; // la orilla i de una loseta mira a DIRS[i]
@@ -69,7 +69,7 @@ export const GRANDE_OF = {
   dzibilchaltun: 'dzibilchaltun7', loltun: 'loltun7', cuzama: 'cuzama7',
   henequen: 'henequen3', meliponas: 'meliponas3', hamacas: 'hamacas3', solar: 'solar3', cochinita: 'cochinita3', habanero: 'habanero3',
 };
-// los demás estados (29 nov): por receta automática (AUTO, abajo), con el monumento de una loseta de su archivo
+// los demás estados: sus ids de estados-piezas.js, hechos a mano en js/<clave>.js
 for (const P of Object.values(PIEZAS_ESTADOS)) for (const [id] of [...P.rincones, ...P.joyas]) GRANDE_OF[id] = id + (P.joyas.some(j => j[0] === id) ? '7' : '3');
 
 // Estaciones (1 dic): en las piezas grandes, lo verde PLANO y grande (prados, jardineras, cimas de cerro, terrazas,
@@ -167,157 +167,12 @@ export function grandesModels(ctx) {
   // franja plana de (x0, z0) a (x1, z1)
   const strip = (b, x0, z0, x1, z1, w, col, y = T - .002, h = .012) => { const L = Math.hypot(x1 - x0, z1 - z0); b.shape('box', V((x0 + x1) / 2, y, (z0 + z1) / 2), V(L, h, w), C(col), { rot: E(0, -Math.atan2(z1 - z0, x1 - x0), 0) }); };
   const car = (b, x, z, along, i) => { const col = ['#e9e3d6', '#c8352e', '#f2c230', '#3b6e8f', '#5a5a5a', '#f07a3a'][i % 6]; b.shape('box', V(x, T + .004, z), V(along ? .09 : .045, .03, along ? .045 : .09), C(col)); b.shape('box', V(x, T + .034, z), V(along ? .05 : .04, .02, along ? .04 : .05), C('#cfe0ea')); };
-  // ---------- joyas de 7 y rincones de 3 a partir de su monumento de una loseta ----------
-  // El monumento conserva todo su detalle: se hace con su modelo de siempre (sin su loseta) y se agranda k veces
-  // en medio de la huella; el piso es del terreno de adentro (inner), las orillas de afuera traen el suyo (own) y
-  // se toman el de la vecina; lo que queda se llena con lo de cada terreno (casitas, árboles, surcos).
-  let single = null;
-  const singles = () => single ||= estadosModels({ ...ctx, tile: () => new THREE.Group() }); // solo estados aún sin migrar
   // ¿(x, z) cae dentro de la huella (con un margen)? y qué tan cerca está de su orilla de afuera
   const insideFoot = (cells, x, z, m = 0) => cells.some(([q, rr]) => { const c = hexToWorld(q, rr), dx = Math.abs(x - c.x), dz = Math.abs(z - c.z), S = Math.sqrt(3) / 2 - m; return dz <= S && Math.sqrt(3) * dx + dz <= Math.sqrt(3) * (1 - m); });
-  const COLONIAL = ['#e8c9a0', '#d98f6f', '#f2dfb8', '#c9a7e0', '#a6c9d8', '#e8a0a0', '#f4e3c4', '#b9d4a6'];
-  // Relleno del espacio que deja el monumento, según el tema de la joya: ciudad (cuadras bajitas de colores con
-  // ventanas y azotea), parque (árboles y bancas), bosque (árboles juntos) o agua (trajineras e islotes de
-  // chinampa con su árbol). Lo cercano a la orilla de afuera lo viste barrio() con el terreno de la vecina.
-  function fillTheme(b, cells, busy, r, theme, keepOut) {
-    const pts = [];
-    for (const [q, rr] of cells) { const c = hexToWorld(q, rr); for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) pts.push([c.x + i * .27 + (j % 2) * .135, c.z + j * .235]); }
-    const seen = new Set();
-    for (const [x0, z0] of pts) {
-      const kk = Math.round(x0 * 20) + ',' + Math.round(z0 * 20); if (seen.has(kk)) continue; seen.add(kk);
-      const x = x0 + (r() - .5) * .06, z = z0 + (r() - .5) * .06;
-      if (!insideFoot(cells, x, z, .32) || keepOut(x, z)) continue;
-      if (busy.some(B => Math.hypot(x - B.x, z - B.z) < B.r + .1)) continue;
-      if (theme === 'city') {
-        if (r() < .12) continue;
-        const w = .13 + r() * .07, d = .13 + r() * .07, h = .12 + r() * .22, col = COLONIAL[Math.floor(r() * COLONIAL.length)], a = r() < .5 ? 0 : Math.PI / 2;
-        b.shape('box', V(x, T, z), V(w, h, d), C(col), { rot: E(0, a, 0) });
-        b.shape('box', V(x, T + h, z), V(w + .01, .012, d + .01), C(col).multiplyScalar(.85), { rot: E(0, a, 0) });
-        for (let y = .05; y < h - .03; y += .07) b.shape('box', V(x, T + y, z), V(w + .004, .022, d * .7), C('#5f7385'), { rot: E(0, a, 0) });
-        if (r() < .3) b.shape('box', V(x + w * .2, T + h, z), V(.03, .04, .03), C('#e8e2d6')); // tinaco
-        busy.push({ x, z, r: .11 });
-      } else if (theme === 'park') {
-        if (r() < .25) continue;
-        (r() < .5 ? jacaranda : parkTree)(b, x, z, .9 + r() * .4, r);
-        if (r() < .2) b.shape('box', V(x + .07, T, z), V(.07, .02, .02), C('#7a5a3a'));
-        busy.push({ x, z, r: .1 });
-      } else if (theme === 'beach') {
-        if (r() < .3) continue;
-        if (r() < .55) palm(b, x, T * .62, z, .9 + r() * .3, r);
-        else { const col = ['#e8433a', '#f2c230', '#2f8fb5', '#e84a8a'][Math.floor(r() * 4)]; b.shape('cyl6', V(x, T * .62, z), V(.004, .09, .004), C('#efe6d6')); b.shape('cone8', V(x, T * .62 + .075, z), V(.06, .03, .06), C(col)); }
-        busy.push({ x, z, r: .1 });
-      } else if (theme === 'desert') { // desierto: sahuaros y matas secas
-        if (r() < .35) continue;
-        if (r() < .55) saguaro(b, x, T, z, .8 + r() * .35, r);
-        else b.shape('oct1', V(x, T + .02, z), V(.05, .035, .05), C(r() < .5 ? '#9a9a5a' : '#b5a56a'), { sway: .3 });
-        busy.push({ x, z, r: .1 });
-      } else if (theme === 'jungle') { // selva: palmas, hojas grandes y copas redondas apretadas
-        const t = r();
-        if (t < .3) palm(b, x, T, z, .85 + r() * .3, r);
-        else if (t < .6) bigLeaf(b, x, T, z, .9 + r() * .4, r);
-        else for (let k = 0; k < 2; k++) b.shape('oct1', V(x + (r() - .5) * .12, T + .1 + r() * .05, z + (r() - .5) * .12), V(.09, .07, .09), C(['#3f8a3e', '#5a9a48', '#4a7f3a'][Math.floor(r() * 3)]), { sway: .3 });
-        busy.push({ x, z, r: .1 });
-      } else if (theme === 'forest') {
-        for (let k = 0; k < 2; k++) parkTree(b, x + (r() - .5) * .12, z + (r() - .5) * .12, 1 + r() * .5, r);
-        busy.push({ x, z, r: .1 });
-      } else if (theme === 'water' || theme === 'lake') {
-        const t = r(), cols = ['#e84a8a', '#2fa3d9', '#f2c230', '#4caf50', '#f07a3a'];
-        if (theme === 'lake' && t < .3) { // lancha de remos con alguien remando
-          const a = r() * 6.28, col = cols[Math.floor(r() * 5)];
-          b.shape('box', V(x, T - .045, z), V(.06, .03, .14), C(col), { rot: E(0, a, 0) });
-          b.shape('box', V(x, T - .02, z), V(.045, .01, .1), C('#f4efe2'), { rot: E(0, a, 0) });
-          person(b, x, z, Math.floor(r() * 6), -.04);
-          busy.push({ x, z, r: .11 });
-        } else if (theme === 'lake' && t < .42) { // patos
-          for (let k = 0; k < 3; k++) { const px = x + (r() - .5) * .14, pz = z + (r() - .5) * .14; b.shape('oct1', V(px, T - .03, pz), V(.02, .015, .026), C('#f4f0e6')); b.shape('oct1', V(px, T - .01, pz + .02), V(.01, .01, .01), C('#4f8a5a')); }
-          busy.push({ x, z, r: .1 });
-        } else if (theme === 'water' && t < .26) { // trajinera con su arco de colores
-          const a = r() * 6.28, col = cols[Math.floor(r() * 5)], ca = Math.cos(a), sa = Math.sin(a);
-          b.shape('box', V(x, T - .05, z), V(.08, .028, .22), C('#3a7d5a'), { rot: E(0, a, 0) });
-          b.shape('box', V(x, T + .035, z), V(.09, .006, .18), C(col), { rot: E(0, a, 0) });
-          for (const e of [-1, 1]) for (const f of [-1, 1]) b.shape('box', V(x + ca * e * .035 + sa * f * .07, T - .03, z - sa * e * .035 + ca * f * .07), V(.006, .065, .006), C('#ffffff'));
-          b.shape('box', V(x + sa * .1, T + .01, z + ca * .1), V(.09, .035, .006), C('#f2c230'), { rot: E(0, a, 0) });
-          busy.push({ x, z, r: .13 });
-        } else if (t < .5) { // islote de chinampa: tierra, surcos y su ahuejote
-          const a = r() * 3;
-          b.shape('box', V(x, T - .06, z), V(.22, .06, .14), C('#7fa85a'), { rot: E(0, a, 0) });
-          for (let k = -1; k <= 1; k++) b.shape('box', V(x + Math.cos(a) * k * .05, T, z - Math.sin(a) * k * .05), V(.018, .012, .12), C(['#5f9a4a', '#c9a24a', '#e84a6a'][(k + 1) % 3]), { rot: E(0, a, 0) });
-          b.shape('cyl6', V(x + Math.sin(a) * .09, T - .01, z + Math.cos(a) * .09), V(.008, .14, .008), C('#6e5640'));
-          b.shape('oct1', V(x + Math.sin(a) * .09, T + .16, z + Math.cos(a) * .09), V(.03, .08, .03), C('#4f8f62'));
-          busy.push({ x, z, r: .15 });
-        } else if (t < .68) { // lirios
-          for (let k = 0; k < 4; k++) b.shape('cyl6', V(x + (r() - .5) * .16, T - .035, z + (r() - .5) * .16), V(.02, .004, .02), C(k % 3 ? '#5f9a4a' : '#e8a0c8'));
-        }
-      }
-    }
-  }
-  function fromSingle(C0, cells, cx, cz, nb) {
-    const g = new THREE.Group(), b = new Builder(), r = rnd(C0.seed);
-    const own = typeof C0.own === 'function' ? C0.own : () => C0.own || 'town';
-    // 'street' = al lado hay otro rincón de calle: esa orilla es pueblo y la calle sigue hasta ella
-    const raw = (q, rr, k) => nb?.(q + DIRS[k][0], rr + DIRS[k][1], (k + 3) % 6);
-    const outer = (q, rr, k) => { const v = raw(q, rr, k); return v === 'street' ? 'town' : v || own(q, rr, k); };
-    const inner = C0.inner || 'town';
-    floorBlend(g, cells, outer, C0.seed * 10, inner);
-    const k = C0.k, theme = C0.fill || { town: 'city', grass: 'park', forest: 'forest', water: 'water', beach: 'beach', jungle: 'jungle', desert: 'desert' }[typeof inner === 'string' ? inner : 'town'];
-    const R0 = (C0.core ?? .78) * k; // lo que ocupa el monumento
-    // la plaza del monumento y, en ciudad, la calle que le da la vuelta (con coches)
-    if (C0.plaza !== false) { if (C0.square) b.shape('box', V(cx, T - .002, cz), V(R0 * 1.7, .012, R0 * 1.7), C(C0.plaza || '#d6cdb9')); else b.shape('cyl12', V(cx, T - .002, cz), V(R0, .012, R0), C(C0.plaza || '#d6cdb9')); }
-    if (theme === 'city' && C0.ringRoad) {
-      b.shape('cyl12', V(cx, T - .003, cz), V(R0 + .16, .01, R0 + .16), C('#8f8a80'));
-      for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + r(); car(b, cx + Math.cos(a) * (R0 + .08), cz + Math.sin(a) * (R0 + .08), Math.abs(Math.sin(a)) > .7, i); }
-    }
-    const core = singles()[C0.model](7);
-    core.scale.setScalar(k); core.position.set(cx, T - T * k, cz); if (C0.rot) core.rotation.y = C0.rot;
-    const busy = [{ x: cx, z: cz, r: R0 + (C0.ringRoad ? .17 : 0) }];
-    // calles hacia los rincones de calle vecinos: del monumento a la mitad de esa orilla, con su raya
-    for (const [q, rr] of cells) for (const [kk, [dq, dr]] of DIRS.entries()) {
-      if (cells.some(([a, c]) => a === q + dq && c === rr + dr) || raw(q, rr, kk) !== 'street') continue;
-      const c = hexToWorld(q, rr), o = hexToWorld(dq, dr), ex = c.x + o.x / 2, ez = c.z + o.z / 2;
-      strip(b, cx, cz, ex, ez, .22, '#8f8a80', T + .001); strip(b, cx, cz, ex, ez, .012, '#f2efe6', T + .009, .003);
-      for (let t = .15; t <= 1; t += .15) busy.push({ x: cx + (ex - cx) * t, z: cz + (ez - cz) * t, r: .16 });
-    }
-    C0.extra?.(b, r, busy, { cx, cz, k, R0 });
-    fillTheme(b, cells, busy, r, theme, (x, z) => Math.hypot(x - cx, z - cz) < R0 + .12);
-    barrio(b, cells, busy, r, outer, { n: 3, inset: .64, ...C0.barrio });
-    g.add(mesh(b)); g.add(core);
-    if (core.userData.update) g.userData.update = t => core.userData.update(t);
-    return g;
-  }
-  // gente regada en un círculo (plazas, atrios)
-  const crowd = (b, r, x, z, rad, n, busy) => { for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * rad, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (busy.some(B => B.solid && Math.hypot(px - B.x, pz - B.z) < B.r)) continue; person(b, px, pz, i); } };
-  // cómo es cada joya de 7 (k = cuánto crece su monumento; own = terreno de sus orillas; inner = su piso)
-  const J7 = {
-  };
-  // rincones de 3: el monumento en medio del triángulo (donde se juntan las tres)
-  const R3 = {
-  };
-
-  // piezas hechas a mano (30 nov): las recetas automáticas de abajo se saltan estas
+  // piezas hechas a mano: un archivo por estado
   const KIT = { T, mesh, tile, floorBlend, barrio, strip, person, car, scaled, insideFoot, jacaranda, parkTree };
-  const MANO = { ...cdmxPiezas(KIT), ...mexPiezas(KIT), ...morPiezas(KIT), ...puePiezas(KIT), ...tlaxPiezas(KIT), ...hgoPiezas(KIT), ...qroPiezas(KIT), ...gtoPiezas(KIT), ...michPiezas(KIT), ...groPiezas(KIT), ...oaxPiezas(KIT), ...verPiezas(KIT), ...yucPiezas(KIT), ...qrooPiezas(KIT), ...campPiezas(KIT), ...tabPiezas(KIT), ...chisPiezas(KIT), ...jalPiezas(KIT), ...agsPiezas(KIT), ...slpPiezas(KIT), ...zacPiezas(KIT), ...dgoPiezas(KIT), ...nayPiezas(KIT), ...colPiezas(KIT), ...sinPiezas(KIT), ...nlPiezas(KIT), ...tampsPiezas(KIT), ...coahPiezas(KIT) };
-  // recetas automáticas de los demás estados: piso del terreno que más tiene la pieza y relleno según ese terreno
-  {
-    const THEME = { town: 'city', grass: 'park', forest: 'forest', water: 'lake', beach: 'beach', jungle: 'jungle', field: 'park', desert: 'desert' };
-    let n = 0;
-    for (const P of Object.values(PIEZAS_ESTADOS)) for (const [id, , model, , sides] of [...P.rincones, ...P.joyas]) {
-      const joya = P.joyas.some(j => j[0] === id), cnt = {};
-      if (MANO[id + (joya ? '7' : '3')]) { n++; continue; } // (n++: las semillas de las demás no cambian)
-      sides.forEach(t => cnt[t] = (cnt[t] || 0) + 1);
-      const d = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], city = d === 'town', seed = 2000 + n++;
-      (joya ? J7 : R3)[id + (joya ? '7' : '3')] = city
-        ? { model, seed, k: joya ? 1.8 : 1.3, square: true, core: joya ? .7 : .62 }
-        : { model, seed, k: joya ? 1.85 : 1.35, inner: d === 'desert' ? 'desert' : d, fill: THEME[d], plaza: false, core: joya ? .78 : .66 };
-    }
-  }
-  // el Zócalo en su huella de 7 (flor)
-  const M = {
-    ...Object.fromEntries(Object.entries(J7).map(([id, C0]) => [id, { name: C0.model + ' · 7', cells: FLOWER7, make: nb => fromSingle(C0, FLOWER7, 0, 0, nb) }])),
-    ...Object.fromEntries(Object.entries(R3).map(([id, C0]) => [id, { name: C0.model + ' · 3', cells: T3, make: nb => fromSingle(C0, T3, .5, .866, nb) }])),
-
-    // los estados hechos a mano (cada uno en su archivo)
-    ...MANO,
-  };
+  const MANO = { ...cdmxPiezas(KIT), ...mexPiezas(KIT), ...morPiezas(KIT), ...puePiezas(KIT), ...tlaxPiezas(KIT), ...hgoPiezas(KIT), ...qroPiezas(KIT), ...gtoPiezas(KIT), ...michPiezas(KIT), ...groPiezas(KIT), ...oaxPiezas(KIT), ...verPiezas(KIT), ...yucPiezas(KIT), ...qrooPiezas(KIT), ...campPiezas(KIT), ...tabPiezas(KIT), ...chisPiezas(KIT), ...jalPiezas(KIT), ...agsPiezas(KIT), ...slpPiezas(KIT), ...zacPiezas(KIT), ...dgoPiezas(KIT), ...nayPiezas(KIT), ...colPiezas(KIT), ...sinPiezas(KIT), ...nlPiezas(KIT), ...tampsPiezas(KIT), ...coahPiezas(KIT), ...chihPiezas(KIT), ...sonPiezas(KIT), ...bcsPiezas(KIT), ...bcPiezas(KIT) };
+  const M = MANO;
   for (const m of Object.values(M)) { const f = m.make; m.make = nb => { realNb = nb?.real || null; try { return pastoPlano(f(nb)); } finally { realNb = null; } }; }
   return M;
 }

@@ -767,7 +767,7 @@ export function colPiezas(K) {
     // la palma donde sube el tubero a cortar el corazón
     { const x = .05, z = .35; b.shape('trunk', V(x, T, z), V(.022, .5, .022), C('#9a7a56')); for (let k = 0; k < 7; k++) b.shape('box', V(x, T + .05 + k * .065, z + .02), V(.03, .006, .01), C('#7a5a3a')); for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283; b.shape('cone4', V(x, T + .5, z), V(.035, .16, .007), C(['#4f9a4a', '#5aa650', '#46904a'][k % 3]), { rot: E(Math.sin(a) * 1.8, 0, -Math.cos(a) * 1.8), sway: 1.2 }); } for (let k = 0; k < 3; k++) b.shape('ico0', V(x + (k - 1) * .02, T + .47, z + .015), V(.016, .016, .016), C('#6b4a2e')); person(b, x, z + .03, 5, .34); bule(x + .03, T + .3, z + .04, .5); busy.push({ x, z, r: .1 }); }
     // las palmas cargadas de cocos y el mar
-    for (const [x, z] of puntos3(.24, r)) { if (at(x, z) === 'sea' || hits(busy, x, z, .03) || !inT3(x, z, .06) || r() > .55) continue; palm(b, x, at(x, z) === 'beach' ? YB : T, z, 1.4 + r() * .3, r); busy.push({ x, z, r: .1 }); }
+    for (const [x, z] of puntos3(.24, r)) { if (at(x, z) === 'sea' || hits(busy, x, z, .03) || !inT3(x, z, .06) || r() > .38) continue; palm(b, x, at(x, z) === 'beach' ? YB : T, z, 1.4 + r() * .3, r); busy.push({ x, z, r: .1 }); }
     for (const [x, z, a] of [[1.6, 1.6, .9]]) if (at(x, z) === 'sea') lancha(b, x, YW + .012, z, a, '#e8433a', 1);
     g.add(mesh(b));
     return g;
@@ -790,7 +790,7 @@ export function colPiezas(K) {
     busy.push({ x: EX, z: EZ, r: .32 }, { x: EX + .47, z: EZ - .05, r: .12 });
     { const x = .75, z = -.2, a = Math.PI / 2; b.shape('box', V(x, T + .03, z), V(.1, .1, .34), C('#e8e4da'), { rot: E(0, a, 0) }); b.shape('box', V(x - .24, T + .03, z), V(.1, .09, .12), C('#c8302a'), { rot: E(0, a, 0) }); busy.push({ x: x - .1, z, r: .22 }); }
     // las hileras de limoneros con sus limones y el canal de riego
-    const limonero = (x, z) => { b.shape('trunk', V(x, T, z), V(.014, .06, .014), C('#6e5a44')); b.shape('ico1', V(x, T + .1, z), V(.09, .08, .09), C(['#2f6e3e', '#3a7a44', '#2a6438'][Math.floor(r() * 3)]), { sway: .2 }); for (let k = 0; k < 5; k++) { const a = r() * 6.283; b.shape('ico0', V(x + Math.cos(a) * .08, T + .08 + r() * .06, z + Math.sin(a) * .08), V(.012, .012, .012), C('#7ac84a')); } };
+    const limonero = (x, z) => { b.shape('trunk', V(x, T, z), V(.014, .06, .014), C('#6e5a44')); b.shape('ico0', V(x, T + .1, z), V(.09, .08, .09), C(['#2f6e3e', '#3a7a44', '#2a6438'][Math.floor(r() * 3)]), { sway: .2 }); for (let k = 0; k < 3; k++) { const a = r() * 6.283; b.shape('ico0', V(x + Math.cos(a) * .08, T + .08 + r() * .06, z + Math.sin(a) * .08), V(.012, .012, .012), C('#7ac84a')); } };
     for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const x = -.3 + i * .26 + (j % 2) * .05, z = .6 + j * .25; if (!inT3(x, z, .1) || hits(busy, x, z, .05)) continue; limonero(x, z); busy.push({ x, z, r: .1 }); }
     for (let j = 0; j < 7; j++) { const z = .72 + j * .25; strip(b, -.4, z, 1.8, z, .03, '#6aa0a0', T + .003); }
     for (const [x, z, i] of [[.3, 1.1, 1], [.8, .9, 4], [.05, 1.6, 2]]) { if (!inT3(x, z, .1)) continue; person(b, x, z, i); b.shape('cyl12', V(x + .04, T, z), V(.025, .05, .025), C('#c8b080')); }
@@ -843,7 +843,7 @@ export function colPiezas(K) {
     floorBlend(g, T3, out3(nb, [0, 1, 2, 3, 4, 5].map(TP)), 12640, W.piso);
     const busy = [], PAN = ['#d8944a', '#c8803a', '#e8b060', '#b8703a', '#f0c880'];
     b.shape('box', V(.45, T + .002, .95), V(1.5, .008, 1.3), C('#e8dcc4'));
-    const canasta = (x, y, z, s = 1) => { b.shape('cyl12', V(x, y, z), V(.07 * s, .035 * s, .07 * s), C('#a88050')); b.shape('cyl12', V(x, y + .033 * s, z), V(.074 * s, .008, .074 * s), C('#8a6a40')); for (let k = 0; k < 6; k++) { const a = k * 1.047; b.shape('ico1', V(x + Math.cos(a) * .035 * s, y + .045 * s, z + Math.sin(a) * .035 * s), V(.025 * s, .016 * s, .025 * s), C(PAN[k % 5])); } b.shape('ico1', V(x, y + .055 * s, z), V(.026 * s, .018 * s, .026 * s), C(PAN[4])); };
+    const canasta = (x, y, z, s = 1) => { b.shape('cyl12', V(x, y, z), V(.07 * s, .035 * s, .07 * s), C('#a88050')); b.shape('cyl12', V(x, y + .033 * s, z), V(.074 * s, .008, .074 * s), C('#8a6a40')); for (let k = 0; k < 5; k++) { const a = k * 1.257; b.shape('ico0', V(x + Math.cos(a) * .035 * s, y + .045 * s, z + Math.sin(a) * .035 * s), V(.025 * s, .016 * s, .025 * s), C(PAN[k % 5])); } b.shape('ico0', V(x, y + .055 * s, z), V(.026 * s, .018 * s, .026 * s), C(PAN[4])); };
     // el portal blanco de arcos, derecho al fondo y mirando al frente
     const PZ = .2, PX0 = -.55, PX1 = .65;
     b.shape('box', V((PX0 + PX1) / 2, T, PZ - .12), V(PX1 - PX0, .3, .16), C(BLANCO)); b.gable((PX0 + PX1) / 2, T + .3, PZ - .05, PX1 - PX0 + .06, .32, .08, C(TEJA), 0);

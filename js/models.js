@@ -98,7 +98,6 @@ export class Builder {
   // pone una forma base con posición, giro y escala; sway = cuánto se mece con el viento (más arriba, más)
   shape(name, pos, scale, col, { rot = null, sway = 0, jitter = 0, rand = Math.random } = {}) {
     const start = this.p.length;
-    if (Builder.log) Builder.log.push({ name, x: pos.x, y: pos.y, z: pos.z, sx: scale.x, sy: scale.y, sz: scale.z, rot: !!rot && (Math.abs(rot.x) > .01 || Math.abs(rot.z) > .01) }); // para dev/: detector de cosas volando
     const g = base(name);
     const m = new THREE.Matrix4().compose(pos, rot ? new THREE.Quaternion().setFromEuler(rot) : new THREE.Quaternion(), scale);
     const nm = new THREE.Matrix3().getNormalMatrix(m);
@@ -119,7 +118,7 @@ export class Builder {
       this._push(v, n, color, sway * ly);
     }
     this.glow = og;
-    if (Builder.ground || Builder.log) { // guarda la caja de la figura para asentar después (ver asentar())
+    if (Builder.ground) { // guarda la caja de la figura para asentar después (ver asentar())
       const P2 = this.p; let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
       for (let k = start; k < P2.length; k += 3) { const x = P2[k], y = P2[k + 1], z = P2[k + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
       (this.rec ||= []).push({ s: start, e: P2.length, x0, y0, z0, x1, y1, z1 });
@@ -1038,9 +1037,9 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
     if (mine && tile.center !== false) for (let i = 0, n = 0; i < 60 && n < 1; i++) {
       const p = spot(); if (!p || terr(p[0], p[1]) !== 'hill' || hexDist(p[0], p[1], s) > .6) continue;
       const rot = Math.atan2(-p[0], -p[1]);
-      headframe(b, p[0], gy(p[0], p[1]) - .01, p[1], 1.3, rot);
+      headframe(b, p[0], gy(p[0], p[1]) - .01, p[1], 1.7, rot);
       const mx = p[0] + Math.cos(rot) * .12, mz = p[1] - Math.sin(rot) * .12;
-      if (terr(mx, mz) === 'hill') mineMouth(b, mx, gy(mx, mz), mz, 1.3, rot);
+      if (terr(mx, mz) === 'hill') mineMouth(b, mx, gy(mx, mz), mz, 1.6, rot);
       placed.push([p[0], p[1], .14], [mx, mz, .1]); n++; mined = true;
     }
     // sin cerro en la loseta (el cerro es la vecina): el castillete va del lado del cerro, en tierra del pueblo
@@ -1068,6 +1067,94 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
     // toda loseta con pueblo lleva al menos una casita
     let houses = barrio ? 1 : 0; // el barrio pone sus casas a lo largo de sus calles (abajo)
     if (barrio) barrioStreets(b, tile, rand, { T, s, terr, free, placed, center: !hasBuilding && nTown >= 3 && terr(0, 0) === 'town' && tile.center !== false, hasBuilding });
+    // ciudad (rehecha otra vez 11 dic, nota del usuario «rehacer»): las calles salen del centro hacia cada orilla de
+    // pueblo (por la mitad de la orilla, así siguen en la loseta de ciudad vecina), con su asfalto, su raya blanca y sus
+    // banquetas; se juntan en la glorieta del centro (columna con su ángel en la loseta del centro del grupo, árbol en
+    // las demás); entre calle y calle, los edificios de frente a la glorieta, de varias alturas, con ventanas,
+    // toldos de colores, tinacos y balcones; en la loseta del centro, una torre de cristal; árboles en las banquetas,
+    // coches en las calles, semáforos y gente
+    else if (city) {
+      const SW = .075, cen = tile.center !== false, AW = ['#e8433a', '#2fa3d9', '#f2c230', '#5aa860', '#f07a3a'];
+      const arms = [0, 1, 2, 3, 4, 5].filter(k => tile.edges[k] === 'town');
+      for (const k of arms) {
+        const a = (k + .5) * Math.PI / 3, dx = Math.cos(a), dz = Math.sin(a), L = s * .87, rot = Math.atan2(dx, dz);
+        b.shape('box', V(dx * L / 2, T + .002, dz * L / 2), V(SW * 2, .006, L), C('#5e5e64'), { rot: E(0, rot, 0) });
+        for (const sd of [-1, 1]) b.shape('box', V(dx * L / 2 - dz * sd * (SW + .025), T + .004, dz * L / 2 + dx * sd * (SW + .025)), V(.05, .012, L - .1), C('#d6cfc0'), { rot: E(0, rot, 0) });
+        for (let t = .2; t < L - .03; t += .13) b.shape('box', V(dx * t, T + .006, dz * t), V(.008, .004, .06), C('#f2efe6'), { rot: E(0, rot, 0) });
+        for (let t = .25; t < L; t += .1) placed.push([dx * t, dz * t, SW + .02]);
+        // árbol en la banqueta, coche en la calle
+        if (rand() < .7) { const t = .35 + rand() * .3, sd = rand() < .5 ? -1 : 1, x = dx * t - dz * sd * (SW + .03), z = dz * t + dx * sd * (SW + .03); b.shape('trunk', V(x, T, z), V(.01, .07, .01), C('#6a4a30')); b.shape('oct1', V(x, T + .1, z), V(.05, .045, .05), C(rand() < .4 ? '#9a7fd0' : '#5f9a5a'), { sway: .5 }); placed.push([x, z, .05]); }
+        if (rand() < .65) { const t = .3 + rand() * .4, sd = rand() < .5 ? -1 : 1, x = dx * t - dz * sd * SW * .45, z = dz * t + dx * sd * SW * .45, col = ['#e8433a', '#fbfaf6', '#2a6ab8', '#f2c230', '#3a3a3a'][Math.floor(rand() * 5)]; b.shape('box', V(x, T + .008, z), V(.042, .024, .08), C(col), { rot: E(0, rot, 0) }); b.shape('box', V(x, T + .03, z), V(.038, .02, .04), C(col), { rot: E(0, rot, 0) }); }
+      }
+      if (arms.length) {
+        // la glorieta del centro: el anillo de asfalto, el prado y su columna o su árbol; los semáforos
+        b.shape('cyl12', V(0, T + .003, 0), V(.17, .006, .17), C('#5e5e64')); b.shape('cyl12', V(0, T + .006, 0), V(.095, .02, .095), C('#8ab86a'));
+        if (cen) { b.shape('cyl12', V(0, T + .02, 0), V(.035, .03, .035), C('#e8e0d0')); b.shape('cyl12', V(0, T + .05, 0), V(.016, .32, .016), C('#efe8da')); b.shape('ico1', V(0, T + .38, 0), V(.022, .03, .022), C('#e8b830')); for (const sd of [-1, 1]) b.shape('box', V(sd * .022, T + .385, 0), V(.03, .006, .012), C('#e8b830'), { rot: E(0, 0, sd * .5) }); }
+        else { b.shape('trunk', V(0, T + .02, 0), V(.014, .08, .014), C('#6a4a30')); b.shape('oct1', V(0, T + .14, 0), V(.07, .06, .07), C('#5f9a5a'), { sway: .5 }); }
+        for (const k of arms.slice(0, 2)) { const a = (k + .5) * Math.PI / 3 + .35, x = Math.cos(a) * .2, z = Math.sin(a) * .2; b.shape('box', V(x, T, z), V(.008, .12, .008), C('#3a3a3a')); b.shape('box', V(x, T + .12, z), V(.02, .045, .02), C('#2a2a2a')); const gl = b.glow; b.glow = 1; b.shape('oct1', V(x, T + .155, z + .011), V(.006, .006, .004), C('#e8433a')); b.shape('oct1', V(x, T + .135, z + .011), V(.006, .006, .004), C('#5ad86a')); b.glow = gl; }
+        placed.push([0, 0, .2]);
+      }
+      // los edificios entre calle y calle, de frente a la glorieta
+      let torre = cen;
+      for (let k = 0; k < 6; k++) for (const R of [.44, .7]) {
+        const a = k * Math.PI / 3 + (R > .5 ? (rand() - .5) * .25 : 0), x = Math.cos(a) * R * s, z = Math.sin(a) * R * s;
+        if (terr(x, z) !== 'town' || hexDist(x, z, s) > .88 || !free(x, z, .08)) continue;
+        const rot = Math.atan2(-x, -z), w = R < .5 ? .19 : .24, sn = Math.sin(rot), cs = Math.cos(rot);
+        if (torre && R > .5 && rand() < .5) {
+          // la torre de cristal
+          torre = false; const h = .95 + rand() * .3;
+          b.shape('box', V(x, T, z), V(.17, h, .17), C('#7fa4bc'), { rot: E(0, rot, 0) });
+          for (let fy = .06; fy < h; fy += .07) b.shape('box', V(x, T + fy, z), V(.175, .008, .175), C('#c8d8e0'), { rot: E(0, rot, 0) });
+          b.shape('box', V(x, T + h, z), V(.12, .04, .12), C('#5a6a78'), { rot: E(0, rot, 0) }); b.shape('box', V(x, T + h + .04, z), V(.006, .1, .006), C('#d8d8d0'));
+          placed.push([x, z, .13, 'city']); houses++; continue;
+        }
+        const h = (cen ? .32 : .22) + rand() ** 1.4 * (cen ? .6 : .38);
+        cityBlock(b, x, T, z, w, h, CITY[Math.floor(rand() * CITY.length)], rot, rand);
+        // el toldo del comercio de la planta baja y su aparador
+        b.shape('box', V(x + sn * (w * .48 + .02), T + .07, z + cs * (w * .48 + .02)), V(w * .75, .008, .04), C(AW[Math.floor(rand() * AW.length)]), { rot: E(.45, rot, 0) });
+        b.shape('box', V(x + sn * (w * .48 + .003), T, z + cs * (w * .48 + .003)), V(w * .55, .05, .004), C('#3a4a5a'), { rot: E(0, rot, 0) });
+        // balcones corridos en los edificios altos, tinaco negro y antena en la azotea
+        if (h > .4) for (let fy = .16; fy < h - .05; fy += .1) b.shape('box', V(x + sn * (w * .48 + .012), T + fy, z + cs * (w * .48 + .012)), V(w * .8, .006, .022), C('#5a5a5a'), { rot: E(0, rot, 0) });
+        if (rand() < .65) b.shape('cyl12', V(x - cs * w * .25, T + h, z + sn * w * .25), V(.022, .035, .022), C('#2a2a2a'));
+        if (rand() < .3) b.shape('box', V(x + cs * w * .3, T + h, z - sn * w * .3), V(.004, .08, .004), C('#5a5a5a'));
+        placed.push([x, z, w * .55, 'city']); houses++;
+      }
+      // la gente en las banquetas
+      for (let i = 0, n = 0; i < 30 && n < 5; i++) { const k = arms[Math.floor(rand() * arms.length)]; if (k === undefined) break; const a = (k + .5) * Math.PI / 3, t = .25 + rand() * .5, sd = rand() < .5 ? -1 : 1, x = Math.cos(a) * t - Math.sin(a) * sd * (SW + .025), z = Math.sin(a) * t + Math.cos(a) * sd * (SW + .025); b.shape('cyl6', V(x, T + .01, z), V(.01, .035, .01), C(['#e8433a', '#2fa3d9', '#f2c230', '#3a3a3a', '#fbfaf6'][Math.floor(rand() * 5)])); b.shape('oct1', V(x, T + .052, z), V(.009, .009, .009), C('#c9926a')); n++; }
+    }
+    // villa (rehecha 11 dic): las casas de dos pisos en dos anillos mirando hacia la plaza del centro, de colores, con
+    // sus balcones, las bugambilias en los muros y los faroles
+    else if (villa) {
+      const off = (tile.seed % 7) * .13;
+      for (const [R, n] of [[.5, 8], [.78, 11]]) for (let k = 0; k < n; k++) {
+        const a = k / n * 6.283 + off + (R > .6 ? .28 : 0), x = Math.cos(a) * R, z = Math.sin(a) * R;
+        if (hexDist(x, z, s) > .86 || terr(x, z) !== 'town' || !free(x, z, .1)) continue;
+        const rot = Math.atan2(-x, -z), w = (.13 + rand() * .03) * HS, d = (.11 + rand() * .02) * HS;
+        house2(b, x, T, z, w, d, (.15 + rand() * .04) * HS, WALLS[Math.floor(rand() * WALLS.length)], rot, rand);
+        if (rand() < .45) b.shape('ico1', V(x + Math.sin(rot) * d * .55 + Math.cos(rot) * w * .3, T + .12, z + Math.cos(rot) * d * .55 - Math.sin(rot) * w * .3), V(.045, .035, .025), C(rand() < .5 ? '#d8408a' : '#e85a9a'));
+        placed.push([x, z, .12, 'house']); houses++;
+      }
+      for (let k = 0, n = 0; k < 20 && n < 2; k++) { const a = rand() * 6.283, x = Math.cos(a) * .64, z = Math.sin(a) * .64; if (hexDist(x, z, s) > .85 || terr(x, z) !== 'town' || !free(x, z, .04)) continue; streetLamp(b, x, T, z); placed.push([x, z, .04]); n++; }
+    }
+    // pueblo minero (rehecho 11 dic): las casas de colores suben por el cerro en terrazas, filas a lo largo de las curvas
+    // de nivel, de cara al valle; arriba, la iglesita con su cúpula; y la mina con su castillete (arriba), su montón de
+    // jales y la vagoneta en su vía
+    else if (mine) {
+      const hk2 = [0, 1, 2, 3, 4, 5].filter(k => tile.edges[k] === 'hill');
+      let dx = 0, dz = 0; for (const k of hk2) { const c0 = corner(k, s), c1 = corner((k + 1) % 6, s); dx += (c0[0] + c1[0]) / 2; dz += (c0[1] + c1[1]) / 2; }
+      if (!hk2.length && hk >= 0) { const c0 = corner(hk, s), c1 = corner((hk + 1) % 6, s); dx = (c0[0] + c1[0]) / 2; dz = (c0[1] + c1[1]) / 2; }
+      const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; if (!hk2.length && hk < 0) { dx = 0; dz = -1; }
+      const rot = Math.atan2(-dx, -dz);
+      for (let row = 0; row < 5; row++) { const t = -.55 + row * .26; for (let k = -3; k <= 3; k++) {
+        const u = k * .2 + (row % 2) * .1, x = dx * t - dz * u, z = dz * t + dx * u, tt = terr(x, z);
+        if ((tt !== 'town' && tt !== 'hill') || hexDist(x, z, s) > .84 || !free(x, z, .09)) continue;
+        house(b, x, gy(x, z) - .04, z, (.11 + rand() * .03) * HS, (.1 + rand() * .02) * HS, (.12 + rand() * .04) * HS, WALLS[Math.floor(rand() * WALLS.length)], rot, rand, true);
+        placed.push([x, z, .1, 'house']); houses++;
+      } }
+      if (tile.center !== false) { const t = .45, x = dx * t + dz * .25, z = dz * t - dx * .25; if (hexDist(x, z, s) < .8 && free(x, z, .12)) { const y = gy(x, z) - .03; b.shape('box', V(x, y, z), V(.14, .13, .2), C('#f2e2c4'), { rot: E(0, rot, 0) }); b.shape('cyl12', V(x, y + .13, z), V(.06, .04, .06), C('#f2e2c4')); b.shape('ico1', V(x, y + .17, z), V(.06, .06, .06), C('#e8b860')); b.shape('box', V(x + Math.sin(rot) * .1, y, z + Math.cos(rot) * .1), V(.06, .24, .05), C('#f2e2c4'), { rot: E(0, rot, 0) }); placed.push([x, z, .14]); } }
+      for (const [mx, mz] of placed.filter(p => p[3] === undefined && p[2] <= .22).slice(0, 2)) { const jx = mx - dx * .2 + dz * .15, jz = mz - dz * .2 - dx * .15; if (hexDist(jx, jz, s) > .85 || !free(jx, jz, .08)) continue; b.shape('cone8', V(jx, gy(jx, jz) - .02, jz), V(.1, .07, .09), C('#b87a4a')); b.shape('box', V(jx + dz * .1, gy(jx, jz), jz - dx * .1), V(.035, .03, .05), C('#5a5a5a'), { rot: E(0, rot, 0) }); placed.push([jx, jz, .1]); break; }
+    }
+    if (barrio || ((city || villa || mine) && houses > 0)) { /* ya puestas */ }
     else for (let i = 0, n = 0; (i < want * 8 && n < want) || (houses === 0 && i < want * 8 + 160); i++) {
       const p = spot(); if (!p) continue;
       const late = i >= want * 8;
@@ -1116,6 +1203,16 @@ function decorateMx(b, tile, style, rand, { hasBuilding, T, WY, terr, s, spot, c
       }
     }
     for (let i = 0, n = 0; i < 40 && n < 2; i++) { const p = spot(); if (!p || terr(p[0], p[1]) !== 'beach') continue; palapa(b, p[0], T * .62, p[1], 1); n++; }
+    // (11 dic) más vida de puerto: la lonja de los pescadores, las redes secándose, los pelícanos en los postes del
+    // muelle, más lanchas, las gaviotas y, en la loseta del centro, el faro
+    const tierra = t => t === 'town' || t === 'beach' || t === 'grass';
+    for (let i = 0, n = 0; i < 40 && n < 1; i++) { const p = spot(); if (!p || !tierra(terr(p[0], p[1])) || hexDist(p[0], p[1], s) > .7 || occ.some(([ox, oz, orr]) => Math.hypot(ox - p[0], oz - p[1]) < (orr || .1) + .14)) continue; const y = terr(p[0], p[1]) === 'beach' ? T * .62 : T, a = rand() * 6.28; b.shape('box', V(p[0], y, p[1]), V(.2, .1, .14), C('#e8e4da'), { rot: E(0, a, 0) }); b.gable(p[0], y + .1, p[1], .22, .16, .05, C('#3a7a9a'), a); b.shape('box', V(p[0] + Math.sin(a) * .071, y, p[1] + Math.cos(a) * .071), V(.06, .06, .004), C('#5a5a5a'), { rot: E(0, a, 0) }); occ.push([p[0], p[1], .15]); n++; }
+    for (let i = 0, n = 0; i < 40 && n < 1; i++) { const p = spot(); if (!p || terr(p[0], p[1]) !== 'beach' || occ.some(([ox, oz, orr]) => Math.hypot(ox - p[0], oz - p[1]) < (orr || .1) + .1)) continue; const y = T * .62; for (const sd of [-1, 1]) b.shape('box', V(p[0] + sd * .06, y, p[1]), V(.006, .08, .006), C('#8a6a48')); b.shape('box', V(p[0], y + .07, p[1]), V(.12, .004, .004), C('#8a6a48')); b.shape('box', V(p[0], y + .04, p[1]), V(.11, .06, .003), C('#8a9a8a')); n++; }
+    if (sea.length) { const vx = sea.reduce((acc, k) => acc + Math.cos((k + .5) * Math.PI / 3), 0), vz = sea.reduce((acc, k) => acc + Math.sin((k + .5) * Math.PI / 3), 0), a = Math.atan2(vz, vx), dx = Math.cos(a), dz = Math.sin(a);
+      for (const t of [.5, .65]) b.shape('oct1', V(dx * t + dz * .035, WY + .08, dz * t - dx * .035), V(.016, .016, .024), C('#8f897c'));
+      for (let i = 0; i < 2; i++) { const t = .45 + i * .2, bx = dx * t + dz * (i ? .22 : -.22), bz = dz * t - dx * (i ? .22 : -.22); if (isW(terr(bx, bz)) && hexDist(bx, bz, s) < .85) boat(b, bx, WY + .01, bz, Math.atan2(dx, dz) + 1.2 * (i ? 1 : -1), ['#fbfaf6', '#e8433a'][i]); }
+      for (let i = 0; i < 3; i++) { const gx = (rand() - .5) * 1.2, gz = (rand() - .5) * 1.2; b.shape('box', V(gx, T + .45 + rand() * .15, gz), V(.07, .004, .014), C('#fbfaf6'), { rot: E(0, rand() * 3, .2) }); } }
+    if (tile.center !== false) for (let i = 0, n = 0; i < 40 && n < 1; i++) { const p = spot(); if (!p || !tierra(terr(p[0], p[1])) || hexDist(p[0], p[1], s) > .75 || occ.some(([ox, oz, orr]) => Math.hypot(ox - p[0], oz - p[1]) < (orr || .1) + .1)) continue; const y = terr(p[0], p[1]) === 'beach' ? T * .62 : T; b.shape('box', V(p[0], y, p[1]), V(.08, .04, .08), C('#fbfaf6')); b.shape('cyl12', V(p[0], y + .04, p[1]), V(.03, .3, .03), C('#fbfaf6')); for (let k = 0; k < 2; k++) b.shape('cyl12', V(p[0], y + .1 + k * .1, p[1]), V(.031, .04, .031), C('#c8302a')); b.shape('cyl12', V(p[0], y + .34, p[1]), V(.04, .008, .04), C('#3a3a3a')); const gl0 = b.glow; b.glow = 1; b.shape('cyl12', V(p[0], y + .348, p[1]), V(.022, .03, .022), C('#fff1b8')); b.glow = gl0; b.shape('cone8', V(p[0], y + .378, p[1]), V(.03, .03, .03), C('#c8302a')); occ.push([p[0], p[1], .1]); n++; }
   }
   // chinampas: islotes de cultivo en el agua
   if (tile.upgrade === 'chinampa') {

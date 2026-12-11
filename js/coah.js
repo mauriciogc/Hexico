@@ -433,34 +433,42 @@ export function coahPiezas(K) {
   }
 
   // ===================== Canal de la Perla =====================
-  // El canal subterráneo manda: la calle del centro de Torreón levantada en corte, para ver abajo el viejo canal de
-  // riego con sus bóvedas de ladrillo en arco, el agua iluminada de colores y los visitantes caminando por su
-  // pasillo; arriba, la calle con la entrada del museo, sus edificios de principios del siglo XX y la gente; las
-  // luces que se prenden de noche.
+  // El canal manda (rehecho 10 dic): la galería larga de bóvedas de ladrillo que cruza la pieza, con el techo abierto
+  // en el tramo de en medio para ver adentro el agua iluminada de colores y los pasillos con los visitantes; en las
+  // puntas la bóveda sigue cerrada y se mete bajo la tierra; la escalera por donde se baja, la caseta de la entrada
+  // y los dos puentes de la calle que pasan por encima; alrededor, la plaza y los edificios del centro de Torreón.
   function perla7(nb) {
     const g = new THREE.Group(), b = new Builder(), r = rnd(13710);
     const W = cunas(FLOWER7, lado(FLOWER7, TP, () => 'town'));
     floorBlend(g, FLOWER7, outerOf(nb, (q, rr, k) => TP(k)), 13710, W.piso);
-    const busy = [], LAD = ['#b06a4a', '#a05e42', '#bc7656'];
-    // la calle levantada sobre el canal, cortada al frente
-    const SY = T + .3, X0 = -1.5, X1 = 1.5, Z0 = -.5, Z1 = .45;
-    b.shape('box', V(0, T, (Z0 + Z1) / 2 - .05), V(X1 - X0, .3, Z1 - Z0 - .1), C('#8a7a66'));
-    b.shape('box', V(0, SY, (Z0 + Z1) / 2 - .05), V(X1 - X0 + .02, .02, Z1 - Z0 - .08), C('#8f8a80')); for (let x = X0 + .2; x < X1; x += .4) b.shape('box', V(x, SY + .02, (Z0 + Z1) / 2 - .05), V(.18, .003, .015), C('#f2efe6'));
-    // el canal en corte: las bóvedas de ladrillo en arco, el agua iluminada y el pasillo con los visitantes
-    const CZ = Z1 - .04;
-    b.shape('box', V(0, T + .002, CZ), V(X1 - X0 - .1, .26, .06), C('#2a2420'));
-    for (let k = 0; k < 9; k++) { const x = X0 + .2 + k * .32; for (let j = 0; j <= 6; j++) { const a = Math.PI * j / 6; b.shape('box', V(x + Math.cos(a) * .13, T + .14 + Math.sin(a) * .1, CZ + .03), V(.05, .03, .03), C(LAD[(j + k) % 3]), { rot: E(0, 0, a - Math.PI / 2) }); } b.shape('box', V(x + .16, T, CZ + .03), V(.05, .14, .03), C(LAD[k % 3])); }
+    const busy = [], LAD = ['#b06a4a', '#a05e42', '#bc7656', '#9a5a3e'];
+    const A = -.15, ca = Math.cos(A), sa = Math.sin(A), P = (u, v) => [u * ca - v * sa, u * sa + v * ca]; // u: a lo largo del canal
+    const CW = .5, WH = .2, L = 2.3;
+    // los muros de ladrillo de los dos lados y el fondo con los pasillos
+    for (let u = -L; u <= L; u += .14) for (const sd of [-1, 1]) { const [x, z] = P(u, sd * CW / 2); if (!inF(x, z, .02)) continue; b.shape('box', V(x, T, z), V(.15, WH, .05), C(LAD[Math.floor(r() * 4)]), { rot: E(0, -A, 0) }); }
+    for (let u = -L; u <= L; u += .14) { const [x, z] = P(u, 0); if (!inF(x, z, .02)) continue; for (const sd of [-1, 1]) { const [px, pz] = P(u, sd * .17); b.shape('box', V(px, T + .002, pz), V(.15, .01, .1), C('#c8b89a'), { rot: E(0, -A, 0) }); } }
+    // el agua iluminada de colores por en medio
     const gl = b.glow; b.glow = 1;
-    for (let k = 0; k < 9; k++) { const x = X0 + .2 + k * .32; b.shape('box', V(x, T + .005, CZ + .015), V(.28, .012, .04), C(['#3ac8d8', '#6a5ae8', '#3ae8a8', '#e85aa8'][k % 4])); b.shape('box', V(x, T + .22, CZ + .02), V(.03, .015, .015), C('#fff1b8')); }
+    for (let u = -L; u <= L; u += .14) { const [x, z] = P(u, 0); if (!inF(x, z, .02)) continue; b.shape('box', V(x, T + .004, z), V(.15, .01, .2), C(['#3ac8d8', '#6a5ae8', '#3ae8a8', '#e85aa8'][Math.floor((u + L) / .56) % 4]), { rot: E(0, -A, 0) }); }
+    for (let u = -1.2; u <= 1.2; u += .4) for (const sd of [-1, 1]) { const [x, z] = P(u, sd * (CW / 2 - .04)); b.shape('box', V(x, T + .14, z), V(.03, .02, .02), C('#fff1b8'), { rot: E(0, -A, 0) }); }
     b.glow = gl;
-    for (let k = 0; k < 7; k++) person(b, X0 + .3 + k * .4, CZ + .01, k, .02);
-    // la calle de arriba: la entrada del museo, los edificios de principios de siglo y la gente
-    { const x = .9, z = Z0 + .2; b.shape('box', V(x, SY, z), V(.3, .14, .16), C('#e8dcc0')); b.shape('box', V(x, SY + .14, z), V(.32, .015, .18), C('#a8443a')); b.shape('box', V(x, SY, z + .081), V(.08, .1, .004), C('#4a3020')); b.shape('box', V(x, SY + .11, z + .082), V(.2, .025, .004), C('#c8a040')); }
-    for (let k = 0; k < 6; k++) person(b, -1.2 + k * .4, (Z0 + Z1) / 2 - .05 + (k % 2 ? .12 : -.12), k + 1, SY - T);
-    for (const [x, z, a] of [[-1.2, -1.2, 0], [-.3, -1.3, 0], [.6, -1.25, 0], [1.5, -1.0, 0], [-1.5, 1.2, Math.PI], [-.4, 1.4, Math.PI], [.6, 1.35, Math.PI], [1.5, 1.05, Math.PI]]) { if (!inF(x, z, .2)) continue; const h = .3 + r() * .25, s = Math.sin(a), c = Math.cos(a); b.shape('box', V(x, T, z), V(.42, h, .3), C(['#e8c8a0', '#d8b890', '#f2e6cc', '#c8a888'][Math.floor(r() * 4)])); b.shape('box', V(x, T + h, z), V(.44, .03, .32), C('#a8987a')); for (let k = 0; k < 3; k++) for (let p = 0; p < 2; p++) b.shape('box', V(x - .13 + k * .13, T + .05 + p * .14, z + c * .152), V(.06, .09, .004), C(p ? '#4a5a6a' : '#5a3a22')); busy.push({ x, z, r: .26 }); }
-    busy.push({ x: 0, z: 0, r: .5 }, { x: -1, z: 0, r: .5 }, { x: 1, z: 0, r: .5 });
-    gente(b, r, 12, () => { const x = -1.8 + r() * 3.6, z = .65 + r() * .3; return inF(x, z, .1) && !hits(busy, x, z, -.15) ? [x, z] : null; });
-    orilla(b, r, busy, (x, z) => !hits(busy, x, z, .05) && Math.abs(z) > .7, { at: () => 'town', keep: .4 });
+    // las bóvedas: cerradas en las puntas (se meten bajo la tierra), abiertas en medio con sólo los arcos
+    for (let u = -L; u <= L; u += .14) { const abierta = Math.abs(u) < 1.25; if (abierta && Math.round(u / .14) % 3) continue; const [x, z] = P(u, 0); if (!inF(x, z, .05)) continue;
+      for (let j = 0; j <= 8; j++) { const a = Math.PI * j / 8; const [px, pz] = P(u, Math.cos(a) * CW / 2); b.shape('box', V(px, T + WH + Math.sin(a) * .16, pz), V(abierta ? .05 : .15, .03, .07), C(LAD[(j + Math.round(u * 7)) % 4]), { rot: E(-(a - Math.PI / 2) * ca, -A, (a - Math.PI / 2) * sa) }); } }
+    for (const sd of [-1, 1]) { const [x, z] = P(sd * (L - .05), 0); if (inF(x, z, .05)) b.shape('ico2', V(x, T - .02, z), V(.4, .32, .5), C('#c8b89a'), { rot: E(0, -A, 0) }); }
+    // los visitantes por los pasillos
+    for (let k = 0; k < 10; k++) { const u = -1.1 + k * .24, [x, z] = P(u, (k % 2 ? .17 : -.17)); person(b, x, z, k, .01); }
+    for (let u = -L; u <= L; u += .25) { const [x, z] = P(u, 0); busy.push({ x, z, r: CW / 2 + .12 }); }
+    // los dos puentes de la calle que pasan por encima, con sus coches
+    for (const u of [-.75, .75]) { const [x, z] = P(u, 0); b.shape('box', V(x, T + WH + .17, z), V(.3, .03, CW + .5), C('#8f8a80'), { rot: E(0, -A, 0) }); for (const sd of [-1, 1]) { const [bx, bz] = P(u + sd * .14, 0); b.shape('box', V(bx, T + WH + .2, bz), V(.012, .05, CW + .5), C('#e8e4da'), { rot: E(0, -A, 0) }); } for (const sd of [-1, 1]) { const [rx, rz] = P(u, sd * (CW / 2 + .2)); b.shape('box', V(rx, T, rz), V(.3, WH + .17, .3), C('#a89880'), { rot: E(0, -A, 0) }); } b.shape('box', V(x + .04, T + WH + .21, z), V(.07, .035, .14), C(COLOR[u > 0 ? 0 : 1]), { rot: E(0, -A, 0) }); }
+    // la caseta de la entrada con su escalera de bajada
+    { const [x, z] = P(-1.55, CW / 2 + .32); b.shape('box', V(x, T, z), V(.32, .18, .22), C('#e8dcc0'), { rot: E(0, -A, 0) }); b.shape('box', V(x, T + .18, z), V(.36, .02, .26), C('#a8443a'), { rot: E(0, -A, 0) }); b.shape('box', V(x, T + .13, z + .111), V(.22, .03, .004), C('#c8a040'), { rot: E(0, -A, 0) }); busy.push({ x, z, r: .22 });
+      for (let k = 0; k < 5; k++) { const [sx, sz] = P(-1.3 + k * .06, CW / 2 + .05 - k * .04); b.shape('box', V(sx, T + .02 + (4 - k) * .035, sz), V(.06, .03, .14), C('#c8bca8'), { rot: E(0, -A, 0) }); }
+      for (let k = 0; k < 4; k++) { const [px, pz] = P(-1.45 + k * .1, CW / 2 + .5); person(b, px, pz, k + 2); } }
+    // la plaza y los edificios del centro alrededor
+    for (const [u, v, w] of [[-.9, -1.1, .5], [0, -1.25, .55], [.95, -1.1, .5], [-.4, 1.2, .5], [.6, 1.15, .5], [1.6, .9, .4], [-1.55, 1.0, .4]]) { const [x, z] = P(u, v); if (!inF(x, z, .2)) continue; const h = .28 + r() * .3; b.shape('box', V(x, T, z), V(w, h, .3), C(['#e8c8a0', '#d8b890', '#f2e6cc', '#c8a888'][Math.floor(r() * 4)]), { rot: E(0, -A, 0) }); b.shape('box', V(x, T + h, z), V(w + .02, .03, .32), C('#a8987a'), { rot: E(0, -A, 0) }); for (let k = 0; k < 3; k++) for (let p = 0; p < 2; p++) { const [wx, wz] = P(u - w * .3 + k * w * .3, v + (v > 0 ? -.152 : .152)); b.shape('box', V(wx, T + .05 + p * .13, wz), V(.06, .08, .004), C(p ? '#4a5a6a' : '#5a3a22'), { rot: E(0, -A, 0) }); } busy.push({ x, z, r: w / 2 + .05 }); }
+    gente(b, r, 22, () => { const x = -2 + r() * 4, z = -1.6 + r() * 3.2; return hits(busy, x, z, -.02) || !inF(x, z, .15) ? null : [x, z]; });
+    orilla(b, r, busy, (x, z) => !hits(busy, x, z, .05), { at: () => 'town', keep: .4 });
     g.add(mesh(b));
     return g;
   }
@@ -670,7 +678,7 @@ export function coahPiezas(K) {
     // el remolque cargado de algodón
     { const x = 1.3, z = .85; b.shape('box', V(x, T + .06, z), V(.18, .12, .32), C('#2a6a3a')); b.shape('ico2', V(x, T + .17, z), V(.1, .08, .17), C('#fbfaf8')); for (const sd of [-1, 1]) b.shape('cyl12', V(x + sd * .09, T + .04, z), V(.04, .01, .04), C('#2a2a2a'), { rot: E(0, 0, Math.PI / 2) }); busy.push({ x, z, r: .2 }); }
     // los surcos con las matas y sus motas blancas
-    for (const [x, z] of puntos3(.11, r)) { if (hits(busy, x, z, .02) || !inT3(x, z, .03)) continue; const rz = z - x * .2; if (Math.abs(rz * 6 % 1) > .55) continue; b.shape('ico0', V(x, T + .03, z), V(.03, .035, .03), C('#5a7a3a')); if (r() < .8) b.shape('ico0', V(x + (r() - .5) * .03, T + .065, z), V(.016, .014, .016), C('#fbfaf8')); }
+    for (const [x, z] of puntos3(.145, r)) { if (hits(busy, x, z, .02) || !inT3(x, z, .03)) continue; const rz = z - x * .2; if (Math.abs(rz * 6 % 1) > .55) continue; b.shape('ico0', V(x, T + .03, z), V(.03, .035, .03), C('#5a7a3a')); if (r() < .8) b.shape('ico0', V(x + (r() - .5) * .03, T + .065, z), V(.016, .014, .016), C('#fbfaf8')); }
     // los pizcadores con su costal largo
     for (const [x, z, i] of [[.1, 1.1, 1], [.45, 1.4, 3], [.2, 1.7, 4]]) { person(b, x, z, i); b.shape('cyl12', V(x, T + .062, z), V(.028, .006, .028), C('#e8dcb8')); b.shape('cyl12', V(x, T + .015, z + .12), V(.025, .2, .025), C('#f2ede2'), { rot: E(Math.PI / 2, 0, 0) }); }
     g.add(mesh(b));
@@ -678,23 +686,35 @@ export function coahPiezas(K) {
   }
 
   // ===================== Melonar (rincón de 3) =====================
-  // Los melones mandan: las guías verdes extendidas en el suelo con los melones redondos de cáscara de red, en sus
-  // surcos con cinta de riego; los cortadores llenando las cajas y las rejas apiladas; el camión de redilas cargado
-  // de melones listo para salir; el toldo donde los escogen.
+  // Los melones mandan (rehecho 10 dic): los surcos con las guías de hojas anchas y los melones grandes de cáscara
+  // de red regados en el suelo; la fila de cortadores pasándose los melones de mano en mano hasta el camión de
+  // redilas que se va llenando; las rejas de madera apiladas y llenas; el puesto de la orilla con el melón partido
+  // en rebanadas anaranjadas, la báscula y la gente comprando.
   function melon3(nb) {
     const g = new THREE.Group(), b = new Builder(), r = rnd(13840);
     const W = cunas(T3, lado(T3, CAMPO, () => 'field')), at = W.at;
     floorBlend(g, T3, out3(nb, [0, 1, 2, 3, 4, 5].map(CAMPO)), 13840, W.piso);
-    const busy = [];
-    // el camión de redilas cargado y el toldo donde los escogen
-    { const x = .95, z = .35, a = -.4; b.shape('box', V(x, T + .05, z), V(.16, .08, .34), C('#8a6a48'), { rot: E(0, a, 0) }); b.shape('box', V(x + Math.sin(a) * .22, T + .05, z + Math.cos(a) * .22), V(.15, .12, .1), C('#c8302a'), { rot: E(0, a, 0) }); for (let k = 0; k < 10; k++) b.shape('ico1', V(x + (r() - .5) * .12, T + .12 + (k % 2) * .03, z + (r() - .5) * .26), V(.03, .028, .03), C(['#d8c890', '#c8b878'][k % 2])); for (const sd of [-1, 1]) b.shape('cyl12', V(x + Math.cos(a) * sd * .08, T + .03, z - Math.sin(a) * sd * .08), V(.035, .012, .035), C('#2a2a2a'), { rot: E(0, a, Math.PI / 2) }); busy.push({ x, z, r: .24 }); }
-    { const x = .2, z = .4; for (const [dx, dz] of [[-.15, -.1], [.15, -.1], [-.15, .1], [.15, .1]]) b.shape('box', V(x + dx, T, z + dz), V(.008, .17, .008), C('#d8d0c0')); b.shape('box', V(x, T + .17, z), V(.34, .008, .26), C('#2fa3d9')); b.shape('box', V(x, T, z), V(.26, .07, .12), C('#a88158')); for (let k = 0; k < 5; k++) b.shape('ico1', V(x - .1 + k * .05, T + .09, z), V(.025, .022, .025), C('#d8c890')); for (const sd of [-1, 1]) person(b, x + sd * .08, z - .1, sd > 0 ? 2 : 4); busy.push({ x, z, r: .22 }); }
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) b.shape('box', V(.55 + i * .07, T + j * .045, .7), V(.06, .042, .05), C('#c8945a'));
-    busy.push({ x: .62, z: .7, r: .12 });
-    // las guías en el suelo con los melones y la cinta de riego
-    for (let row = 0; row < 7; row++) { const z = .85 + row * .18; for (let x = -.3; x < 1.8; x += .1) { if (!inT3(x, z, .04) || hits(busy, x, z)) continue; b.shape('box', V(x, T + .002, z + .03), V(.1, .004, .006), C('#2a2a2a')); b.shape('ico0', V(x, T + .015, z), V(.05, .015, .04), C(['#4f8a3a', '#5a9442'][Math.floor(r() * 2)])); if (r() < .35) b.shape('ico1', V(x + .02, T + .022, z - .02), V(.028, .025, .028), C('#d8c890')); } }
-    // los cortadores llenando las cajas
-    for (const [x, z, i] of [[.1, 1.2, 1], [.5, 1.5, 3], [.25, 1.75, 5]]) { if (!inT3(x, z, .08)) continue; person(b, x, z, i); b.shape('box', V(x + .06, T, z), V(.06, .04, .05), C('#c8945a')); }
+    const busy = [], RED = ['#d8c48a', '#c8b47a', '#e0cc94'];
+    const melon = (x, y, z, s = 1) => { b.shape('ico0', V(x, y + .03 * s, z), V(.04 * s, .034 * s, .04 * s), C(RED[Math.floor(r() * 3)])); b.shape('box', V(x, y + .064 * s, z), V(.006, .008, .006), C('#6a7a3a')); };
+    // el camión de redilas que se va llenando
+    const TX = 1.0, TZ = .4, A = -.5, sa = Math.sin(A), ca = Math.cos(A);
+    b.shape('box', V(TX, T + .06, TZ), V(.22, .04, .42), C('#5a5a5a'), { rot: E(0, A, 0) }); b.shape('box', V(TX + sa * .27, T + .07, TZ + ca * .27), V(.2, .16, .14), C('#c8302a'), { rot: E(0, A, 0) }); b.shape('box', V(TX + sa * .34, T + .12, TZ + ca * .34), V(.17, .06, .004), C('#3a4a5a'), { rot: E(0, A, 0) });
+    for (const sd of [-1, 1]) b.shape('box', V(TX + ca * sd * .11, T + .14, TZ - sa * sd * .11), V(.008, .12, .42), C('#a8805a'), { rot: E(0, A, 0) }); b.shape('box', V(TX - sa * .21, T + .14, TZ - ca * .21), V(.22, .12, .008), C('#a8805a'), { rot: E(0, A, 0) });
+    for (let k = 0; k < 16; k++) { const u = (r() - .5) * .16, v = -.18 + r() * .34; melon(TX + ca * u + sa * v, T + .08 + (k % 3) * .03, TZ - sa * u + ca * v, 1.1); }
+    for (const [u, v] of [[-.11, -.14], [.11, -.14], [-.11, .17], [.11, .17]]) b.shape('cyl12', V(TX + ca * u + sa * v, T + .04, TZ - sa * u + ca * v), V(.045, .014, .045), C('#2a2a2a'), { rot: E(0, A, Math.PI / 2) });
+    person(b, TX, TZ, 4, .14);
+    busy.push({ x: TX, z: TZ, r: .3 }, { x: TX + sa * .27, z: TZ + ca * .27, r: .14 });
+    // la fila de cortadores pasándose los melones hasta el camión
+    for (let k = 0; k < 5; k++) { const x = TX - .25 - k * .17, z = TZ + .2 + k * .17; person(b, x, z, k + 1); b.shape('cyl12', V(x, T + .062, z), V(.026, .005, .026), C('#e8dcb8')); if (k % 2 === 0) melon(x + .03, T + .04, z - .02, .8); busy.push({ x, z, r: .06 }); }
+    // las rejas de madera apiladas y llenas
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const x = .2 + i * .1, z = .3; b.shape('box', V(x, T + j * .06, z), V(.09, .055, .07), C('#b8905a')); if (j === 2) for (let m = 0; m < 2; m++) melon(x + (m - .5) * .04, T + .17, z, .8); }
+    busy.push({ x: .3, z: .3, r: .18 });
+    // el puesto de la orilla con el melón partido, la báscula y la gente
+    { const x = .2, z = 1.55; b.shape('box', V(x, T, z), V(.36, .08, .16), C('#a88158')); for (const [dx, dz] of [[-.17, -.08], [.17, -.08], [-.17, .08], [.17, .08]]) b.shape('box', V(x + dx, T, z + dz), V(.008, .24, .008), C('#d8d0c0')); b.shape('box', V(x, T + .24, z), V(.42, .008, .22), C('#2a8a4a'));
+      for (let k = 0; k < 4; k++) { const sx = x - .12 + k * .06; b.shape('box', V(sx, T + .09, z), V(.04, .03, .02), C('#f0a050'), { rot: E(0, 0, .3) }); b.shape('box', V(sx, T + .088, z - .012), V(.04, .006, .004), C('#c8d890')); } melon(x + .12, T + .08, z + .02, 1.2); b.shape('box', V(x - .12, T + .08, z + .04), V(.05, .03, .04), C('#c8c8c0'));
+      person(b, x, z - .12, 3); for (let k = 0; k < 3; k++) person(b, x - .1 + k * .1, z + .16, k + 4); busy.push({ x, z, r: .24 }); }
+    // los surcos con las guías de hojas anchas y los melones grandes en el suelo
+    for (let row = 0; row < 8; row++) { const z = .55 + row * .18; for (let x = -.35; x < 1.9; x += .11) { if (!inT3(x, z, .04) || hits(busy, x, z)) continue; b.shape('ico0', V(x, T + .012, z), V(.06, .016, .045), C(['#4f8a3a', '#5a9442', '#46803a'][Math.floor(r() * 3)])); if (r() < .4) melon(x + .02, T, z - .04, 1.1); } }
     g.add(mesh(b));
     return g;
   }
