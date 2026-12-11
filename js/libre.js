@@ -4,7 +4,7 @@
 // ficha se ocultan para ver la isla en grande. No toca el progreso: se guarda aparte (libre-<nombre>).
 import { abiertos } from './abiertos.js';
 import { ESPECIALES, unlocked, oficiosVistos } from './especiales.js';
-import { STATE_RULES, DECK_BASE, BUILDINGS, PIECES, RINCONES, TERRAINS, QUEST_TERRAINS } from './engine.js';
+import { STATE_RULES, DECK_BASE, BUILDINGS, PIECES, RINCONES, TERRAINS, QUEST_TERRAINS, SIERRAS, COSTEROS } from './engine.js';
 import { GRANDE_OF } from './grandes.js';
 import { GENERIC } from './buildings.js';
 import { historiaDe } from './historias.js';
@@ -22,18 +22,28 @@ const CHEV = '<svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" fill="none" strok
 const PANEL = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 5v14" stroke="currentColor" stroke-width="2"/></svg>';
 const PANEL_R = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 5v14" stroke="currentColor" stroke-width="2"/></svg>';
 
-// Lo abierto de todos los estados abiertos (lo mismo que cuenta la Colección): terrenos de sus mazos, oficios ya
-// vistos (sin los de nivel 2: esos salen al evolucionar) y rincones y joyas abiertos.
+// mar y cerro no salen en el mazo (en tus islas son costa y sierras fijas): aquí se pintan como cualquier terreno
+const EXTRA = { sea: ['Mar', '#2f7fd0'], hill: ['Cerro', '#9a8466'] };
+const EST_ORDEN = ['primavera', 'verano', 'otono', 'invierno', 'secas'];
+
+// Lo abierto de todos los estados abiertos (lo mismo que cuenta la Colección): terrenos de sus mazos (más cerro si
+// tiene sierras y mar si es costero), oficios ya vistos (sin los de nivel 2: esos salen al evolucionar) y rincones
+// y joyas abiertos. Estaciones: las de todos juntos (secas del sur, nieve del norte), con la nieve del más nevado.
 export function abiertoLibre() {
-  const estados = abiertos(), terr = new Set(), ofs = new Set(), pieces = [];
+  const estados = abiertos(), terr = new Set(), ofs = new Set(), pieces = [], est = new Set();
+  let snow = 0;
   for (const k of estados) {
     Object.keys(STATE_RULES[k]?.deck?.base || DECK_BASE).forEach(t => terr.add(t));
+    if (SIERRAS[k]?.length) terr.add('hill');
+    if (COSTEROS.includes(k)) terr.add('sea');
+    const E2 = STATE_RULES[k]?.estaciones; if (E2) { E2.orden.forEach(s => est.add(s)); snow = Math.max(snow, E2.snow || 0); }
     oficiosVistos(k).forEach(id => { if (BUILDINGS[id] && !BUILDINGS[id].base) ofs.add(id); });
     const u = unlocked(k), E = ESPECIALES[k] || {};
     for (const x of [...(E.medianos || []), ...(E.pro || [])]) if (u.has(x.id) && PIECES[x.id] && GRANDE_OF[x.id]) pieces.push({ id: x.id, name: x.name, state: k, tier: RINCONES[x.id] ? 'r' : 'j' });
   }
   const buildings = [...ofs].sort((a, b) => BUILDINGS[a].name.localeCompare(BUILDINGS[b].name, 'es'));
-  return { estados, terrains: TERRAINS.filter(t => terr.has(t)), buildings, pieces };
+  const estaciones = est.size ? { orden: EST_ORDEN.filter(s => est.has(s)), snow } : null;
+  return { estados, terrains: [...TERRAINS, 'sea', 'hill'].filter(t => terr.has(t)), buildings, pieces, estaciones };
 }
 
 // Varias islas libres con nombre: la lista va en libre-islas ({ id, name, seed }) y cada una se guarda en
@@ -50,10 +60,11 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // host: contenedor de pantalla completa. opts.onExit: botón de la casita (regresa al mapa).
 export function openLibre(host, opts = {}) {
   const A = abiertoLibre();
-  const L = { terrains: A.terrains, buildings: A.buildings, pieces: A.pieces.map(p => p.id) };
+  const L = { terrains: A.terrains, buildings: A.buildings, pieces: A.pieces.map(p => p.id), estaciones: A.estaciones };
   let cur = islasLibres().find(x => x.id === store.get(CUR)) || islasLibres()[0];
   const prefs = { nav: true, info: true, ...store.getJSON('libre-vista', {}) };
-  const names = Object.fromEntries(A.terrains.map(t => [t, QUEST_TERRAINS[t]]));
+  const names = Object.fromEntries(A.terrains.map(t => [t, QUEST_TERRAINS[t] || EXTRA[t]?.[0] || t]));
+  const colors = { ...TERRAIN_COLOR, sea: EXTRA.sea[1], hill: EXTRA.hill[1] };
   host.innerHTML = `<div class="cat2 lb${prefs.nav ? '' : ' no-nav'}${prefs.info ? '' : ' no-info'}">
     <nav class="cat-nav lb-lib" aria-label="Biblioteca">
       <header class="lb-head"><p class="cat-kind">Isla libre</p>
@@ -109,17 +120,18 @@ export function openLibre(host, opts = {}) {
       if (t === 't') return `<section class="cat-sec t-t${fold.has('t') ? ' fold' : ''}" data-t="t"><button class="cat-h" aria-expanded="${!fold.has('t')}"><span class="nm">${nm}</span><span class="ct">${A.terrains.length} terrenos</span>${CHEV}</button><div class="lb-mix"></div></section>`;
       const all = items.filter(x => x.tier === t), L2 = all.filter(hit), open = q ? L2.length > 0 : !fold.has(t);
       if (q && !L2.length) return '';
+      // grupo vacío: no se pliega; dice cómo se abre lo que va ahí
+      if (!all.length) return `<section class="cat-sec t-${t} empty" data-t="${t}"><div class="cat-h"><span class="nm">${nm}</span><span class="ct">ninguno aún</span></div><p class="lb-empty">${EMPTY[t]}</p></section>`;
       let ul = '';
-      if (!all.length) ul = `<p class="lb-empty">${EMPTY[t]}</p>`;
-      else if (t === 'o') ul = `<ul>${L2.map(row).join('')}</ul>`;
+      if (t === 'o') ul = `<ul>${L2.map(row).join('')}</ul>`;
       else ul = `<ul>${[...new Set(L2.map(x => x.state))].map(s => `<li class="cat-grp">${nombreDe(s)}</li>${L2.filter(x => x.state === s).map(row).join('')}`).join('')}</ul>`;
       return `<section class="cat-sec t-${t}${open ? '' : ' fold'}" data-t="${t}"><button class="cat-h" aria-expanded="${open}"><span class="nm">${nm}</span><span class="ct"><b>${L2.length}</b>${q ? ` de ${all.length}` : ''}</span>${CHEV}</button>${ul}</section>`;
     }).join('') + (q && !items.some(hit) ? '<p class="lb-empty">Nada se llama así.</p>' : '');
-    secs.querySelectorAll('.cat-h').forEach(b => b.onclick = () => { const t = b.parentElement.dataset.t; fold.has(t) ? fold.delete(t) : fold.add(t); b.parentElement.classList.toggle('fold', fold.has(t)); b.setAttribute('aria-expanded', String(!fold.has(t))); });
+    secs.querySelectorAll('button.cat-h').forEach(b => b.onclick = () => { const t = b.parentElement.dataset.t; fold.has(t) ? fold.delete(t) : fold.add(t); b.parentElement.classList.toggle('fold', fold.has(t)); b.setAttribute('aria-expanded', String(!fold.has(t))); });
     secs.querySelectorAll('.cat-it').forEach(b => b.onclick = () => choose(b.dataset.k));
     const mixHost = secs.querySelector('.lb-mix');
     if (mixHost) {
-      mezclador(mixHost, { terrains: A.terrains, names, colors: TERRAIN_COLOR, value: mixVal, onChange: v => { mixVal = v; store.setJSON('libre-mezcla', { edges: v.edges, seed: v.seed, brush: v.brush }); choose('t', true); } });
+      mezclador(mixHost, { terrains: A.terrains, names, colors, value: mixVal, onChange: v => { mixVal = v; store.setJSON('libre-mezcla', { edges: v.edges, seed: v.seed, brush: v.brush }); choose('t', true); } });
       // tocar la loseta o un terreno también la escoge para ponerla
       mixHost.addEventListener('pointerdown', () => { if (selKey !== 't') choose('t'); });
     }

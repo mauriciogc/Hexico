@@ -38,12 +38,12 @@ export function openAjustes(host, C = {}) {
       else if (E.near) f = `${tchip(E.from, E.size[0] + '–' + E.size[1])}<i>+</i>${E.near.filter(t => TNAME[t] && t !== 'hill').map(t => tchip(t)).join('<i>o</i>')}`;
       else f = tchip(E.from, E.size[0] + '+');
       const img = C.world?.viewEvolution(E.from, k, 160).after;
-      return `<li>${img ? `<img src="${img}" alt="">` : `<span class="pic">${HEXI(TCOL[E.from] || '#ddd')}</span>`}<div><b>${E.name} <em>+${E.points}${E.size ? ' c/u' : ''}</em></b><div class="fx">${f}</div><span>${E.text}</span></div></li>`;
+      return `<li>${img ? `<img src="${img}" alt="">` : `<span class="pic">${HEXI(TCOL[E.from] || '#ddd')}</span>`}<div><b>${E.name}${C.libre ? '' : ` <em>+${E.points}${E.size ? ' c/u' : ''}</em>`}</b><div class="fx">${f}</div><span>${E.text}</span></div></li>`;
     };
     const ofi = helpEvos.filter(k => EVOLUTIONS[k].oficio || (EVOLUTIONS[k].by && !EVOLUTIONS[k].touch));
     const mix = helpEvos.filter(k => !ofi.includes(k) && (EVOLUTIONS[k].touch || EVOLUTIONS[k].around || EVOLUTIONS[k].near));
     const same = helpEvos.filter(k => !mix.includes(k) && !ofi.includes(k));
-    return `<p class="note lead">Juntar orillas iguales da puntos. Pero también conviene <b>mezclar</b>: estas combinaciones hacen que una loseta evolucione (brilla y tú decides). Al poner una loseta, la orilla que hace una mezcla útil se marca en <b>dorado</b>.</p>
+    return `<p class="note lead">${C.libre ? 'En la isla libre no hay puntos, pero todo se forma igual que en tus islas: las orillas iguales unen grupos y' : 'Juntar orillas iguales da puntos. Pero también conviene <b>mezclar</b>:'} estas combinaciones hacen que una loseta evolucione (brilla y tú decides). Al poner una loseta, la orilla que hace una mezcla útil se marca en <b>dorado</b>.</p>
       <h4>Mezclas</h4><ul class="rows combos">${mix.map(row).join('')}</ul>
       <h4>Grupos de iguales</h4><ul class="rows combos">${same.map(row).join('')}</ul>
       ${ofi.length ? `<h4>Con oficios</h4><p class="note">Un oficio transforma a sus vecinas, y con ${OFICIO_NEED} vecinas así, el oficio sube a su versión grande.</p><ul class="rows combos">${ofi.map(row).join('')}</ul>` : ''}`;
@@ -73,7 +73,9 @@ export function openAjustes(host, C = {}) {
   // al pasar el ratón por un grupo, levanta sus teclas
   function keysHelp() {
     const AR = d => `<svg viewBox="0 0 24 24"><path d="${{ l: 'M15 5l-7 7 7 7', r: 'M9 5l7 7-7 7', u: 'M5 15l7-7 7 7', d: 'M5 9l7 7 7-7' }[d]}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    const G = { gira: 'q e r', mano: '1 2 3 4 5 6 7 8 9 tab', lugar: 'left right up down enter space esc', undo: 'z x back', vista: 'a d w s c shift', ver: 'b' };
+    // isla libre: no hay mano ni bitácora (lo que pones se escoge en la biblioteca)
+    const G = C.libre ? { gira: 'q e r', lugar: 'left right up down enter space esc', undo: 'z x back', vista: 'a d w s c shift' }
+      : { gira: 'q e r', mano: '1 2 3 4 5 6 7 8 9 tab', lugar: 'left right up down enter space esc', undo: 'z x back', vista: 'a d w s c shift', ver: 'b' };
     const grp = k => Object.keys(G).find(g => G[g].split(' ').includes(k)) || '';
     const key = (k, label = k.toUpperCase(), w = 1) => `<span class="k ${grp(k)}" style="--w:${w}">${label}</span>`;
     const row = list => `<div class="kr">${list.map(x => Array.isArray(x) ? key(...x) : key(x)).join('')}</div>`;
@@ -84,7 +86,12 @@ export function openAjustes(host, C = {}) {
       ${row([['shift', 'Mayús', 2.4], 'z', 'x', 'c', 'v', 'b', 'n', 'm', [',', ',', 1], ['.', '.', 1], ['shift2', 'Mayús', 2.1]])}
       <div class="kr">${key('ctl', 'Ctrl', 1.5)}${key('alt', 'Alt', 1.3)}${key('space', 'espacio', 6.3)}${key('alt2', 'Alt', 1.3)}
         <span class="arrows">${key('up', AR('u'))}<span>${key('left', AR('l'))}${key('down', AR('d'))}${key('right', AR('r'))}</span></span></div></div>`;
-    const leg = [
+    const leg = C.libre ? [
+      ['gira', 'Girar la loseta', 'Q, E o R. También con clic derecho.'],
+      ['lugar', 'Mover el lugar y poner', 'Flechas para moverte; Enter o espacio la pone; Esc cancela.'],
+      ['undo', 'Deshacer y rehacer', 'Z o Borrar deshace (hasta 2 pasos); X rehace. Al cerrar la isla ya no se puede deshacer.'],
+      ['vista', 'Mover la vista', 'A y D giran, W y S acercan, C centra la isla. Mayús + arrastrar mueve.'],
+    ] : [
       ['gira', 'Girar la loseta', 'Q, E o R. También tocando otra vez su pieza.'],
       ['mano', 'Escoger de la mano', 'Del 1 al 9 cada pieza; Tab pasa a la siguiente.'],
       ['lugar', 'Mover el lugar y poner', 'Flechas para moverte; Enter o espacio la pone; Esc cancela.'],
@@ -149,7 +156,7 @@ export function openAjustes(host, C = {}) {
     };
     // mismo acceso, distintas secciones: en la isla, configuración y ayuda; en el mapa, la partida y el tutorial
     // en la isla: solo la ayuda (la configuración es el panel chico del engrane); en el mapa: sin configuración por ahora
-    const GROUPS = C.where === 'isla' ? [['Ayuda', ['combos', 'gana', 'teclas']]] : [['Ajustes', ['partida', 'partidas', 'tutorial']]];
+    const GROUPS = C.where === 'isla' ? [['Ayuda', C.libre ? ['combos', 'teclas'] : ['combos', 'gana', 'teclas']]] : [['Ajustes', ['partida', 'partidas', 'tutorial']]];
     const allowed = GROUPS.flatMap(g => g[1]);
     const sh = openSheet(host, { title: C.where === 'isla' ? 'Ayuda' : 'Ajustes', size: 'full', body: `<div class="cat2 help set2">
       <nav class="cat-nav">${GROUPS.map(([g, ks]) => `<h6 class="cat-kind">${g}</h6><ul>${ks.map(k => `<li><button class="cat-it" data-p="${k}"><span>${pages[k][0]}</span></button></li>`).join('')}</ul>`).join('')}</nav>

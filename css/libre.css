@@ -25,6 +25,8 @@
 .lb-quitar.on{background:var(--bad,#c8553d);color:var(--paper,#fffaf0);box-shadow:none}
 .lb .cat-sec.t-t{--ct:#4b9cc4}
 .lb .cat-sec.fold .lb-mix,.lb .cat-sec.fold .lb-empty{display:none}
+.lb .cat-sec.empty .cat-h{grid-template-columns:1fr auto;cursor:default}
+.lb .cat-sec.empty .cat-h:hover{background:none}
 .lb-empty{margin:4px 12px 10px;font-size:14px;font-weight:600;line-height:1.4;color:var(--ink-3)}
 .lb .cat-grp{list-style:none;margin:10px 14px 2px}
 

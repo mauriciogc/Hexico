@@ -743,11 +743,12 @@ export function createHud(root, style, world, cb) {
     m.querySelectorAll('[data-close]').forEach(b => b.onclick = close);
     return { m, close };
   }
+  let helpLibre = false;
   let helpBuildings = Object.keys(BUILDINGS), helpEvos = Object.keys(EVOLUTIONS);
   let helpPics = null;
   // Ajustes y ayuda: la misma ventana que el engrane del mapa (js/ajustes.js); aquí con la isla (fotos y vista en vivo)
   function showHelp(start = 'combos') {
-    import('./ajustes.js').then(A => A.openAjustes(ui, { where: 'isla', start, world, evos: helpEvos, pics: helpPics }));
+    import('./ajustes.js').then(A => A.openAjustes(ui, { where: 'isla', start, world, evos: helpEvos, pics: helpPics, libre: helpLibre }));
   }
   // Modo foto: se esconde toda la interfaz (la cámara sigue libre) y queda una barrita con «Tomar foto» y «Salir».
   // La foto es el cuadro de la isla tal cual, en PNG, y se descarga. Espacio toma la foto y Esc sale.
@@ -880,6 +881,8 @@ export function createHud(root, style, world, cb) {
     // qué edificios y evoluciones explica la ayuda (los del estado)
     setRules(b, e, pics) { helpBuildings = b; helpEvos = e; if (pics) helpPics = pics; },
     setForma(f) { formaNow = f || null; },
+    // isla libre: la ayuda sin premios ni puntos
+    setLibre(on) { helpLibre = !!on; },
     setSea,
     // tutorial: la tarjeta de retos no se abre sola ni se cierra al tocar fuera; el tutorial la abre y la cierra
     setTutorial(on) { tutorialOn = on; if (on) hideHint(); },

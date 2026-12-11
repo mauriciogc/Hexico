@@ -137,6 +137,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     seen = null;
     if (TUTO) hud.setTutorial(true); // antes del primer refresh: así la tarjeta de retos no se abre sola
     if (firstPlaced || LIBRE) hud.hideHint();
+    if (LIBRE) hud.setLibre(true);
     if (!resumed) store();
     // oficios que ya tenía esta partida guardada: cuentan como vistos en la colección
     for (const b of [...game.buildingHand, ...[...game.tiles.values()].map(t => t.building).filter(Boolean)]) markO(state, b);

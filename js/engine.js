@@ -490,8 +490,9 @@ function valueNoise(x, z) {
   const a = h(xi, zi), b = h(xi + 1, zi), c = h(xi, zi + 1), d = h(xi + 1, zi + 1);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
+// state: la clave del estado o, en la isla libre, sus estaciones ({ orden, snow }) ya armadas
 export function seasonMap(seed, state, modo = 'combinado') {
-  const EST = STATE_RULES[state]?.estaciones; if (!EST) return null;
+  const EST = typeof state === 'object' ? state : STATE_RULES[state]?.estaciones; if (!EST) return null;
   const order = EST.orden;
   if (modo !== 'combinado') { const s = ESTACION[modo] ? modo : order[0]; return () => s; }
   // el centro del manchón (0, 0) queda a 0-2 losetas del inicio de la isla
@@ -733,9 +734,9 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   // escoja (placeLibre) y se puede quitar (removeAt). Las evoluciones salen como en el juego.
   const L = opts.libre || null;
   // estaciones de esta isla, solo dibujo (opts.estaciones = false las apaga: tutorial; opts.estacion = modo)
-  // (la isla libre usa las de CDMX: cuatro estaciones con nieve en invierno)
-  const SK = L ? 'CDMX' : state;
-  const EST = opts.estaciones === false ? null : STATE_RULES[SK]?.estaciones || null;
+  // (la isla libre trae las suyas, L.estaciones: las de todos sus estados abiertos juntas; sin ellas, las de CDMX)
+  const SK = L ? (L.estaciones || STATE_RULES.CDMX.estaciones) : state;
+  const EST = opts.estaciones === false ? null : (L ? SK : STATE_RULES[SK]?.estaciones) || null;
   let seasonFn = EST && seasonMap(seed, SK, opts.estacion);
   const seasonAt = (q, r) => seasonFn ? seasonFn(q, r) : null;
   const setSeasonMode = m => { if (EST) seasonFn = seasonMap(seed, SK, m); };
@@ -868,7 +869,8 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   }
   function snapshot() {
     history.push(capture());
-    if (history.length > 30) history.shift();
+    // la isla libre no se acaba y crece mucho: solo 2 para deshacer (cada una copia la isla entera)
+    if (history.length > (L ? 2 : 30)) history.shift();
     future.length = 0;
   }
   function undo() {
@@ -888,7 +890,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
 
   // ---------- guardar y seguir: la partida entera en datos simples (para localStorage) ----------
   function save() {
-    return { v: 2, seed, state, forma, tiles: [...g.tiles.values()], hand: g.hand, buildingHand: g.buildingHand, nextId, rand: rand.state(), history: history.slice(-5), /* 29 nov: cada foto copia toda la isla (y las sierras): con 15 el guardado llenaba el localStorage y dejaba de guardar */ ...Object.fromEntries(SCALARS.map(k => [k, g[k]])) };
+    return { v: 2, seed, state, forma, tiles: [...g.tiles.values()], hand: g.hand, buildingHand: g.buildingHand, nextId, rand: rand.state(), history: L ? [] : history.slice(-5), /* 29 nov: cada foto copia toda la isla (y las sierras): con 15 el guardado llenaba el localStorage y dejaba de guardar */ ...Object.fromEntries(SCALARS.map(k => [k, g[k]])) };
   }
   // (30 nov) sin conversiones de guardados viejos: una partida de otra versión no se carga y la isla empieza de cero
   function load(d) {
