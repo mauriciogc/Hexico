@@ -1,0 +1,150 @@
+// Isla libre (11 dic): una sola isla de todo México, sin puntos ni final. Tres columnas como la Colección:
+// la biblioteca a la izquierda (Losetas con el mezclador, Oficios, Rincones, Joyas: solo lo ABIERTO en los estados
+// abiertos), la isla en medio (island.js con opts.libre) y la ficha de lo escogido a la derecha. La lista y la
+// ficha se ocultan para ver la isla en grande. No toca el progreso: se guarda aparte (libre-<nombre>).
+import { abiertos } from './abiertos.js';
+import { ESPECIALES, unlocked, oficiosVistos } from './especiales.js';
+import { STATE_RULES, DECK_BASE, BUILDINGS, PIECES, RINCONES, TERRAINS, QUEST_TERRAINS } from './engine.js';
+import { GRANDE_OF } from './grandes.js';
+import { GENERIC } from './buildings.js';
+import { historiaDe } from './historias.js';
+import { ESTADOS } from './estados.js';
+import { TERRAIN_COLOR } from './iconos.js';
+import { mezclador, kinds } from './mezclador.js';
+import { createIsland } from './island.js';
+import { sfx } from './sfx.js';
+import * as store from './store.js';
+
+const nombreDe = s => s === 'CDMX' ? 'CDMX' : ESTADOS.find(x => x[0] === s)?.[1] || s;
+const ODESC = Object.fromEntries(GENERIC.flatMap(([, , list]) => list.map(([id, , t]) => [id, t.split(' Propuesta')[0]])));
+const sinAcentos = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const CHEV = '<svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const PANEL = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 5v14" stroke="currentColor" stroke-width="2"/></svg>';
+const PANEL_R = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 5v14" stroke="currentColor" stroke-width="2"/></svg>';
+
+// Lo abierto de todos los estados abiertos (lo mismo que cuenta la Colección): terrenos de sus mazos, oficios ya
+// vistos (sin los de nivel 2: esos salen al evolucionar) y rincones y joyas abiertos.
+export function abiertoLibre() {
+  const estados = abiertos(), terr = new Set(), ofs = new Set(), pieces = [];
+  for (const k of estados) {
+    Object.keys(STATE_RULES[k]?.deck?.base || DECK_BASE).forEach(t => terr.add(t));
+    oficiosVistos(k).forEach(id => { if (BUILDINGS[id] && !BUILDINGS[id].base) ofs.add(id); });
+    const u = unlocked(k), E = ESPECIALES[k] || {};
+    for (const x of [...(E.medianos || []), ...(E.pro || [])]) if (u.has(x.id) && PIECES[x.id] && GRANDE_OF[x.id]) pieces.push({ id: x.id, name: x.name, state: k, tier: RINCONES[x.id] ? 'r' : 'j' });
+  }
+  const buildings = [...ofs].sort((a, b) => BUILDINGS[a].name.localeCompare(BUILDINGS[b].name, 'es'));
+  return { estados, terrains: TERRAINS.filter(t => terr.has(t)), buildings, pieces };
+}
+
+// host: contenedor de pantalla completa. opts.onExit: botón de la casita (regresa al mapa).
+export function openLibre(host, opts = {}) {
+  const A = abiertoLibre();
+  const L = { terrains: A.terrains, buildings: A.buildings, pieces: A.pieces.map(p => p.id), save: opts.save || 'principal' };
+  const prefs = { nav: true, info: true, ...store.getJSON('libre-vista', {}) };
+  const names = Object.fromEntries(A.terrains.map(t => [t, QUEST_TERRAINS[t]]));
+  host.innerHTML = `<div class="cat2 lb${prefs.nav ? '' : ' no-nav'}${prefs.info ? '' : ' no-info'}">
+    <nav class="cat-nav lb-lib" aria-label="Biblioteca">
+      <header class="lb-head"><p class="cat-kind">Isla libre</p><h2>Biblioteca</h2>
+        <input class="lb-find" type="search" placeholder="Buscar pieza o estado" aria-label="Buscar en la biblioteca"></header>
+      <button class="lb-quitar" aria-pressed="false">Quitar piezas</button>
+      <div class="lb-secs"></div>
+    </nav>
+    <section class="lb-stage">
+      <button class="cat-tg nav" data-tg="nav" title="Ocultar o ver la biblioteca" aria-label="Ocultar o ver la biblioteca">${PANEL}</button>
+      <button class="cat-tg info" data-tg="info" title="Ocultar o ver la ficha" aria-label="Ocultar o ver la ficha">${PANEL_R}</button>
+      <div class="lb-isla"></div>
+    </section>
+    <article class="cat-info lb-fiche" aria-live="polite"></article></div>`;
+  const root = host.querySelector('.lb'), secs = host.querySelector('.lb-secs'), fiche = host.querySelector('.lb-fiche');
+  const find = host.querySelector('.lb-find'), quitB = host.querySelector('.lb-quitar');
+
+  let nTiles = 0, lib = null; // la isla avisa en cada cambio (también mientras se crea: entonces todavía no hay lib)
+  const island = createIsland(host.querySelector('.lb-isla'), 'paper', 2026, { libre: L, onExit: opts.onExit, onRefresh: () => countTiles() });
+  lib = island.libre;
+
+  // ---------- la lista ----------
+  const items = [
+    ...A.buildings.map(id => ({ key: 'o:' + id, tier: 'o', id, name: BUILDINGS[id].name, spec: { kind: 'oficio', type: id } })),
+    ...A.pieces.map(p => ({ key: p.tier + ':' + p.id, tier: p.tier, id: p.id, name: p.name, state: p.state, spec: { kind: 'pieza', id: p.id } })),
+  ];
+  const GROUPS = [['t', 'Losetas'], ['o', 'Oficios'], ['r', 'Rincones'], ['j', 'Joyas']];
+  const EMPTY = { o: 'Todavía no tienes oficios. Salen al juntar puntos en tus islas.', r: 'Todavía no abres rincones. Se abren con logros en tus islas.', j: 'Todavía no abres joyas. Se abren con estrellas.' };
+  const fold = new Set(['o', 'r', 'j']);
+  let selKey = 't', mixVal = { edges: Array(6).fill(A.terrains[0]), seed: 777, brush: A.terrains[1] || A.terrains[0], ...store.getJSON('libre-mezcla', {}) };
+  const row = x => `<li><button class="cat-it open${x.key === selKey ? ' sel' : ''}" data-k="${x.key}"><i></i><span>${x.name}</span></button></li>`;
+  function draw() {
+    const q = sinAcentos(find.value.trim());
+    const hit = x => !q || sinAcentos(x.name).includes(q) || (x.state && sinAcentos(nombreDe(x.state)).includes(q));
+    secs.innerHTML = GROUPS.map(([t, nm]) => {
+      if (t === 't') return `<section class="cat-sec t-t${fold.has('t') ? ' fold' : ''}" data-t="t"><button class="cat-h" aria-expanded="${!fold.has('t')}"><span class="nm">${nm}</span><span class="ct">${A.terrains.length} terrenos</span>${CHEV}</button><div class="lb-mix"></div></section>`;
+      const all = items.filter(x => x.tier === t), L2 = all.filter(hit), open = q ? L2.length > 0 : !fold.has(t);
+      if (q && !L2.length) return '';
+      let ul = '';
+      if (!all.length) ul = `<p class="lb-empty">${EMPTY[t]}</p>`;
+      else if (t === 'o') ul = `<ul>${L2.map(row).join('')}</ul>`;
+      else ul = `<ul>${[...new Set(L2.map(x => x.state))].map(s => `<li class="cat-grp">${nombreDe(s)}</li>${L2.filter(x => x.state === s).map(row).join('')}`).join('')}</ul>`;
+      return `<section class="cat-sec t-${t}${open ? '' : ' fold'}" data-t="${t}"><button class="cat-h" aria-expanded="${open}"><span class="nm">${nm}</span><span class="ct"><b>${L2.length}</b>${q ? ` de ${all.length}` : ''}</span>${CHEV}</button>${ul}</section>`;
+    }).join('') + (q && !items.some(hit) ? '<p class="lb-empty">Nada se llama así.</p>' : '');
+    secs.querySelectorAll('.cat-h').forEach(b => b.onclick = () => { const t = b.parentElement.dataset.t; fold.has(t) ? fold.delete(t) : fold.add(t); b.parentElement.classList.toggle('fold', fold.has(t)); b.setAttribute('aria-expanded', String(!fold.has(t))); });
+    secs.querySelectorAll('.cat-it').forEach(b => b.onclick = () => choose(b.dataset.k));
+    const mixHost = secs.querySelector('.lb-mix');
+    if (mixHost) {
+      mezclador(mixHost, { terrains: A.terrains, names, colors: TERRAIN_COLOR, value: mixVal, onChange: v => { mixVal = v; store.setJSON('libre-mezcla', { edges: v.edges, seed: v.seed, brush: v.brush }); choose('t', true); } });
+      // tocar la loseta o un terreno también la escoge para ponerla
+      mixHost.addEventListener('pointerdown', () => { if (selKey !== 't') choose('t'); });
+    }
+  }
+  // escoger: la isla pone eso al tocar; la ficha lo enseña
+  function choose(k, quiet = false) {
+    selKey = k;
+    if (!quiet) sfx.select();
+    quitB.setAttribute('aria-pressed', String(k === 'quitar')); quitB.classList.toggle('on', k === 'quitar');
+    secs.querySelectorAll('.cat-it').forEach(b => b.classList.toggle('sel', b.dataset.k === k));
+    if (k === 'quitar') lib.select({ kind: 'quitar' });
+    else if (k === 't') lib.select({ kind: 'tile', edges: mixVal.edges, seed: mixVal.seed });
+    else lib.select(items.find(x => x.key === k).spec);
+    showFiche();
+  }
+  quitB.onclick = () => choose(selKey === 'quitar' ? 't' : 'quitar');
+  find.addEventListener('input', () => draw());
+
+  // ---------- la ficha ----------
+  const TIER = { o: 'Oficio', r: 'Rincón', j: 'Joya', t: 'Loseta' };
+  function countTiles() { nTiles = lib?.count() ?? 0; const f = fiche.querySelector('.lb-n'); if (f) f.textContent = nLabel(); }
+  const nLabel = () => nTiles === 1 ? '1 pieza en tu isla' : `${nTiles} piezas en tu isla`;
+  const keys = '<p class="lb-keys"><b>Clic</b> en un lugar para verla ahí, <b>otro clic</b> para ponerla. <b>Q/E</b> giran, <b>Z</b> deshace.</p>';
+  function showFiche() {
+    let html = '';
+    if (selKey === 'quitar') {
+      html = `<div class="ci-head"><span class="tier t-q">Quitar</span></div><h3>Quitar piezas</h3>
+        <p class="desc">Toca una loseta, un oficio o una pieza grande para quitarlo. Si la loseta tiene un oficio encima, primero se va el oficio.</p>
+        <p class="lb-keys"><b>Z</b> deshace si quitaste de más. Vuelve a tocar <b>Quitar piezas</b> para seguir poniendo.</p>`;
+    } else if (selKey === 't') {
+      const ks = kinds(mixVal.edges);
+      html = `<div class="ci-head"><span class="tier t-t">Loseta</span></div>
+        <img class="lb-pic" alt="" src="${lib.tilePhoto(mixVal.edges, mixVal.seed)}">
+        <h3>${ks.map(t => names[t]).join(', ')}</h3>
+        <p class="desc">La armas en el mezclador: hasta 3 terrenos por loseta. Las orillas iguales se unen y, como en tus islas, los grupos evolucionan.</p>
+        <div class="ci-box"><h5>Terrenos abiertos</h5><p>${A.terrains.map(t => names[t]).join(', ')}.</p></div>${keys}`;
+    } else {
+      const x = items.find(i => i.key === selKey);
+      const pic = x.tier === 'o' ? lib.oficioPhoto(x.id) : lib.piecePhoto(x.id);
+      const story = x.state && historiaDe(x.state, x.id);
+      html = `<div class="ci-head"><span class="tier t-${x.tier}">${TIER[x.tier]}</span>${x.state ? `<span class="state">${nombreDe(x.state)}</span>` : ''}</div>
+        <img class="lb-pic" alt="" src="${pic}">
+        <h3>${x.name}</h3>
+        ${x.tier === 'o' && ODESC[x.id] ? `<p class="desc">${ODESC[x.id]}</p>` : ''}
+        ${story ? `<section class="ci-story"><h5>Historia</h5><p>${story}</p></section>` : ''}
+        <div class="ci-box"><h5>${x.tier === 'o' ? 'Va encima de una loseta' : `Ocupa ${PIECES[x.id].cells?.length || 1} losetas`}</h5><p>${x.tier === 'o' ? (BUILDINGS[x.id].text || '') : 'Se pone en un hueco donde quepa entera; sus orillas siguen a sus vecinas.'}</p></div>${keys}`;
+    }
+    fiche.innerHTML = html + `<div class="ci-foot lb-n">${nLabel()}</div>`;
+  }
+
+  // ---------- mostrar u ocultar la lista y la ficha ----------
+  host.querySelectorAll('.cat-tg').forEach(b => b.onclick = () => { const k = b.dataset.tg; prefs[k] = !prefs[k]; root.classList.toggle('no-' + k, !prefs[k]); store.setJSON('libre-vista', { nav: prefs.nav, info: prefs.info }); });
+
+  draw();
+  choose('t', true);
+  countTiles();
+  return { island, destroy() { island.destroy(); host.innerHTML = ''; } };
+}

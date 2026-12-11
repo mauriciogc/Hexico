@@ -37,8 +37,12 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   // Ver una isla guardada (opts.view = lo que guardó game.save()): solo se mira (la cámara se mueve), no se juega
   // ni se guarda nada
   const VIEW = opts.view || null;
+  // Isla libre (11 dic): opts.libre = { terrains, buildings, pieces, save }: sin mano ni puntos; lo que se pone lo
+  // escoge la biblioteca de js/libre.js (api.libre.select). Nada toca el progreso ni las colecciones.
+  const LIBRE = opts.libre || null;
+  let libSel = null; // { kind: 'tile', edges, seed } · { kind: 'oficio', type } · { kind: 'pieza', id } · { kind: 'quitar' }
   const state = opts.state || 'CDMX';
-  const markO = (st, id) => TUTO ? false : markOficio(st, id);
+  const markO = (st, id) => TUTO || LIBRE ? false : markOficio(st, id);
   // sellos del estado recién completados (todos los oficios, rincones o joyas): se presentan una vez, en la cola
   const showSello = async (P, x) => P.showSelloNuevo(container.querySelector('.hud'), { id: x.id, name: x.name, img: await selloImagen(state, x.id), text: x.text(x.total), how: `Queda en la Colección de ${state === 'CDMX' ? state : ESTADOS.find(x => x[0] === state)?.[1] || state}.` });
   function sellosNuevos(delay) {
@@ -66,7 +70,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     confirm() { if (ghostCell) place(); },
     evolve(ids) { sfx.unlock(); evolveMany(ids); },
     exit: opts.onExit && (() => { savePostal(); opts.onExit(); }),
-    especiales() { import('./especiales-panel.js').then(m => m.openEspeciales(container.querySelector('.hud'), state)); },
+    especiales: LIBRE ? null : function () { import('./especiales-panel.js').then(m => m.openEspeciales(container.querySelector('.hud'), state)); },
   });
   let shownEvo = false;
   // postal: cómo quedó la isla (la usa la tarjeta del estado en el mapa)
@@ -79,7 +83,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   }
 
   // La partida se guarda sola después de cada jugada (y al deshacer); al volver, sigue donde iba.
-  const SAVE = 'partida-' + state;
+  const SAVE = LIBRE ? 'libre-' + (LIBRE.save || 'principal') : 'partida-' + state;
   const readSave = () => box.getJSON(SAVE);
   function store() {
     if (TUTO || VIEW) return;
@@ -102,9 +106,10 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     tut?.finish(false);
     if (TUTO) saved = null;
     if (VIEW) saved = VIEW;
-    const forma = TUTO ? TUTORIAL.forma : opts.forma || (saved ? saved.forma || 'llano' : nextForma());
-    if (!TUTO && !VIEW) box.set('forma-ultima-' + state, forma);
-    game = createGame(saved?.seed ?? s, state, TUTO ? { ...TUTORIAL.game, estaciones: false } : { estacion: localStorage.getItem('islas-estacion') || 'combinado', rincones: [...unlocked(state)], forma, joyasVistas: box.getJSON('joyas-conectadas', []) });
+    const forma = TUTO ? TUTORIAL.forma : LIBRE ? 'llano' : opts.forma || (saved ? saved.forma || 'llano' : nextForma());
+    if (!TUTO && !VIEW && !LIBRE) box.set('forma-ultima-' + state, forma);
+    if (LIBRE) game = createGame(saved?.seed ?? s, state, { libre: LIBRE, estacion: localStorage.getItem('islas-estacion') || 'combinado' });
+    else game = createGame(saved?.seed ?? s, state, TUTO ? { ...TUTORIAL.game, estaciones: false } : { estacion: localStorage.getItem('islas-estacion') || 'combinado', rincones: [...unlocked(state)], forma, joyasVistas: box.getJSON('joyas-conectadas', []) });
     const resumed = !!saved && game.load(saved);
     hud.setRules(game.rules.buildings, game.rules.evolutions, () => {
       // las piezas de ejemplo de «Premios» en la Ayuda: el primer oficio, rincón y joya del estado
@@ -131,7 +136,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     hud.reset();
     seen = null;
     if (TUTO) hud.setTutorial(true); // antes del primer refresh: así la tarjeta de retos no se abre sola
-    if (firstPlaced) hud.hideHint();
+    if (firstPlaced || LIBRE) hud.hideHint();
     if (!resumed) store();
     // oficios que ya tenía esta partida guardada: cuentan como vistos en la colección
     for (const b of [...game.buildingHand, ...[...game.tiles.values()].map(t => t.building).filter(Boolean)]) markO(state, b);
@@ -145,7 +150,9 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
       onFinish: () => { tut = null; opts.onExit?.(); },
     });
   }
-  const pieceInfo = id => [...(ESPECIALES[state]?.medianos || []), ...(ESPECIALES[state]?.pro || [])].find(m => m.id === id);
+  // en la isla libre las piezas son de cualquier estado
+  const pieceInfo = id => [...(ESPECIALES[state]?.medianos || []), ...(ESPECIALES[state]?.pro || [])].find(m => m.id === id)
+    || (LIBRE ? Object.values(ESPECIALES).flatMap(E => [...(E.medianos || []), ...(E.pro || [])]).find(m => m.id === id) : undefined);
   // piezas grandes: su modelo a la medida (grandes.js). nb lee de la isla qué terreno tiene de frente cada
   // orilla de afuera (la pieza lo toma); sig() es la firma de eso, para redibujarla cuando cambie.
   let grandes = null;
@@ -211,11 +218,16 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   }
   // un rincón de la mano visto como loseta (para la vista previa y la foto de la mano: la pieza grande completa)
   const rinconTile = (id, i) => ({ id: 'r-' + id + '-' + i, seed: 7, edges: PIECES[id].edges, joya: !RINCONES[id], rincon: id, make: photoMake(id) });
-  const tileLike = () => sel?.kind === 'tile' || sel?.kind === 'rincon';
-  const curTile = () => sel?.kind === 'tile' ? game.hand[sel.index] : sel?.kind === 'rincon' && game.rinconHand[sel.index] ? rinconTile(game.rinconHand[sel.index], sel.index) : null;
-  const curBuilding = () => sel?.kind === 'building' ? game.buildingHand[sel.index] : null;
+  // isla libre: lo escogido en la biblioteca hace de «mano»
+  const libTile = () => libSel?.kind === 'tile' ? { id: 'lib', seed: libSel.seed, edges: libSel.edges } : libSel?.kind === 'pieza' ? rinconTile(libSel.id, 0) : null;
+  const quitar = () => LIBRE && libSel?.kind === 'quitar';
+  const tileLike = () => LIBRE ? !!libTile() : sel?.kind === 'tile' || sel?.kind === 'rincon';
+  const curTile = () => LIBRE ? libTile() : sel?.kind === 'tile' ? game.hand[sel.index] : sel?.kind === 'rincon' && game.rinconHand[sel.index] ? rinconTile(game.rinconHand[sel.index], sel.index) : null;
+  const curBuilding = () => LIBRE ? (libSel?.kind === 'oficio' ? libSel.type : null) : sel?.kind === 'building' ? game.buildingHand[sel.index] : null;
   // rincón grande en la mano (ocupa varias losetas): se coloca por su ancla donde quepa entero
-  const bigRincon = () => { const id = sel?.kind === 'rincon' ? game.rinconHand[sel.index] : null; return id && isMulti(id) && GRANDE_OF[id] ? id : null; };
+  const bigRincon = () => { const id = LIBRE ? (libSel?.kind === 'pieza' ? libSel.id : null) : sel?.kind === 'rincon' ? game.rinconHand[sel.index] : null; return id && isMulti(id) && GRANDE_OF[id] ? id : null; };
+  // lo que se puede quitar en (q, r): la loseta, la pieza grande o el oficio de encima
+  const quitable = cell => { const t = cell && game.tileAt(cell[0], cell[1]); return !!t && !t.ghost && !t.hidden && !t.wild; };
   function bigAnchors(id) {
     const out = new Map(), cs = PIECES[id].cells.map(([a, b]) => rotC(a, b, rot));
     for (const k of game.candidates()) { const [q, r] = unkey(k); for (const [a, b] of cs) { const aq = q - a, ar = r - b; if (!out.has(key(aq, ar)) && game.canPlacePiece(id, aq, ar, rot)) out.set(key(aq, ar), [aq, ar]); } }
@@ -227,7 +239,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     const k = key(cell[0], cell[1]);
     if (bigRincon()) return game.canPlacePiece(bigRincon(), cell[0], cell[1], rot);
     if (tileLike()) return game.candidates().has(k);
-    if (sel?.kind === 'building') { const t = game.tiles.get(k); return !!t && !t.building; }
+    if (quitar()) return quitable(cell);
+    if (curBuilding()) { const t = game.tiles.get(k); return !!t && !t.building && (!LIBRE || (!t.rincon && !t.part && !t.fixed)); }
     return false;
   }
 
@@ -275,9 +288,12 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     if (horaModo() === 'ciclo') applyHoraModo();
     if (bigRincon()) world.setMarkers(bigAnchors(bigRincon()), 'tile');
     else if (tileLike()) world.setMarkers([...game.candidates()].map(unkey), 'tile');
-    else if (sel?.kind === 'building') world.setMarkers(buildingSpots(game.buildingHand[sel.index]), 'building');
+    else if (curBuilding()) world.setMarkers(buildingSpots(curBuilding()), 'building');
+    else if (quitar() && ghostCell) world.setMarkers([[...ghostCell, 1]], 'building');
     else world.setMarkers([]);
     hud.setHand(game.hand, game.buildingHand, sel, rot, game.rinconHand.map((id, i) => ({ ...rinconTile(id, i), name: pieceInfo(id)?.name || id, text: PIECES[id].text })));
+    // isla libre: no hay mano; el botón de girar sale si lo escogido es loseta o pieza
+    if (LIBRE) container.querySelector('.hud-btn.rot')?.classList.toggle('hide', !tileLike());
     hud.setScore(game.score(), game.oficioNext(), game.deck, game.goals);
     hud.setUndo(game.canUndo(), game.canRedo());
     hud.setQuests(game.quests());
@@ -288,6 +304,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     refreshReady();
     updateGhost();
     tut?.update();
+    opts.onRefresh?.();
   }
 
   // evoluciones listas: brillan sus losetas y sale la etiqueta para escoger
@@ -338,6 +355,8 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   function evolve(id) {
     const res = game.evolve(id);
     if (!res) return;
+    // isla libre: sin presentación ni puntos, solo se transforma
+    if (LIBRE) { animateEvolution(res, 0); afterFree(); return; }
     // la primera vez que haces esta evolución (en esta partida guardada), se presenta: antes → después
     // la primera vez (en esta partida guardada) se presenta SOBRE LA ISLA: la cámara se acerca, la loseta cambia ahí
     // mismo y abajo sale su letrero; luego la cámara regresa
@@ -374,7 +393,11 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   }
   function updateGhost() {
     const tile = curTile(), b = curBuilding(), big = bigRincon();
-    if (tile && big) {
+    if (quitar()) {
+      world.setGhostTile(null); world.setGhostBuilding(null);
+      world.setMarkers(ghostCell ? [[...ghostCell, 1]] : [], 'building');
+      hud.preview(ghostCell ? { name: 'Quitar: ' + whatAt(ghostCell) } : null, ghostCell);
+    } else if (tile && big) {
       // la pieza entera en su lugar, con la orilla ya tomando el terreno de sus vecinas
       if (ghostCell && validCell(ghostCell)) {
         const [q, r] = ghostCell, p = game.previewPiece(big, q, r, rot);
@@ -413,6 +436,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     sfx.rotate();
     tut?.rotated();
     hud.setHand(game.hand, game.buildingHand, sel, rot);
+    if (LIBRE) container.querySelector('.hud-btn.rot')?.classList.toggle('hide', !tileLike());
     // un rincón grande cabe en otros lugares según su giro
     if (bigRincon()) { world.setMarkers(bigAnchors(bigRincon()), 'tile'); if (ghostCell && !validCell(ghostCell)) ghostCell = null; }
     updateGhost();
@@ -429,7 +453,39 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   }
   const selValid = () => !!sel && (sel.kind === 'tile' ? game.hand[sel.index] : sel.kind === 'rincon' ? game.rinconHand[sel.index] : game.buildingHand[sel.index]);
 
+  // isla libre: el nombre de lo que se quitaría en esa casilla
+  function whatAt(cell) {
+    let t = game.tileAt(cell[0], cell[1]);
+    if (t?.part) t = game.tiles.get(t.part) || t;
+    if (!t) return '';
+    if (t.building && !t.rincon) return BUILDINGS[t.building]?.name || 'oficio';
+    if (t.rincon) return pieceInfo(t.rincon)?.name || 'pieza';
+    return t.upgrade ? EVOLUTIONS[t.upgrade]?.name || 'loseta' : 'loseta';
+  }
+  // isla libre: pone lo escogido (o lo quita) con las jugadas del motor; sin puntos, encargos ni premios
+  function placeFree() {
+    const [q, r] = ghostCell, S = libSel;
+    if (S.kind === 'quitar') {
+      if (!game.removeAt(q, r)) return;
+      syncWorld(); sfx.rotate(); afterFree();
+      return;
+    }
+    const res = game.placeLibre(S.kind === 'tile' ? { kind: 'tile', edges: S.edges, seed: S.seed } : S, q, r, rot);
+    if (!res) return;
+    if (S.kind === 'oficio') { world.setBuilding(q, r, res.type); sfx.build(); }
+    else if (S.kind === 'pieza' && res.tile.multi) {
+      for (const c of res.tile.cells) if (c.q !== q || c.r !== r) world.addPart(c.q, c.r, key(q, r), game.tileAt(c.q, c.r).edges);
+      drawTile(res.tile, true); sfx.place(res.matches?.length || 0); sfx.build();
+    } else if (S.kind === 'pieza') { world.addTile({ q, r, id: res.tile.id, seed: res.tile.seed, edges0: PIECES[S.id].edges, rot, make: makeRincon(S.id, res.tile.seed) }); sfx.build(); }
+    else { world.addTile({ q, r, id: res.tile.id, seed: res.tile.seed, edges0: S.edges, rot }); sfx.place(res.matches.length); }
+    (res.grown || []).forEach((g, i) => animateEvolution(g, 520 + i * 260));
+    // una loseta nueva cambia la semilla: la siguiente del mismo dibujo no sale idéntica
+    if (S.kind === 'tile') S.seed = (S.seed * 7919 + 13) % 1e6;
+    afterFree();
+  }
+  function afterFree() { store(); ghostCell = null; refresh(); }
   function place() {
+    if (LIBRE) return placeFree();
     const [q, r] = ghostCell;
     if (sel.kind === 'rincon') {
       const id = game.rinconHand[sel.index];
@@ -738,7 +794,7 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
   // Z, Retroceso o Ctrl/Cmd+Z deshacen · 1-9 escogen de la mano y Tab pasa a la siguiente
   // A/D giran la vista · W/S o +/- acercan · C la centra · ? ayuda
   function moveCursor(dx, dy) {
-    const cells = bigRincon() ? bigAnchors(bigRincon()) : tileLike() ? [...game.candidates()].map(unkey) : sel?.kind === 'building' ? [...game.tiles.values()].filter(t => !t.building).map(t => [t.q, t.r]) : [];
+    const cells = bigRincon() ? bigAnchors(bigRincon()) : tileLike() ? [...game.candidates()].map(unkey) : curBuilding() ? [...game.tiles.values()].filter(t => validCell([t.q, t.r])).map(t => [t.q, t.r]) : quitar() ? [...game.tiles.values()].filter(t => !t.part && quitable([t.q, t.r])).map(t => [t.q, t.r]) : [];
     if (!cells.length) return;
     const rect = container.getBoundingClientRect();
     const from = ghostCell ? world.project(ghostCell[0], ghostCell[1]) : { x: rect.width / 2, y: rect.height / 2 };
@@ -813,6 +869,15 @@ export function createIsland(container, styleName, seed = 2026, opts = {}) {
     },
     newGame,
     another: () => newGame(nextSeed()),
+    // isla libre: la biblioteca escoge qué se pone; fotos para su lista y su ficha
+    libre: LIBRE && {
+      select(spec) { const was = libSel; libSel = spec ? { ...spec } : null; if (was?.kind !== libSel?.kind || (libSel?.kind === 'pieza' && was.id !== libSel.id)) rot = 0; if (ghostCell && !validCell(ghostCell)) ghostCell = null; activeIsland = api; refresh(); },
+      get selected() { return libSel; },
+      piecePhoto: (id, size = 384) => world.thumbModel(photoKey(id), photoMake(id), size),
+      oficioPhoto: (type, size = 384) => world.viewBuilding(type, Array(6).fill(BUILDINGS[type]?.rules.find(u => u.t)?.t || 'grass'), size),
+      tilePhoto: (edges, seed) => world.thumbTile({ id: 'mix', seed, edges }, 0),
+      count: () => [...game.tiles.values()].filter(t => !t.part).length,
+    },
     // cerrar del todo (isla del tutorial)
     destroy() { removeEventListener('islas-estacion', onEstacion); removeEventListener('islas-hora', onHora); tut?.finish(false); if (activeIsland === api) activeIsland = null; world.destroy(); container.innerHTML = ''; },
     get game() { return game; },

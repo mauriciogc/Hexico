@@ -1,0 +1,54 @@
+/* Isla libre (js/libre.js): tres columnas como la Colección (.cat2): biblioteca · isla · ficha */
+.cat2.lb{grid-template-columns:300px 1fr 340px;height:100%;background:var(--warm,#fbf6ea)}
+.cat2.lb.no-nav{grid-template-columns:0 1fr 340px}
+.cat2.lb.no-info{grid-template-columns:300px 1fr 0}
+.cat2.lb.no-nav.no-info{grid-template-columns:0 1fr 0}
+.lb-stage{position:relative;min-width:0;min-height:0;overflow:hidden}
+.lb-isla{position:absolute;inset:0}
+.lb .cat-tg{z-index:30}
+.lb .cat-tg.info{right:auto;left:62px}
+
+/* lo del juego que aquí no va: marcador, mano, encargos, bitácora y el letrero de inicio */
+.lb .hud-score,.lb .hud-hand,.lb .hud-tray,.lb .hud-quests,.lb .hud-btn.msgs,.lb .msg-pop,.lb .hud-hint{display:none!important}
+
+/* biblioteca */
+.lb-lib{display:flex;flex-direction:column;gap:8px}
+.lb-head{padding:6px 2px 2px}
+.lb-head .cat-kind{margin:4px 0 2px}
+.lb-head h2{margin:0 0 10px;font-family:var(--display,Lilita,sans-serif);font-weight:400;font-size:30px;line-height:1;color:var(--ink)}
+.lb-find{width:100%;height:40px;padding:0 14px;border:none;border-radius:10px;background:var(--paper,#fffaf0);box-shadow:0 0 0 1.5px var(--line,#d8c7a6);font:600 15px Baloo,sans-serif;color:var(--ink)}
+.lb-find:focus{outline:none;box-shadow:0 0 0 2.5px var(--ink)}
+.lb-quitar{align-self:flex-start;height:36px;padding:0 16px;border:none;border-radius:var(--r-btn,10px);background:var(--paper,#fffaf0);box-shadow:0 0 0 1.5px var(--line,#d8c7a6);font:700 14px Baloo,sans-serif;color:var(--ink);cursor:pointer}
+.lb-quitar:hover{background:var(--paper-2)}
+.lb-quitar.on{background:var(--bad,#c8553d);color:var(--paper,#fffaf0);box-shadow:none}
+.lb .cat-sec.t-t{--ct:#4b9cc4}
+.lb .cat-sec.fold .lb-mix,.lb .cat-sec.fold .lb-empty{display:none}
+.lb-empty{margin:4px 12px 10px;font-size:14px;font-weight:600;line-height:1.4;color:var(--ink-3)}
+.lb .cat-grp{list-style:none;margin:10px 14px 2px}
+
+/* mezclador */
+.lb-mix{padding:0 6px 10px}
+.lb .mix{margin:2px 0 4px}
+.lb .mix .small{font-size:13px;font-weight:600;color:var(--ink-3)}
+.lb .mix svg{display:block;width:170px;height:150px;margin:4px auto 6px}
+.lb .mix svg path.e{stroke-width:15;stroke-linecap:round;cursor:pointer;transition:opacity .15s}
+.lb .mix svg path.e:hover{opacity:.75}
+.lb .chips{display:flex;flex-wrap:wrap;gap:5px}
+.lb .chips button{display:flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 8px;border:none;border-radius:14px;background:var(--paper,#fffaf0);box-shadow:0 0 0 1.5px var(--line,#d8c7a6);font:700 13px Baloo,sans-serif;color:var(--ink);cursor:pointer}
+.lb .chips button i{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px #0002}
+.lb .chips button.on{box-shadow:0 0 0 2.5px var(--ink)}
+.lb .chips button.off{opacity:.4}
+.lb .mixrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.lb .mixrow button{height:30px;padding:0 12px;border:none;border-radius:15px;background:var(--paper,#fffaf0);box-shadow:0 0 0 1.5px var(--line,#d8c7a6);font:700 13px Baloo,sans-serif;color:var(--ink);cursor:pointer}
+.lb .mixrow button:hover{background:var(--paper-2)}
+.lb .mixmsg{min-height:18px;margin-top:6px;font-size:13px;font-weight:700;color:var(--bad,#c8553d)}
+
+/* ficha */
+.lb-fiche .lb-pic{display:block;width:100%;max-width:260px;aspect-ratio:1;margin:0 auto;object-fit:contain}
+.lb-fiche h3{overflow-wrap:anywhere}
+.tier.t-t{background:#4b9cc4}.tier.t-q{background:var(--bad,#c8553d)}
+.lb-keys{margin:0;font-size:14px;font-weight:500;line-height:1.5;color:var(--ink-3)}
+.lb-keys b{font-weight:700;color:var(--ink-2)}
+
+/* sin puntos: ni en la vista previa ni en las etiquetas de evolución */
+.lb .hud-chip .ev b,.lb .evo-list button b,.lb .hud-fx .pop{display:none}
