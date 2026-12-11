@@ -485,3 +485,9 @@ body.dev::after{content:'';position:fixed;inset:0;border:3px dashed #d9822b;poin
 .mp-keys b{margin-top:3px;font-family:var(--display);font-weight:400;font-size:20px;color:var(--ink)}
 .mp-keys .go{display:flex;align-items:center;height:36px;padding:0 16px;border-radius:var(--r-btn,12px);background:var(--ink);color:var(--paper);font-family:var(--display);font-size:15px}
 .mp-keys:focus-visible{outline:2.5px solid var(--gold);outline-offset:3px}
+
+/* Isla libre: botón de texto junto al engrane, misma altura */
+.mp-libre{height:var(--h-act,48px);padding:0 18px;border:none;border-radius:var(--r-btn,10px);background:var(--paper,#fffaf0);box-shadow:var(--edge,0 0 0 1.5px #cbb691);font-family:var(--display,Lilita,sans-serif);font-size:18px;color:var(--ink);cursor:pointer;transition:transform .2s var(--t)}
+.mp-libre:hover{background:var(--paper-2)}
+.mp-libre:active{transform:scale(.95)}
+.mp-libre:focus-visible{outline:2.5px solid var(--gold);outline-offset:2px}

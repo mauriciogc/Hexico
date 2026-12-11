@@ -45,6 +45,7 @@ export function createMap(root, gameEl) {
   root.innerHTML = `
     <header class="mp-head"><h1>Islas</h1><p>México por estados</p></header>
     <div class="mp-fabs ui-pastel">
+      <button class="mp-libre" data-libre title="Una isla de todo México para armar a tu gusto con lo que ya abriste">Isla libre</button>
       <button class="hud-btn hx gear" data-gear aria-label="Ajustes y partidas" title="Ajustes y partidas">${GEAR}</button>
     </div>
     <div class="mp-board"><svg class="mp-svg" viewBox="22 14 566 436" aria-label="Mapa de México"></svg></div>
@@ -84,6 +85,7 @@ export function createMap(root, gameEl) {
   }
   // tocar el escogido otra vez, o fuera de los estados, guarda la ficha
   root.querySelector('[data-gear]').onclick = () => showSettings();
+  root.querySelector('[data-libre]').onclick = () => { sfx.select?.(); playLibre(); };
   root.querySelector('.mp-board').addEventListener('click', e => { const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); else if (selected) pick(null); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !root.hidden && selected && !root.querySelector('.sheet-wrap,.intro,.pick-st')) pick(null); });
   svg.addEventListener('keydown', e => { if (e.key === 'Enter') { const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); } });
@@ -221,6 +223,24 @@ export function createMap(root, gameEl) {
     try {
       vista = createIsland(el, 'paper', F.data.seed, { state: k, view: F.data, onExit: close });
       window.I = vista;
+    } finally { loading = false; ocultarCarga(); }
+    root.classList.add('out');
+    setTimeout(() => { root.hidden = true; }, 350);
+  }
+  // Isla libre (js/libre.js): una sola isla de todo México con lo abierto, sin puntos; en su propio contenedor y
+  // al salir se destruye (se guarda sola tras cada jugada)
+  let libre = null;
+  async function playLibre() {
+    if (loading || libre) return;
+    loading = true;
+    await mostrarCarga('Abriendo tu isla libre');
+    const el = h('div', ''); el.id = 'libre'; document.body.appendChild(el);
+    const close = () => { if (!libre) return; const v = libre; libre = null; window.I = island; root.hidden = false; requestAnimationFrame(() => root.classList.remove('out')); el.classList.add('out'); setTimeout(() => { v.destroy(); el.remove(); }, 350); };
+    try {
+      const { openLibre } = await import('./libre.js');
+      await document.fonts.ready;
+      libre = openLibre(el, { onExit: close });
+      window.I = libre.island;
     } finally { loading = false; ocultarCarga(); }
     root.classList.add('out');
     setTimeout(() => { root.hidden = true; }, 350);
