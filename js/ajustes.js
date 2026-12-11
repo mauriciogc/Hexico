@@ -43,7 +43,7 @@ export function openAjustes(host, C = {}) {
     const ofi = helpEvos.filter(k => EVOLUTIONS[k].oficio || (EVOLUTIONS[k].by && !EVOLUTIONS[k].touch));
     const mix = helpEvos.filter(k => !ofi.includes(k) && (EVOLUTIONS[k].touch || EVOLUTIONS[k].around || EVOLUTIONS[k].near));
     const same = helpEvos.filter(k => !mix.includes(k) && !ofi.includes(k));
-    return `<p class="note lead">${C.libre ? 'En la isla libre no hay puntos, pero todo se forma igual que en tus islas: las orillas iguales unen grupos y' : 'Juntar orillas iguales da puntos. Pero también conviene <b>mezclar</b>:'} estas combinaciones hacen que una loseta evolucione (brilla y tú decides). Al poner una loseta, la orilla que hace una mezcla útil se marca en <b>dorado</b>.</p>
+    return `<p class="note lead">${C.libre ? 'La isla libre es para armar a tu gusto: no hay puntos ni final, y se va llenando con lo que abres en tus estados (terrenos, oficios, rincones y joyas). Todo se forma igual que en tus islas: las orillas iguales unen grupos y' : 'Juntar orillas iguales da puntos. Pero también conviene <b>mezclar</b>:'} estas combinaciones hacen que una loseta evolucione (brilla y tú decides). Al poner una loseta, la orilla que hace una mezcla útil se marca en <b>dorado</b>.</p>
       <h4>Mezclas</h4><ul class="rows combos">${mix.map(row).join('')}</ul>
       <h4>Grupos de iguales</h4><ul class="rows combos">${same.map(row).join('')}</ul>
       ${ofi.length ? `<h4>Con oficios</h4><p class="note">Un oficio transforma a sus vecinas, y con ${OFICIO_NEED} vecinas así, el oficio sube a su versión grande.</p><ul class="rows combos">${ofi.map(row).join('')}</ul>` : ''}`;

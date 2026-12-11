@@ -6,7 +6,7 @@
 .lb-stage{position:relative;min-width:0;min-height:0;overflow:hidden}
 .lb-isla{position:absolute;inset:0}
 .lb .cat-tg{z-index:30}
-.lb-stage:has(.sheet-wrap) .cat-tg{display:none}
+.lb-stage:has(.sheet-wrap) .cat-tg,.lb-stage:has(.lb-welcome) .cat-tg{display:none}
 /* las ventanas de la isla (Ayuda…) cubren toda la pantalla, como en un estado, no solo la columna de en medio */
 .lb .sheet-wrap{position:fixed;z-index:40}
 .lb .cat-tg.info{right:auto;left:62px}
@@ -87,3 +87,19 @@
 .cat2.lb.foto{grid-template-columns:0 1fr 0}
 .cat2.lb.foto>.cat-nav,.cat2.lb.foto>.cat-info{padding:0;border:0;overflow:hidden}
 .lb.foto .cat-tg{display:none}
+
+/* la primera vez (bienvenida() en libre.js, store libre-visto): los lados cerrados y una tarjeta sobre la isla */
+.lb-welcome{position:absolute;inset:0;z-index:35;display:grid;place-items:center;background:rgb(74 58 42 / .18);animation:lbw-in .3s var(--out)}
+.lb-welcome.out{opacity:0;transition:opacity .3s}
+.lb-wcard{width:min(460px,calc(100% - 48px));padding:26px 30px 22px;border-radius:6px;background:var(--warm);box-shadow:var(--warm-shadow);animation:lbw-card .4s var(--out)}
+.lb-wcard .cat-kind{margin:0 0 6px}
+.lb-wcard h2{margin:0 0 12px;font-family:var(--display);font-weight:400;font-size:32px;line-height:1.05;color:var(--ink)}
+.lb-wp{min-height:96px;margin:0;font-size:16px;font-weight:600;line-height:1.5;color:var(--ink-2)}
+.lb-wp b{color:var(--ink)}
+.lb-wfoot{display:flex;align-items:center;gap:16px;margin-top:20px}
+.lb-wdots{display:flex;gap:6px;margin-right:auto}
+.lb-wdots i{width:8px;height:8px;border-radius:50%;background:var(--paper-3);transition:background .2s,width .2s}
+.lb-wdots i.on{width:20px;border-radius:4px;background:var(--gold)}
+.lb-wgo{height:40px;padding:0 20px;border:none;border-radius:var(--r-btn,10px);background:var(--ink);color:var(--paper);font:700 15px Baloo,sans-serif;cursor:pointer}
+@keyframes lbw-in{from{opacity:0}}
+@keyframes lbw-card{from{opacity:0;transform:translateY(12px)}}

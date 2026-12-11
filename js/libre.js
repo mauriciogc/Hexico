@@ -65,7 +65,8 @@ export function openLibre(host, opts = {}) {
   const prefs = { nav: true, info: true, ...store.getJSON('libre-vista', {}) };
   const names = Object.fromEntries(A.terrains.map(t => [t, QUEST_TERRAINS[t] || EXTRA[t]?.[0] || t]));
   const colors = { ...TERRAIN_COLOR, sea: EXTRA.sea[1], hill: EXTRA.hill[1] };
-  host.innerHTML = `<div class="cat2 lb${prefs.nav ? '' : ' no-nav'}${prefs.info ? '' : ' no-info'}">
+  const first = !store.get('libre-visto'); // la primera vez: todo cerrado, primero se explica y luego se abren los lados
+  host.innerHTML = `<div class="cat2 lb${prefs.nav && !first ? '' : ' no-nav'}${prefs.info && !first ? '' : ' no-info'}">
     <nav class="cat-nav lb-lib" aria-label="Biblioteca">
       <header class="lb-head"><p class="cat-kind">Isla libre</p>
         <button class="lb-isle" aria-expanded="false" title="Tus islas libres"><b></b>${CHEV}</button>
@@ -225,5 +226,51 @@ export function openLibre(host, opts = {}) {
   draw();
   selKey = 't';
   mount();
+  if (first) bienvenida(host.querySelector('.lb-stage'), () => {
+    store.set('libre-visto', '1');
+    root.classList.toggle('no-nav', !prefs.nav); root.classList.toggle('no-info', !prefs.info);
+  });
   return { get island() { return island; }, destroy() { watch?.disconnect(); island.destroy(); host.innerHTML = ''; } };
+}
+
+// ---------- la primera vez: qué es la isla libre, cómo se llena y cómo se arma ----------
+// Con los dos lados cerrados; al terminar (o saltar) se abren la biblioteca y la ficha.
+const WELCOME = [
+  ['Isla libre', 'Tu isla de todo México', 'Aquí no hay puntos, ni mano, ni final. <b>El objetivo es tuyo:</b> armar la isla que quieras, con piezas de todo el país, y verla crecer.'],
+  ['Se va llenando', 'Lo que abres, llega aquí', 'Empieza con poco. Cada <b>terreno</b>, <b>oficio</b>, <b>rincón</b> y <b>joya</b> que abras jugando tus estados se suma a tu biblioteca. Mientras más estados abras, más piezas tienes.'],
+  ['Cómo se arma', 'Escoge, mira y pon', 'A la izquierda, la <b>biblioteca</b>: arma losetas en el mezclador (hasta 3 terrenos) o escoge un oficio, un rincón o una joya. <b>Clic</b> en un lugar para verla ahí y <b>otro clic</b> para ponerla. <b>Q/E</b> giran, <b>Z</b> deshace.'],
+  ['Como en tus islas', 'Todo se forma igual', 'Las orillas iguales unen grupos y las mezclas hacen <b>evolucionar</b> las losetas (brillan y tú decides). A la derecha, la <b>ficha</b> de lo que escogiste.'],
+  ['Tus herramientas', 'Quita, fotografía, guarda', '<b>Quitar piezas</b> para corregir, <b>Modo foto</b> para verla sin nada encima, y <b>varias islas</b>: toca su nombre para cambiar de isla o empezar otra. Todo se guarda solo.'],
+];
+function bienvenida(stage, done) {
+  let i = 0;
+  const el = document.createElement('div');
+  el.className = 'lb-welcome';
+  el.innerHTML = '<div class="lb-wcard" role="dialog" aria-modal="true" aria-labelledby="lb-wt"></div>';
+  stage.appendChild(el);
+  const card = el.firstChild;
+  const close = () => { removeEventListener('keydown', key, true); el.classList.add('out'); setTimeout(() => el.remove(), 300); done(); };
+  const go = d => { i = Math.max(0, Math.min(WELCOME.length - 1, i + d)); paint(); };
+  function paint() {
+    const [k, t, p] = WELCOME[i], last = i === WELCOME.length - 1;
+    card.innerHTML = `<p class="cat-kind">${k}</p><h2 id="lb-wt">${t}</h2><p class="lb-wp">${p}</p>
+      <div class="lb-wfoot"><span class="lb-wdots">${WELCOME.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</span>
+      ${i ? '<button class="go-link lb-wback">Atrás</button>' : (last ? '' : '<button class="go-link lb-wskip">Saltar</button>')}
+      <button class="lb-wgo">${last ? 'Empezar' : 'Siguiente'}</button></div>`;
+    card.querySelector('.lb-wgo').onclick = () => last ? close() : go(1);
+    card.querySelector('.lb-wback')?.addEventListener('click', () => go(-1));
+    card.querySelector('.lb-wskip')?.addEventListener('click', close);
+    card.querySelector('.lb-wgo').focus();
+  }
+  // las teclas son de la bienvenida mientras está abierta (no giran ni ponen en la isla)
+  const key = e => {
+    const k = e.key;
+    if (k === 'ArrowRight' || k === 'Enter' || k === ' ') { e.preventDefault(); i === WELCOME.length - 1 ? close() : go(1); }
+    else if (k === 'ArrowLeft') go(-1);
+    else if (k === 'Escape') close();
+    else return;
+    e.stopPropagation();
+  };
+  addEventListener('keydown', key, true);
+  paint();
 }
