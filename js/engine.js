@@ -728,11 +728,17 @@ export function formaFor(seed, state = 'CDMX') {
 export const rotateEdges = (edges, n) => edges.map((_, k) => edges[((k - n) % 6 + 6) % 6]);
 
 export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
+  // Isla libre (11 dic): opts.libre = { terrains, buildings, pieces } = lo abierto del jugador. Sin mazo, sin puntos
+  // que valgan, sin encargos, retos, joyas escondidas, sierras, costa ni parajes; nunca se acaba. Se pone lo que se
+  // escoja (placeLibre) y se puede quitar (removeAt). Las evoluciones salen como en el juego.
+  const L = opts.libre || null;
   // estaciones de esta isla, solo dibujo (opts.estaciones = false las apaga: tutorial; opts.estacion = modo)
-  const EST = opts.estaciones === false ? null : STATE_RULES[state]?.estaciones || null;
-  let seasonFn = EST && seasonMap(seed, state, opts.estacion);
+  // (la isla libre usa las de CDMX: cuatro estaciones con nieve en invierno)
+  const SK = L ? 'CDMX' : state;
+  const EST = opts.estaciones === false ? null : STATE_RULES[SK]?.estaciones || null;
+  let seasonFn = EST && seasonMap(seed, SK, opts.estacion);
   const seasonAt = (q, r) => seasonFn ? seasonFn(q, r) : null;
-  const setSeasonMode = m => { if (EST) seasonFn = seasonMap(seed, state, m); };
+  const setSeasonMode = m => { if (EST) seasonFn = seasonMap(seed, SK, m); };
   // rincones desbloqueados que pueden salir en esta isla
   const rinconPool = (opts.rincones || []).filter(id => RINCONES[id]);
   // joyas de esta isla: hasta JOYA_MAX al azar (por semilla) entre las abiertas; primero las que nunca has conectado
@@ -743,7 +749,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     return mix.slice(0, JOYA_MAX);
   })();
   const rand = rng(seed);
-  const R = STATE_RULES[state] || STATE_RULES.CDMX;
+  const R = L ? libreRules(L) : STATE_RULES[state] || STATE_RULES.CDMX;
   const forma = FORMAS[opts.forma] ? opts.forma : formaFor(seed, state), F = FORMAS[forma];
   const add = (w, more) => { const o = { ...w }; for (const k in more || {}) o[k] = (o[k] || 0) + more[k]; return o; };
   // el bosque de las formas (orillas del lago y del río) es selva en los estados sin bosque
@@ -758,7 +764,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     forma,
     tiles: new Map(),
     hand: [],
-    deck: opts.deck ?? START_DECK,
+    deck: L ? 0 : opts.deck ?? START_DECK,
     buildingHand: [],
     rinconHand: [],
     oficios: 0,
@@ -802,9 +808,9 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     }
     g.retos = out;
   }
-  newTanda();
+  if (!L) newTanda();
   // las losetas de la forma (con su propio azar: no mueven el mazo)
-  {
+  if (!L) {
     const rf = rng(seed * 17 + 5);
     for (const t of F.tiles(rf)) g.tiles.set(key(t.q, t.r), { ...t, edges: t.edges.map(woodOf), id: nextId++, seed: 1 + Math.floor(rf() * 1e6), building: null });
     // las sierras del estado (el tutorial no las trae)
@@ -844,7 +850,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     }
     return t;
   }
-  for (let i = 0; i < HAND_SIZE; i++) g.hand.push(draw());
+  if (!L) for (let i = 0; i < HAND_SIZE; i++) g.hand.push(draw());
   // huecos de la mano: si el mazo volvió a crecer (perfecta, encargo, joya), se rellenan todos
   function refill() { for (let i = 0; i < g.hand.length && g.deck > 0; i++) if (!g.hand[i]) g.hand[i] = draw(); }
 
@@ -911,6 +917,8 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     }
     // el lugar de la joya no se tapa: se conecta poniendo algo junto
     for (const k of spotCells()) out.delete(k);
+    // isla libre vacía: se empieza en medio
+    if (L && !out.size && !g.tiles.size) out.add(key(0, 0));
     return out;
   }
   // todas las celdas que ocupan las joyas escondidas
@@ -919,6 +927,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   function canPlacePiece(id, q, r, rot = 0) {
     const cs = pieceCells(id, q, r, rot), busy = spotCells();
     if (cs.some(c => g.tiles.has(key(c.q, c.r)) || busy.has(key(c.q, c.r)))) return false;
+    if (L && !g.tiles.size) return true; // isla libre vacía: la primera pieza va donde sea
     return cs.some(c => neighbors(c.q, c.r).some(n => n && !n.ghost && !n.sierra && !n.wild));
   }
   // pone una pieza grande: el ancla lleva la pieza (rincon) y su huella; las demás celdas son «parte» de ella
@@ -1302,7 +1311,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     return got;
   }
   // ---------- parajes: aparecen lejos y se conectan ----------
-  const parajePool = (() => { const rp = rng(seed * 61 + 5), l = parajesOf(state).slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rp() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l.slice(0, PARAJE_MAX); })();
+  const parajePool = L ? [] : (() => { const rp = rng(seed * 61 + 5), l = parajesOf(state).slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rp() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l.slice(0, PARAJE_MAX); })();
   function spawnParaje() {
     const out = [];
     while (opts.parajes !== false && g.parajeCount < parajePool.length && g.placed >= PARAJE_AT + g.parajeCount * PARAJE_EVERY) {
@@ -1385,6 +1394,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
   }
   function earnBuildings() {
     const earned = [];
+    if (L) return earned; // en la isla libre los oficios no se ganan: se escogen
     while (g.oficios < MAX_OFICIOS && score() >= oficioAt(g.oficios)) {
       g.oficios++;
       // al principio solo los que ya tienen con qué sumar en la isla; la taquería, cuando ya hay otro edificio
@@ -1418,6 +1428,7 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     g.retosJust = just;
   }
   function checkOver() {
+    if (L) { g.over = false; return; } // la isla libre nunca se acaba
     checkRetos();
     g.over = g.hand.every(t => !t) && g.buildingHand.length === 0 && g.rinconHand.length === 0 && choices().length === 0;
     // al terminar, los que faltaron se pierden
@@ -1523,11 +1534,77 @@ export function createGame(seed = 2026, state = 'CDMX', opts = {}) {
     return { tile: t, type, points: own, bumps, earned, score: score() };
   }
 
+  // ---------- isla libre ----------
+  // Pone lo escogido: { kind: 'tile', edges, seed?, crop? } · { kind: 'oficio', type } · { kind: 'pieza', id }.
+  // Usa las mismas jugadas del juego (placeTile, placeBuilding, placeRincon) con una mano de una sola cosa, así
+  // coincidencias, evoluciones y lo que crece solo funcionan igual. Solo deja lo abierto (L.terrains, buildings, pieces).
+  function placeLibre(spec, q, r, rot = 0) {
+    if (!L || !spec) return null;
+    if (spec.kind === 'tile') {
+      const edges = spec.edges;
+      if (!edges || edges.length !== 6 || edges.some(e => !L.terrains.includes(e)) || new Set(edges).size > 3) return null;
+      const h = g.hand;
+      g.hand = [{ id: nextId++, edges: edges.slice(), seed: spec.seed ?? Math.floor(rand() * 1e9) }];
+      const res = placeTile(0, q, r, rot);
+      g.hand = h;
+      if (res && spec.crop) res.tile.crop = spec.crop;
+      return res;
+    }
+    if (spec.kind === 'oficio') {
+      if (!L.buildings.includes(spec.type) || !BUILDINGS[spec.type]) return null;
+      g.buildingHand = [spec.type];
+      const res = placeBuilding(0, q, r);
+      g.buildingHand = [];
+      return res;
+    }
+    if (spec.kind === 'pieza') {
+      if (!L.pieces.includes(spec.id) || !PIECES[spec.id]) return null;
+      g.rinconHand = [spec.id];
+      const res = placeRincon(0, q, r, rot);
+      g.rinconHand = [];
+      return res;
+    }
+    return null;
+  }
+  // Quita lo de (q, r): what = 'oficio' quita solo el oficio de encima; si no, la loseta, o la pieza grande entera
+  // si es parte de una. Devuelve las casillas que quedaron vacías y si fue un oficio.
+  function removeAt(q, r, what = 'todo') {
+    if (!L) return null;
+    let t = tileAt(q, r);
+    if (!t || t.ghost) return null;
+    if (t.part) t = g.tiles.get(t.part) || t;
+    snapshot();
+    if (what === 'oficio' || (t.building && !t.rincon && what !== 'loseta')) {
+      if (!t.building) { history.pop(); return null; }
+      t.building = null;
+      return { building: true, q: t.q, r: t.r, cells: [] };
+    }
+    const cells = t.multi ? t.cells.map(c => ({ q: c.q, r: c.r })) : [{ q: t.q, r: t.r }];
+    for (const c of cells) g.tiles.delete(key(c.q, c.r));
+    return { building: false, q: t.q, r: t.r, cells };
+  }
+
   const stars = () => starsFor(state, score());
   const retosDone = () => g.retosHechos;
   // de dónde salieron los puntos (final de isla): losetas (orillas, perfectas, joyas), evoluciones, oficios y rincones, encargos y retos
   const breakdown = () => { const evo = g.evoPts || 0, enc = g.questCount * QUEST_POINTS, ret = g.retosHechos * RETO_POINTS, par = g.parajePts || 0, bld = buildingPoints(); return { losetas: g.tilePoints - evo - enc - ret - par, evoluciones: evo, oficios: bld, encargos: enc, retos: ret, parajes: par }; };
-  return Object.assign(g, { seasonAt, setSeasonMode, seasonOn: !!EST, seasonSnow: EST?.snow ?? .25, tileAt, neighbors, candidates, preview, placeTile, previewBuilding, previewBuildingEvos, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, canPlacePiece, previewPiece, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, breakdown, ignore, placeRincon, stars, goals: R.stars, rules: R });
+  return Object.assign(g, { seasonAt, setSeasonMode, seasonOn: !!EST, seasonSnow: EST?.snow ?? .25, tileAt, neighbors, candidates, preview, placeTile, previewBuilding, previewBuildingEvos, placeBuilding, buildingScore, score, countAround, ready: choices, evolve: id => evolve(id), joyaInfo, spawnJoya, canPlacePiece, previewPiece, addRincones: ids => { for (const id of ids) if (RINCONES[id] && !rinconPool.includes(id)) rinconPool.push(id); }, undo, redo, placeLibre, removeAt, libre: !!L, canUndo: () => history.length > 0, canRedo: () => future.length > 0, save, load, quests, area, oficioNext, retosDone, breakdown, ignore, placeRincon, stars, goals: R.stars, rules: R });
+}
+
+// Reglas de la isla libre: los oficios abiertos y las evoluciones del banco (de cualquier estado) que caben en los
+// terrenos y oficios abiertos. Sin estrellas ni mazo.
+export function libreRules({ terrains = [], buildings = [] }) {
+  const has = new Set(terrains);
+  const evolutions = Object.keys(EVOLUTIONS).filter(k => {
+    const E = EVOLUTIONS[k];
+    if (E.from && !has.has(E.from)) return false;
+    if (E.oficio) return buildings.includes(E.oficio);
+    if (E.by && !E.touch && !buildings.includes(E.by)) return false;
+    if (touchOf(E).some(t => !has.has(t))) return false;
+    if (E.around && !has.has(E.around[0])) return false;
+    return true;
+  });
+  return { buildings: buildings.slice(), evolutions, stars: [], parajes: [] };
 }
 
 // ---------- estados armados (29 nov) ----------
