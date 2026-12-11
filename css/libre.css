@@ -1,11 +1,14 @@
 /* Isla libre (js/libre.js): tres columnas como la Colección (.cat2): biblioteca · isla · ficha */
-.cat2.lb{grid-template-columns:300px 1fr 340px;height:100%;background:var(--warm,#fbf6ea)}
+.cat2.lb{grid-template-columns:300px 1fr 340px;height:100%;background:var(--warm,#fbf6ea);font-family:var(--body);font-weight:600;color:var(--ink)}
 .cat2.lb.no-nav{grid-template-columns:0 1fr 340px}
 .cat2.lb.no-info{grid-template-columns:300px 1fr 0}
 .cat2.lb.no-nav.no-info{grid-template-columns:0 1fr 0}
 .lb-stage{position:relative;min-width:0;min-height:0;overflow:hidden}
 .lb-isla{position:absolute;inset:0}
 .lb .cat-tg{z-index:30}
+.lb-stage:has(.sheet-wrap) .cat-tg{display:none}
+/* las ventanas de la isla (Ayuda…) cubren toda la pantalla, como en un estado, no solo la columna de en medio */
+.lb .sheet-wrap{position:fixed;z-index:40}
 .lb .cat-tg.info{right:auto;left:62px}
 
 /* lo del juego que aquí no va: marcador, mano, encargos, bitácora y el letrero de inicio */

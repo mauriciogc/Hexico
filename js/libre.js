@@ -108,6 +108,7 @@ export function openLibre(host, opts = {}) {
     ...A.buildings.map(id => ({ key: 'o:' + id, tier: 'o', id, name: BUILDINGS[id].name, spec: { kind: 'oficio', type: id } })),
     ...A.pieces.map(p => ({ key: p.tier + ':' + p.id, tier: p.tier, id: p.id, name: p.name, state: p.state, spec: { kind: 'pieza', id: p.id } })),
   ];
+  const BAR = '<i class="pr"><i style="width:100%"></i></i>'; // la rayita de color del grupo, como en la Colección de un estado
   const GROUPS = [['t', 'Losetas'], ['o', 'Oficios'], ['r', 'Rincones'], ['j', 'Joyas']];
   const EMPTY = { o: 'Todavía no tienes oficios. Salen al juntar puntos en tus islas.', r: 'Todavía no abres rincones. Se abren con logros en tus islas.', j: 'Todavía no abres joyas. Se abren con estrellas.' };
   const fold = new Set(['o', 'r', 'j']);
@@ -117,15 +118,15 @@ export function openLibre(host, opts = {}) {
     const q = sinAcentos(find.value.trim());
     const hit = x => !q || sinAcentos(x.name).includes(q) || (x.state && sinAcentos(nombreDe(x.state)).includes(q));
     secs.innerHTML = GROUPS.map(([t, nm]) => {
-      if (t === 't') return `<section class="cat-sec t-t${fold.has('t') ? ' fold' : ''}" data-t="t"><button class="cat-h" aria-expanded="${!fold.has('t')}"><span class="nm">${nm}</span><span class="ct">${A.terrains.length} terrenos</span>${CHEV}</button><div class="lb-mix"></div></section>`;
+      if (t === 't') return `<section class="cat-sec t-t${fold.has('t') ? ' fold' : ''}" data-t="t"><button class="cat-h" aria-expanded="${!fold.has('t')}"><span class="nm">${nm}</span><span class="ct"><b>${A.terrains.length}</b> terrenos</span>${CHEV}${BAR}</button><div class="lb-mix"></div></section>`;
       const all = items.filter(x => x.tier === t), L2 = all.filter(hit), open = q ? L2.length > 0 : !fold.has(t);
       if (q && !L2.length) return '';
       // grupo vacío: no se pliega; dice cómo se abre lo que va ahí
-      if (!all.length) return `<section class="cat-sec t-${t} empty" data-t="${t}"><div class="cat-h"><span class="nm">${nm}</span><span class="ct">ninguno aún</span></div><p class="lb-empty">${EMPTY[t]}</p></section>`;
+      if (!all.length) return `<section class="cat-sec t-${t} empty" data-t="${t}"><div class="cat-h"><span class="nm">${nm}</span><span class="ct">ninguno aún</span><i class="pr"></i></div><p class="lb-empty">${EMPTY[t]}</p></section>`;
       let ul = '';
       if (t === 'o') ul = `<ul>${L2.map(row).join('')}</ul>`;
       else ul = `<ul>${[...new Set(L2.map(x => x.state))].map(s => `<li class="cat-grp">${nombreDe(s)}</li>${L2.filter(x => x.state === s).map(row).join('')}`).join('')}</ul>`;
-      return `<section class="cat-sec t-${t}${open ? '' : ' fold'}" data-t="${t}"><button class="cat-h" aria-expanded="${open}"><span class="nm">${nm}</span><span class="ct"><b>${L2.length}</b>${q ? ` de ${all.length}` : ''}</span>${CHEV}</button>${ul}</section>`;
+      return `<section class="cat-sec t-${t}${open ? '' : ' fold'}" data-t="${t}"><button class="cat-h" aria-expanded="${open}"><span class="nm">${nm}</span><span class="ct"><b>${L2.length}</b>${q ? ` de ${all.length}` : ''}</span>${CHEV}${BAR}</button>${ul}</section>`;
     }).join('') + (q && !items.some(hit) ? '<p class="lb-empty">Nada se llama así.</p>' : '');
     secs.querySelectorAll('button.cat-h').forEach(b => b.onclick = () => { const t = b.parentElement.dataset.t; fold.has(t) ? fold.delete(t) : fold.add(t); b.parentElement.classList.toggle('fold', fold.has(t)); b.setAttribute('aria-expanded', String(!fold.has(t))); });
     secs.querySelectorAll('.cat-it').forEach(b => b.onclick = () => choose(b.dataset.k));

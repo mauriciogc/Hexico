@@ -186,7 +186,7 @@
    · todo lo que flota sobre la isla: papel, línea de 1.5 y sombra con caída
    Lo comparten la isla (.ui-pastel) y el mapa (.mapa, css/mapa.css).
    ===================================================================================== */
-.ui-pastel,.mapa{
+.ui-pastel,.mapa,.cat2.lb{
   --ink:#4a3a2a;--ink-2:#7a6545;--ink-3:#a08c6a;
   --paper:#fffaf0;--paper-2:#f6eedd;--paper-3:#ebdfc6;--line:#cbb691;
   --gold:#d9982f;--gold-ink:#a86b12;--gold-soft:#fbefd2;
