@@ -27,6 +27,10 @@ export const CLOSE = W('<path d="M7 7l10 10M17 7L7 17" fill="none" stroke="curre
 // engrane: rueda con 8 dientes redondeados y su hoyo
 export const GEAR = W(`<path d="${(() => { const P = []; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; for (const [da, rr] of [[-.24, 7.2], [-.15, 9.6], [.15, 9.6], [.24, 7.2]]) P.push([12 + rr * Math.cos(a + da), 12 + rr * Math.sin(a + da)]); } return 'M' + P.map(p => p.map(v => v.toFixed(2)).join(' ')).join('L') + 'Z'; })()}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>`);
 
+// isla libre: tres losetas juntas (armar con losetas a tu gusto; elegido el 11 dic entre cuatro propuestas)
+export const LIBRE = W((() => { const hx = (cx, cy, r) => [...Array(6)].map((_, i) => { const a = Math.PI / 3 * i; return `${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`; }).join(' ');
+  return [[8, 8.6], [15.3, 12.8], [8, 17]].map(([x, y]) => `<polygon points="${hx(x, y, 4.2)}" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>`).join(''); })());
+
 // libro abierto (tutorial): dos hojas con su lomo
 // casa clásica (regresar al mapa, el «inicio» del juego)
 export const HELP = W('<path d="M8.8 9.2a3.3 3.3 0 1 1 4.6 3c-.9.4-1.4 1.1-1.4 2v.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="18.2" r="1.45" fill="currentColor"/>');

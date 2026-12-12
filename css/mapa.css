@@ -211,7 +211,7 @@
 /* ---------- Tutorial y Ajustes: botones flotantes arriba a la derecha ---------- */
 .mp-fabs{position:absolute;right:24px;top:24px;z-index:3;display:flex;gap:6px;align-items:center;transition:right .45s var(--out)}
 /* el engrane, del mismo tamaño y forma que deshacer/rehacer del juego */
-.mp-fabs .hud-btn.hx.gear{position:relative;--hx:25%;width:calc(var(--h-act) * 1.15);height:var(--h-act);padding:0;display:grid;place-items:center}
+.mp-fabs .hud-btn.hx.gear,.mp-fabs .hud-btn.hx.mp-libre{position:relative;--hx:25%;width:calc(var(--h-act) * 1.15);height:var(--h-act);padding:0;display:grid;place-items:center}
 .mp-fabs .hud-btn.hx svg{width:24px;height:24px}
 .mapa.has-card .mp-fabs{right:424px}
 
@@ -487,7 +487,21 @@ body.dev::after{content:'';position:fixed;inset:0;border:3px dashed #d9822b;poin
 .mp-keys:focus-visible{outline:2.5px solid var(--gold);outline-offset:3px}
 
 /* Isla libre: botón de texto junto al engrane, misma altura */
-.mp-libre{height:var(--h-act,48px);padding:0 18px;border:none;border-radius:var(--r-btn,10px);background:var(--paper,#fffaf0);box-shadow:var(--edge,0 0 0 1.5px #cbb691);font-family:var(--display,Lilita,sans-serif);font-size:18px;color:var(--ink);cursor:pointer;transition:transform .2s var(--t)}
-.mp-libre:hover{background:var(--paper-2)}
-.mp-libre:active{transform:scale(.95)}
-.mp-libre:focus-visible{outline:2.5px solid var(--gold);outline-offset:2px}
+
+/* Isla libre cerrada (libreAbierta en especiales.js): botón apagado y, al tocarlo, qué falta */
+.mp-libre .mp-lock{display:none}
+.mp-fabs .mp-libre.lock{color:var(--ink-3)}
+.mp-fabs .mp-libre.lock:hover{color:var(--ink-2)}
+.mp-fabs .mp-libre.lock .mp-lock{display:block;position:absolute;right:9px;bottom:7px;width:17px;height:17px}
+.mp-fabs .mp-libre .mp-lock svg{width:17px;height:17px}
+.mp-libre-pop{position:absolute;top:calc(100% + 10px);right:0;width:300px;padding:14px 16px;border-radius:6px;background:var(--warm);box-shadow:var(--warm-shadow);font-family:var(--body);font-weight:600;color:var(--ink-2);animation:mp-pop .25s var(--out)}
+.mp-libre-pop[hidden]{display:none}
+.mp-libre-pop .cat-kind{margin:0 0 2px}
+.mp-libre-pop b{display:block;font-family:var(--display);font-weight:400;font-size:22px;color:var(--ink)}
+.mp-libre-pop p{margin:6px 0 8px;font-size:14px;line-height:1.4}
+.mp-libre-pop ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.mp-libre-pop li{display:flex;align-items:center;gap:8px;color:var(--ink)}
+.mp-libre-pop li i{flex:none;width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line)}
+.mp-libre-pop li.ok{color:var(--ink-3);text-decoration:line-through}
+.mp-libre-pop li.ok i{background:var(--ok);box-shadow:none}
+@keyframes mp-pop{from{opacity:0;transform:translateY(-6px)}}

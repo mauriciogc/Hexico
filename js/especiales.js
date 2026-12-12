@@ -188,3 +188,12 @@ export function resumen(state) {
     tiles: t.tiles || 0, retos: t.retos || 0, tandas: t.tandas || 0, encargos: t.encargos || 0, evoluciones: t.evoluciones || 0, perfectas: t.perfectas || 0, tres: t.tres || 0,
   };
 }
+
+// La isla libre se abre al terminar al menos una isla (cualquier estado) y tener al menos una joya abierta.
+// En modo dev, siempre.
+export function libreAbierta() {
+  const all = read();
+  const jugada = Object.values(all).some(p => (p?.played || 0) > 0);
+  const joya = Object.keys(ESPECIALES).some(k => { const u = unlocked(k); return (ESPECIALES[k].pro || []).some(x => u.has(x.id)); });
+  return { ok: store.devOn() || (jugada && joya), jugada, joya };
+}

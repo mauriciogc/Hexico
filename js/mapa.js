@@ -7,9 +7,9 @@ import { ESTADOS, BIOMA, BIOMA_NOMBRE } from './estados.js';
 import { STATE_RULES } from './engine.js';
 import { STAR } from './hud.js';
 import * as store from './store.js';
-import { ESPECIALES, resumen } from './especiales.js';
+import { ESPECIALES, resumen, libreAbierta } from './especiales.js';
 import { sellosDe, selloHTML, fillSellos } from './sellos.js';
-import { LOCK, GEAR, CLOSE } from './iconos.js';
+import { LOCK, GEAR, CLOSE, LIBRE } from './iconos.js';
 import { openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 import { mostrarCarga, ocultarCarga } from './cargando.js';
@@ -45,7 +45,8 @@ export function createMap(root, gameEl) {
   root.innerHTML = `
     <header class="mp-head"><h1>Islas</h1><p>México por estados</p></header>
     <div class="mp-fabs ui-pastel">
-      <button class="mp-libre" data-libre title="Una isla de todo México para armar a tu gusto con lo que ya abriste">Isla libre</button>
+      <button class="hud-btn hx mp-libre" data-libre aria-label="Isla libre" aria-expanded="false">${LIBRE}<span class="mp-lock">${LOCK}</span></button>
+      <div class="mp-libre-pop" role="status" hidden></div>
       <button class="hud-btn hx gear" data-gear aria-label="Ajustes y partidas" title="Ajustes y partidas">${GEAR}</button>
     </div>
     <div class="mp-board"><svg class="mp-svg" viewBox="22 14 566 436" aria-label="Mapa de México"></svg></div>
@@ -82,10 +83,29 @@ export function createMap(root, gameEl) {
       <ul><li>${sw('open')}Abierto</li><li>${sw('can')}Lo puedes abrir</li><li>${sw('lock')}Cerrado</li></ul>`;
     legend.classList.toggle('has', !!n);
     legend.querySelector('[data-keys]')?.addEventListener('click', () => escoger());
+    libreBtn();
   }
   // tocar el escogido otra vez, o fuera de los estados, guarda la ficha
   root.querySelector('[data-gear]').onclick = () => showSettings();
-  root.querySelector('[data-libre]').onclick = () => { sfx.select?.(); playLibre(); };
+  // Isla libre: cerrada hasta terminar una isla y abrir una joya; cerrada, el botón dice qué falta
+  const libreB = root.querySelector('[data-libre]'), librePop = root.querySelector('.mp-libre-pop');
+  function libreBtn() {
+    const L = libreAbierta();
+    libreB.classList.toggle('lock', !L.ok);
+    libreB.title = L.ok ? 'Isla libre: una isla de todo México para armar a tu gusto' : 'Isla libre (todavía cerrada): toca para ver qué falta';
+    if (L.ok) { librePop.hidden = true; libreB.setAttribute('aria-expanded', 'false'); return; }
+    const row = (ok, t) => `<li class="${ok ? 'ok' : ''}"><i></i>${t}</li>`;
+    librePop.innerHTML = `<p class="cat-kind">Isla libre</p><b>Todavía cerrada</b>
+      <p>Una isla de todo México para armar a tu gusto, sin puntos. Se abre cuando:</p>
+      <ul>${row(L.jugada, 'Termines una isla')}${row(L.joya, 'Abras tu primera joya (3 estrellas en un estado)')}</ul>`;
+  }
+  libreB.onclick = e => {
+    e.stopPropagation();
+    if (libreAbierta().ok) { sfx.select?.(); playLibre(); return; }
+    librePop.hidden = !librePop.hidden; libreB.setAttribute('aria-expanded', String(!librePop.hidden));
+  };
+  addEventListener('click', e => { if (!librePop.hidden && !e.target.closest('.mp-libre-pop')) { librePop.hidden = true; libreB.setAttribute('aria-expanded', 'false'); } });
+  libreBtn();
   root.querySelector('.mp-board').addEventListener('click', e => { const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); else if (selected) pick(null); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !root.hidden && selected && !root.querySelector('.sheet-wrap,.intro,.pick-st')) pick(null); });
   svg.addEventListener('keydown', e => { if (e.key === 'Enter') { const g = e.target.closest('.st'); if (g) pick(g.dataset.k === selected ? null : g.dataset.k); } });
