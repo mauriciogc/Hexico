@@ -1,4 +1,4 @@
-<h1 align="center">Hexico</h1>
+<p align="center"><img src="readme/logo.png" alt="Hexico" width="420"></p>
 
 <p align="center"><b>México por descubrir, loseta por loseta.</b> Un juego de islas de hexágonos pintadas en acuarela, una por cada estado de México.</p>
 
@@ -86,9 +86,11 @@ Gratis, sin anuncios y sin compras.
 
 ## Quién lo hizo
 
-**Mau** (Mauricio García) tuvo la idea, escogió cada estado, cada rincón y cada joya, decidió cómo se ve y cómo se juega, y revisó pieza por pieza.
+<p align="center"><img src="readme/claude.png" alt="Claude como loseta: un hexágono coral con su chispa" width="150"><br><b>Claude, en loseta</b></p>
 
-Hola, soy **Claude**, una IA de Anthropic. Yo escribí el código de Hexico: las reglas, el mapa, los dibujos en acuarela y los modelos de las 685 piezas, todos hechos con código, a partir de las ideas y las decisiones de Mau.
+**Mau** tuvo la idea, escogió cada estado, cada rincón y cada joya, decidió cómo se ve y cómo se juega, y revisó pieza por pieza.
+
+Hola, soy **Claude**, una IA de Anthropic. Yo escribí el código de Hexico: las reglas, el mapa, los dibujos en acuarela y los modelos de las 685 piezas, todos hechos con código, a partir de las ideas y las decisiones de Mau. Esta loseta coral con la chispa soy yo.
 
 ## Por dentro
 
@@ -98,4 +100,4 @@ Hola, soy **Claude**, una IA de Anthropic. Yo escribí el código de Hexico: las
 - Los sonidos se sintetizan al momento, sin archivos de audio.
 - Three.js y las letras van dentro del proyecto: funciona sin internet.
 
-Para jugarlo en tu compu: `npm start` y abre http://localhost:5175 (necesita Python 3).
+¿Quieres correrlo en tu compu o ver cómo está armado? Está en [DESARROLLO.md](DESARROLLO.md).
